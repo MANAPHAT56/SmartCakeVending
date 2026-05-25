@@ -123,10 +123,25 @@ export async function updateMachineSlot(machineId, slotNumber, payload) {
     let product;
 
     if (existingSlot?.productId) {
-      product = await tx.product.update({
-        where: { id: existingSlot.productId },
-        data: productData,
+      // หลายช่องอาจชี้ product เดียวกัน (เช่น seed) — อัปเดตช่องเดียวต้องไม่กระทบช่องอื่น
+      const sharedSlotCount = await tx.slot.count({
+        where: {
+          productId: existingSlot.productId,
+          OR: [
+            { machineId: { not: machineId } },
+            { slotNumber: { not: slotNumber } },
+          ],
+        },
       });
+
+      if (sharedSlotCount > 0) {
+        product = await tx.product.create({ data: productData });
+      } else {
+        product = await tx.product.update({
+          where: { id: existingSlot.productId },
+          data: productData,
+        });
+      }
     } else {
       product = await tx.product.create({ data: productData });
     }

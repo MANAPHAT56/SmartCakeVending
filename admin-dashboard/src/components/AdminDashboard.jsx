@@ -77,7 +77,12 @@ export default function AdminDashboard({ machineId }) {
             </div>
           )}
           {!loading && !error && selectedSlot && (
-            <SlotEditForm machineId={machineId} slot={selectedSlot} onSaved={load} />
+            <SlotEditForm
+              key={`slot-${selectedSlot.slot_number}-${selectedSlot.product?.id ?? 'empty'}`}
+              machineId={machineId}
+              slot={selectedSlot}
+              onSaved={load}
+            />
           )}
         </section>
       </main>
