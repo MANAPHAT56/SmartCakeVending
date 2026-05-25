@@ -109,7 +109,21 @@ services:
       - backend
       - kiosk-ui
       - admin-dashboard
-
+  phpmyadmin:
+    image: phpmyadmin:5
+    container_name: vending-dev-phpmyadmin
+    restart: unless-stopped
+    environment:
+      PMA_HOST: mysql
+      PMA_PORT: 3306
+      PMA_USER: ${MYSQL_USER:-vending}
+      PMA_PASSWORD: ${MYSQL_PASSWORD:-vending}
+      UPLOAD_LIMIT: 64M
+    ports:
+      - "${PMA_PORT:-8081}:80"
+    depends_on:
+      mysql:
+        condition: service_healthy
 volumes:
   mysql_dev_data:
   mosquitto_dev_data:
