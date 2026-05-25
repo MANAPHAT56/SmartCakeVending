@@ -6,7 +6,11 @@ export async function createCheckout(req, res, next) {
     const machineId = Number.parseInt(req.body.machine_id, 10);
     const slotNumber = Number.parseInt(req.body.slot_number, 10);
 
-    const result = await checkoutService.createCheckout({ machineId, slotNumber });
+    const result = await checkoutService.createCheckout({
+      machineId,
+      slotNumber,
+      billingEmail: req.body.billing_email,
+    });
     return success(res, result, 201);
   } catch (err) {
     next(err);

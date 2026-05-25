@@ -10,6 +10,20 @@ function toStripeAmountTHB(price) {
   return Math.round(Number(price) * 100);
 }
 
+function resolveBillingEmail(machineId, billingEmail) {
+  const fromRequest = typeof billingEmail === 'string' ? billingEmail.trim() : '';
+  if (fromRequest) {
+    return fromRequest;
+  }
+
+  const fromEnv = process.env.STRIPE_PROMPTPAY_BILLING_EMAIL?.trim();
+  if (fromEnv) {
+    return fromEnv;
+  }
+
+  return `machine-${machineId}@no-reply.vending.local`;
+}
+
 function extractPromptPayQr(paymentIntent) {
   const qr = paymentIntent.next_action?.promptpay_display_qr_code;
 
@@ -67,7 +81,7 @@ async function resolveSlotForCheckout(machineId, slotNumber) {
   return slot;
 }
 
-export async function createCheckout({ machineId, slotNumber }) {
+export async function createCheckout({ machineId, slotNumber, billingEmail }) {
   if (!Number.isInteger(machineId) || machineId < 1) {
     throw createError('machine_id must be a positive integer', 400, 'VALIDATION_ERROR');
   }
@@ -111,7 +125,12 @@ export async function createCheckout({ machineId, slotNumber }) {
     });
 
     const confirmParams = {
-      payment_method_data: { type: 'promptpay' },
+      payment_method_data: {
+        type: 'promptpay',
+        billing_details: {
+          email: resolveBillingEmail(machineId, billingEmail),
+        },
+      },
     };
 
     if (process.env.STRIPE_RETURN_URL) {

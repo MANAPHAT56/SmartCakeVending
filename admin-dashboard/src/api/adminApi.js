@@ -52,7 +52,10 @@ export async function uploadFileToS3(file) {
   });
 
   if (!uploadResponse.ok) {
-    throw new Error(`S3 upload failed (${uploadResponse.status})`);
+    const hint = uploadResponse.status === 403
+      ? ' Check the S3 bucket CORS policy allows PUT from this admin dashboard origin.'
+      : '';
+    throw new Error(`S3 upload failed (${uploadResponse.status}).${hint}`);
   }
 
   return presign.public_url;
