@@ -1,0 +1,43 @@
+import * as adminService from '../services/adminService.js';
+import { createPresignedUpload } from '../services/s3Service.js';
+import { success } from '../utils/apiResponse.js';
+
+export async function listProducts(req, res, next) {
+  try {
+    const products = await adminService.listProducts();
+    return success(res, { products });
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function getMachineSlots(req, res, next) {
+  try {
+    const machineId = Number.parseInt(req.params.machineId, 10);
+    const data = await adminService.getAdminMachineSlots(machineId);
+    return success(res, data);
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function updateSlot(req, res, next) {
+  try {
+    const machineId = Number.parseInt(req.params.machineId, 10);
+    const slotNumber = Number.parseInt(req.params.slotNumber, 10);
+    const slot = await adminService.updateMachineSlot(machineId, slotNumber, req.body);
+    return success(res, { slot });
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function createUploadPresign(req, res, next) {
+  try {
+    const { file_name: fileName, content_type: contentType } = req.body;
+    const upload = await createPresignedUpload({ fileName, contentType });
+    return success(res, upload, 201);
+  } catch (err) {
+    next(err);
+  }
+}

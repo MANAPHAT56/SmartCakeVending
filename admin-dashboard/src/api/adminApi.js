@@ -1,0 +1,59 @@
+const API_BASE = import.meta.env.VITE_API_BASE_URL ?? '';
+
+async function request(path, options = {}) {
+  const response = await fetch(`${API_BASE}${path}`, {
+    headers: {
+      'Content-Type': 'application/json',
+      ...(options.headers ?? {}),
+    },
+    ...options,
+  });
+
+  const payload = await response.json().catch(() => ({}));
+
+  if (!response.ok || payload.success === false) {
+    const message = payload.error?.message ?? `Request failed (${response.status})`;
+    throw new Error(message);
+  }
+
+  return payload.data;
+}
+
+export function fetchMachineSlots(machineId) {
+  return request(`/api/admin/machines/${machineId}/slots`);
+}
+
+export function updateMachineSlot(machineId, slotNumber, body) {
+  return request(`/api/admin/machines/${machineId}/slots/${slotNumber}`, {
+    method: 'PUT',
+    body: JSON.stringify(body),
+  });
+}
+
+export function createUploadPresign(fileName, contentType) {
+  return request('/api/admin/uploads/presign', {
+    method: 'POST',
+    body: JSON.stringify({
+      file_name: fileName,
+      content_type: contentType,
+    }),
+  });
+}
+
+export async function uploadFileToS3(file) {
+  const presign = await createUploadPresign(file.name, file.type || 'application/octet-stream');
+
+  const uploadResponse = await fetch(presign.upload_url, {
+    method: 'PUT',
+    headers: {
+      'Content-Type': file.type || 'application/octet-stream',
+    },
+    body: file,
+  });
+
+  if (!uploadResponse.ok) {
+    throw new Error(`S3 upload failed (${uploadResponse.status})`);
+  }
+
+  return presign.public_url;
+}

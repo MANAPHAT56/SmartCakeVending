@@ -1,0 +1,166 @@
+import { prisma } from '../lib/prisma.js';
+import { createError } from '../utils/errors.js';
+
+const MIN_SLOT = 1;
+const MAX_SLOT = 12;
+
+export async function listProducts() {
+  const products = await prisma.product.findMany({
+    orderBy: { name: 'asc' },
+  });
+
+  return products.map((product) => ({
+    id: product.id,
+    name: product.name,
+    price: Number(product.price),
+    image_url: product.imageUrl,
+    description: product.description,
+  }));
+}
+
+export async function getAdminMachineSlots(machineId) {
+  const machine = await prisma.machine.findUnique({
+    where: { id: machineId },
+    select: { id: true, name: true, location: true, status: true, isOnline: true },
+  });
+
+  if (!machine) {
+    throw createError(`Machine with id ${machineId} not found`, 404, 'MACHINE_NOT_FOUND');
+  }
+
+  const slots = await prisma.slot.findMany({
+    where: { machineId },
+    include: { product: true },
+    orderBy: { slotNumber: 'asc' },
+  });
+
+  const slotMap = new Map(slots.map((slot) => [slot.slotNumber, slot]));
+
+  const normalizedSlots = Array.from({ length: MAX_SLOT }, (_, index) => {
+    const slotNumber = index + 1;
+    const slot = slotMap.get(slotNumber);
+
+    if (!slot) {
+      return {
+        id: null,
+        slot_number: slotNumber,
+        stock_quantity: 0,
+        product: null,
+      };
+    }
+
+    return {
+      id: slot.id,
+      slot_number: slot.slotNumber,
+      stock_quantity: slot.stockQuantity,
+      product: slot.product
+        ? {
+            id: slot.product.id,
+            name: slot.product.name,
+            price: Number(slot.product.price),
+            image_url: slot.product.imageUrl,
+            description: slot.product.description,
+          }
+        : null,
+    };
+  });
+
+  return {
+    machine: {
+      id: machine.id,
+      name: machine.name,
+      location: machine.location,
+      status: machine.status,
+      is_online: machine.isOnline,
+    },
+    slots: normalizedSlots,
+  };
+}
+
+export async function updateMachineSlot(machineId, slotNumber, payload) {
+  if (!Number.isInteger(machineId) || machineId < 1) {
+    throw createError('machineId must be a positive integer', 400, 'VALIDATION_ERROR');
+  }
+
+  if (!Number.isInteger(slotNumber) || slotNumber < MIN_SLOT || slotNumber > MAX_SLOT) {
+    throw createError(`slotNumber must be between ${MIN_SLOT} and ${MAX_SLOT}`, 400, 'VALIDATION_ERROR');
+  }
+
+  const { name, price, description, image_url, stock_quantity } = payload;
+
+  if (!name?.trim()) {
+    throw createError('Product name is required', 400, 'VALIDATION_ERROR');
+  }
+
+  if (price === undefined || price === null || Number.isNaN(Number(price)) || Number(price) < 0) {
+    throw createError('Valid price is required', 400, 'VALIDATION_ERROR');
+  }
+
+  if (stock_quantity !== undefined && (!Number.isInteger(stock_quantity) || stock_quantity < 0)) {
+    throw createError('stock_quantity must be a non-negative integer', 400, 'VALIDATION_ERROR');
+  }
+
+  const machine = await prisma.machine.findUnique({ where: { id: machineId } });
+  if (!machine) {
+    throw createError(`Machine with id ${machineId} not found`, 404, 'MACHINE_NOT_FOUND');
+  }
+
+  const existingSlot = await prisma.slot.findUnique({
+    where: {
+      machineId_slotNumber: { machineId, slotNumber },
+    },
+    include: { product: true },
+  });
+
+  const productData = {
+    name: name.trim(),
+    price: Number(price),
+    description: description?.trim() || null,
+    imageUrl: image_url?.trim() || null,
+  };
+
+  const result = await prisma.$transaction(async (tx) => {
+    let product;
+
+    if (existingSlot?.productId) {
+      product = await tx.product.update({
+        where: { id: existingSlot.productId },
+        data: productData,
+      });
+    } else {
+      product = await tx.product.create({ data: productData });
+    }
+
+    const slot = await tx.slot.upsert({
+      where: {
+        machineId_slotNumber: { machineId, slotNumber },
+      },
+      update: {
+        productId: product.id,
+        stockQuantity: stock_quantity ?? existingSlot?.stockQuantity ?? 0,
+      },
+      create: {
+        machineId,
+        slotNumber,
+        productId: product.id,
+        stockQuantity: stock_quantity ?? 0,
+      },
+      include: { product: true },
+    });
+
+    return slot;
+  });
+
+  return {
+    id: result.id,
+    slot_number: result.slotNumber,
+    stock_quantity: result.stockQuantity,
+    product: {
+      id: result.product.id,
+      name: result.product.name,
+      price: Number(result.product.price),
+      image_url: result.product.imageUrl,
+      description: result.product.description,
+    },
+  };
+}

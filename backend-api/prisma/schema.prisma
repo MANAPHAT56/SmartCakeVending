@@ -1,0 +1,88 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+enum MachineStatus {
+  ACTIVE
+  INACTIVE
+  MAINTENANCE
+}
+
+enum PaymentStatus {
+  PENDING
+  SUCCEEDED
+  FAILED
+  CANCELLED
+}
+
+model Machine {
+  id        Int           @id @default(autoincrement())
+  name      String        @db.VarChar(100)
+  location  String        @db.VarChar(255)
+  status    MachineStatus @default(ACTIVE)
+  isOnline  Boolean       @default(false) @map("is_online")
+  createdAt DateTime      @default(now()) @map("created_at")
+  updatedAt DateTime      @updatedAt @map("updated_at")
+
+  slots        Slot[]
+  transactions Transaction[]
+
+  @@map("machines")
+}
+
+model Product {
+  id          Int      @id @default(autoincrement())
+  name        String   @db.VarChar(150)
+  price       Decimal  @db.Decimal(10, 2)
+  imageUrl    String?  @map("image_url") @db.VarChar(500)
+  description String?  @db.Text
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  slots        Slot[]
+  transactions Transaction[]
+
+  @@map("products")
+}
+
+model Slot {
+  id            Int      @id @default(autoincrement())
+  machineId     Int      @map("machine_id")
+  slotNumber    Int      @map("slot_number")
+  productId     Int?     @map("product_id")
+  stockQuantity Int      @default(0) @map("stock_quantity")
+  createdAt     DateTime @default(now()) @map("created_at")
+  updatedAt     DateTime @updatedAt @map("updated_at")
+
+  machine Machine  @relation(fields: [machineId], references: [id], onDelete: Cascade)
+  product Product? @relation(fields: [productId], references: [id], onDelete: SetNull)
+
+  @@unique([machineId, slotNumber])
+  @@index([machineId])
+  @@index([productId])
+  @@map("slots")
+}
+
+model Transaction {
+  id                    Int           @id @default(autoincrement())
+  machineId             Int           @map("machine_id")
+  slotNumber            Int           @map("slot_number")
+  productId             Int           @map("product_id")
+  amount                Decimal       @db.Decimal(10, 2)
+  paymentStatus         PaymentStatus @default(PENDING) @map("payment_status")
+  stripePaymentIntentId String?       @map("stripe_payment_intent_id") @db.VarChar(255)
+  createdAt             DateTime      @default(now()) @map("created_at")
+  updatedAt             DateTime      @updatedAt @map("updated_at")
+
+  machine Machine @relation(fields: [machineId], references: [id], onDelete: Restrict)
+  product Product @relation(fields: [productId], references: [id], onDelete: Restrict)
+
+  @@index([machineId])
+  @@index([stripePaymentIntentId])
+  @@map("transactions")
+}

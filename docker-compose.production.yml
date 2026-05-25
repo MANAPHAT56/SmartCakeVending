@@ -1,0 +1,107 @@
+# Production stack — built images, single nginx gateway on :80
+#
+# Usage:
+#   copy .env.production.example .env.production
+#   docker compose -f docker-compose.production.yml --env-file .env.production up --build -d
+
+name: vending-prod
+
+services:
+  mysql:
+    image: mysql:8.4
+    container_name: vending-prod-mysql
+    restart: always
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-vending_system}
+      MYSQL_USER: ${MYSQL_USER}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD}
+    volumes:
+      - mysql_prod_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-p${MYSQL_ROOT_PASSWORD}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+    networks:
+      - vending-internal
+
+  mosquitto:
+    image: eclipse-mosquitto:2
+    container_name: vending-prod-mosquitto
+    restart: always
+    volumes:
+      - ./docker/mosquitto/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
+      - mosquitto_prod_data:/mosquitto/data
+    networks:
+      - vending-internal
+
+  backend:
+    build:
+      context: .
+      dockerfile: docker/backend/Dockerfile
+    container_name: vending-prod-backend
+    restart: always
+    env_file:
+      - .env.production
+    environment:
+      NODE_ENV: production
+      PORT: 3000
+      DATABASE_URL: mysql://${MYSQL_USER}:${MYSQL_PASSWORD}@mysql:3306/${MYSQL_DATABASE:-vending_system}
+      MQTT_BROKER_URL: ${MQTT_BROKER_URL:-mqtt://mosquitto:1883}
+    depends_on:
+      mysql:
+        condition: service_healthy
+      mosquitto:
+        condition: service_started
+    networks:
+      - vending-internal
+
+  kiosk-ui:
+    build:
+      context: .
+      dockerfile: docker/kiosk-ui/Dockerfile
+      args:
+        VITE_API_BASE_URL: ${VITE_KIOSK_API_BASE_URL:-}
+        VITE_MACHINE_ID: ${VITE_MACHINE_ID:-1}
+    container_name: vending-prod-kiosk
+    restart: always
+    networks:
+      - vending-internal
+
+  admin-dashboard:
+    build:
+      context: .
+      dockerfile: docker/admin-dashboard/Dockerfile
+      args:
+        VITE_API_BASE_URL: ${VITE_ADMIN_API_BASE_URL:-}
+        VITE_BASE_PATH: /admin/
+        VITE_MACHINE_ID: ${VITE_MACHINE_ID:-1}
+    container_name: vending-prod-admin
+    restart: always
+    networks:
+      - vending-internal
+
+  nginx:
+    image: nginx:1.27-alpine
+    container_name: vending-prod-nginx
+    restart: always
+    ports:
+      - "${HTTP_PORT:-80}:80"
+    volumes:
+      - ./docker/nginx/production/default.conf:/etc/nginx/conf.d/default.conf:ro
+    depends_on:
+      - backend
+      - kiosk-ui
+      - admin-dashboard
+    networks:
+      - vending-internal
+
+volumes:
+  mysql_prod_data:
+  mosquitto_prod_data:
+
+networks:
+  vending-internal:
+    driver: bridge

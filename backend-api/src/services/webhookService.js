@@ -1,0 +1,211 @@
+import { prisma } from '../lib/prisma.js';
+import { logWebhookEvent } from './loggingService.js';
+import { publishOpenDoor } from './mqttService.js';
+import {
+  buildPaymentUpdatedPayload,
+  notifyPaymentUpdated,
+} from './paymentEventService.js';
+import { createError } from '../utils/errors.js';
+
+export async function handlePaymentIntentSucceeded(paymentIntent) {
+  const paymentIntentId = paymentIntent.id;
+  const metadata = paymentIntent.metadata ?? {};
+  const transactionId = metadata.transaction_id
+    ? Number.parseInt(metadata.transaction_id, 10)
+    : null;
+
+  let transaction = null;
+
+  if (transactionId && !Number.isNaN(transactionId)) {
+    transaction = await prisma.transaction.findUnique({
+      where: { id: transactionId },
+    });
+  }
+
+  if (!transaction) {
+    transaction = await prisma.transaction.findFirst({
+      where: { stripePaymentIntentId: paymentIntentId },
+    });
+  }
+
+  if (!transaction) {
+    logWebhookEvent('warn', 'webhook.transaction_not_found', 'No transaction matched PaymentIntent', {
+      payment_intent_id: paymentIntentId,
+      metadata,
+    });
+    throw createError('Transaction not found for PaymentIntent', 404, 'TRANSACTION_NOT_FOUND');
+  }
+
+  if (transaction.paymentStatus === 'SUCCEEDED') {
+    logWebhookEvent('info', 'webhook.duplicate', 'Payment already processed (idempotent skip)', {
+      transaction_id: transaction.id,
+      payment_intent_id: paymentIntentId,
+    });
+    notifyPaymentUpdated(
+      buildPaymentUpdatedPayload({
+        transaction_id: transaction.id,
+        payment_status: 'SUCCEEDED',
+        machine_id: transaction.machineId,
+        slot_number: transaction.slotNumber,
+      }),
+    );
+    return { transaction_id: transaction.id, already_processed: true };
+  }
+
+  const machineId = Number(metadata.machine_id ?? transaction.machineId);
+  const slotNumber = Number(metadata.slot_number ?? transaction.slotNumber);
+
+  const result = await prisma.$transaction(async (tx) => {
+    const updated = await tx.transaction.updateMany({
+      where: {
+        id: transaction.id,
+        paymentStatus: 'PENDING',
+      },
+      data: {
+        paymentStatus: 'SUCCEEDED',
+        stripePaymentIntentId: paymentIntentId,
+      },
+    });
+
+    if (updated.count === 0) {
+      const current = await tx.transaction.findUnique({ where: { id: transaction.id } });
+      if (current?.paymentStatus === 'SUCCEEDED') {
+        return { transaction_id: transaction.id, already_processed: true };
+      }
+      throw createError('Transaction is not in a payable state', 409, 'INVALID_TRANSACTION_STATE');
+    }
+
+    const slot = await tx.slot.findUnique({
+      where: {
+        machineId_slotNumber: {
+          machineId,
+          slotNumber,
+        },
+      },
+    });
+
+    if (!slot) {
+      throw createError(`Slot ${slotNumber} not found during fulfillment`, 404, 'SLOT_NOT_FOUND');
+    }
+
+    if (slot.stockQuantity < 1) {
+      logWebhookEvent('warn', 'webhook.stock_already_empty', 'Payment succeeded but slot stock is zero', {
+        transaction_id: transaction.id,
+        machine_id: machineId,
+        slot_number: slotNumber,
+      });
+    } else {
+      await tx.slot.update({
+        where: { id: slot.id },
+        data: { stockQuantity: { decrement: 1 } },
+      });
+    }
+
+    return { transaction_id: transaction.id, already_processed: false };
+  });
+
+  logWebhookEvent('info', 'webhook.payment_fulfilled', 'PromptPay payment fulfilled and stock decremented', {
+    transaction_id: result.transaction_id,
+    payment_intent_id: paymentIntentId,
+    machine_id: machineId,
+    slot_number: slotNumber,
+    already_processed: result.already_processed,
+  });
+
+  if (!result.already_processed) {
+    try {
+      const mqttResult = await publishOpenDoor(machineId, slotNumber);
+      result.mqtt = {
+        published: true,
+        topic: mqttResult.topic,
+        payload: mqttResult.payload,
+      };
+
+      logWebhookEvent('info', 'webhook.mqtt_command_sent', 'Open door MQTT command published', {
+        transaction_id: result.transaction_id,
+        machine_id: machineId,
+        slot_number: slotNumber,
+        topic: mqttResult.topic,
+      });
+    } catch (err) {
+      result.mqtt = {
+        published: false,
+        error: err.message,
+        code: err.code ?? 'MQTT_PUBLISH_ERROR',
+      };
+
+      logWebhookEvent('error', 'webhook.mqtt_command_failed', 'Payment succeeded but MQTT publish failed', {
+        transaction_id: result.transaction_id,
+        machine_id: machineId,
+        slot_number: slotNumber,
+        error: err.message,
+        code: err.code ?? 'MQTT_PUBLISH_ERROR',
+      });
+    }
+  }
+
+  notifyPaymentUpdated(
+    buildPaymentUpdatedPayload({
+      transaction_id: result.transaction_id,
+      payment_status: 'SUCCEEDED',
+      machine_id: machineId,
+      slot_number: slotNumber,
+      mqtt: result.mqtt ?? null,
+    }),
+  );
+
+  return result;
+}
+
+export async function processStripeEvent(event) {
+  switch (event.type) {
+    case 'payment_intent.succeeded':
+      return handlePaymentIntentSucceeded(event.data.object);
+
+    case 'payment_intent.payment_failed': {
+      const paymentIntent = event.data.object;
+      const transactionIdRaw = paymentIntent.metadata?.transaction_id;
+      const parsedId = transactionIdRaw ? Number.parseInt(transactionIdRaw, 10) : null;
+
+      let machineId = null;
+      let slotNumber = null;
+
+      if (parsedId && !Number.isNaN(parsedId)) {
+        const updated = await prisma.transaction.updateMany({
+          where: {
+            id: parsedId,
+            paymentStatus: 'PENDING',
+          },
+          data: { paymentStatus: 'FAILED' },
+        });
+
+        if (updated.count > 0) {
+          const tx = await prisma.transaction.findUnique({ where: { id: parsedId } });
+          machineId = tx?.machineId ?? null;
+          slotNumber = tx?.slotNumber ?? null;
+        }
+      }
+
+      if (parsedId && !Number.isNaN(parsedId)) {
+        notifyPaymentUpdated(
+          buildPaymentUpdatedPayload({
+            transaction_id: parsedId,
+            payment_status: 'FAILED',
+            machine_id: machineId,
+            slot_number: slotNumber,
+          }),
+        );
+      }
+
+      logWebhookEvent('warn', 'webhook.payment_failed', 'PaymentIntent failed', {
+        payment_intent_id: paymentIntent.id,
+        transaction_id: transactionIdRaw ?? null,
+      });
+      return { handled: true, type: event.type };
+    }
+
+    default:
+      logWebhookEvent('info', 'webhook.ignored', 'Unhandled Stripe event type', { type: event.type });
+      return { handled: false, type: event.type };
+  }
+}

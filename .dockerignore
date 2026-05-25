@@ -1,0 +1,14 @@
+**/node_modules
+**/.git
+**/.env
+**/.env.*
+!**/.env.example
+**/dist
+**/build
+**/.expo
+mobile-app/node_modules
+**/*.md
+!docker/**/*.md
+**/.cursor
+**/agent-transcripts
+**/_context
