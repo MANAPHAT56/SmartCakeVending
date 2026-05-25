@@ -1,0 +1,6 @@
+ttpho@kuy:/mnt/c/Github/vending-system$ /mnt/c/Program\ Files/Google/Chrome/Application/chrome.exe \
+  --kiosk --window-size=1080,1920 \
+  --touch-events=enabled \
+  --enable-touch-drag-drop \
+  http://localhost:5173
+-bash: /mnt/c/Program Files/Google/Chrome/Application/chrome.exe: No such file or directory
