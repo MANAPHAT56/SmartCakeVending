@@ -4,13 +4,17 @@ import { fetchMachines } from '../api/adminApi';
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL ?? '';
 
+// ---- Hook ---------------------------------------------------------------
+
 function useMachineStream(machineId, onMessage) {
   const onMessageRef = useRef(onMessage);
   onMessageRef.current = onMessage;
 
   useEffect(() => {
     if (!machineId) return;
+
     const es = new EventSource(`${API_BASE}/api/admin/machines/${machineId}/stream`);
+
     es.onmessage = (e) => {
       try {
         onMessageRef.current(JSON.parse(e.data));
@@ -18,9 +22,16 @@ function useMachineStream(machineId, onMessage) {
         // ignore malformed
       }
     };
+
+    es.onerror = () => {
+      // browser จะ reconnect อัตโนมัติ
+    };
+
     return () => es.close();
   }, [machineId]);
 }
+
+// ---- Sub-components -----------------------------------------------------
 
 function StatusDot({ online }) {
   return (
@@ -37,15 +48,17 @@ function StatusDot({ online }) {
   );
 }
 
-function MachineCard({ machine, onClick }) {
+function MachineCard({ machine, onClick, onStatusChange }) {
   const [liveOnline, setLiveOnline] = useState(machine.is_online);
   const [lastEvent, setLastEvent] = useState(null);
 
   useMachineStream(machine.id, (data) => {
-    if (data.status === 'online') {
-      setLiveOnline(true);
-    } else if (data.status === 'offline') {
-      setLiveOnline(false);
+    const isOnline = data.status === 'online';
+    const isOffline = data.status === 'offline';
+
+    if (isOnline || isOffline) {
+      setLiveOnline(isOnline);
+      onStatusChange(machine.id, isOnline); // แจ้ง parent เพื่ออัปเดต onlineCount
     }
     setLastEvent(data.status);
   });
@@ -118,10 +131,16 @@ function MachineCard({ machine, onClick }) {
   );
 }
 
+// ---- Page ---------------------------------------------------------------
+
 export default function AdminDashboard() {
   const [machines, setMachines] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+
+  // liveStatus: { [machineId]: boolean } — อัปเดตจาก SSE ของแต่ละ card
+  const [liveStatus, setLiveStatus] = useState({});
+
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -131,7 +150,15 @@ export default function AdminDashboard() {
       .finally(() => setLoading(false));
   }, []);
 
-  const onlineCount = machines.filter((m) => m.is_online).length;
+  // callback ที่ส่งลง MachineCard
+  const handleStatusChange = (machineId, isOnline) => {
+    setLiveStatus((prev) => ({ ...prev, [machineId]: isOnline }));
+  };
+
+  // ใช้ liveStatus ถ้ามี ไม่งั้น fallback ค่า initial จาก API
+  const onlineCount = machines.filter(
+    (m) => liveStatus[m.id] ?? m.is_online,
+  ).length;
 
   return (
     <div className="min-h-screen bg-slate-50">
@@ -182,6 +209,7 @@ export default function AdminDashboard() {
               key={machine.id}
               machine={machine}
               onClick={() => navigate(`/machines/${machine.id}`)}
+              onStatusChange={handleStatusChange}
             />
           ))}
         </div>
