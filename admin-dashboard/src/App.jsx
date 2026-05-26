@@ -1,7 +1,15 @@
+import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import AdminDashboard from './components/AdminDashboard';
-
-const MACHINE_ID = Number.parseInt(import.meta.env.VITE_MACHINE_ID ?? '1', 10);
+import MachineDashboard from './components/MachineDashboard';
 
 export default function App() {
-  return <AdminDashboard machineId={MACHINE_ID} />;
+  return (
+    <BrowserRouter>
+      <Routes>
+        <Route path="/" element={<AdminDashboard />} />
+        <Route path="/machines/:machineId" element={<MachineDashboard />} />
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Routes>
+    </BrowserRouter>
+  );
 }

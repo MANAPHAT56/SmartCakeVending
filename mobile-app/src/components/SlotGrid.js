@@ -17,6 +17,7 @@ export default function SlotGrid({ slots, onSelectSlot, scrollable = false }) {
             </View>
           ))}
         </View>
+        
       ))}
     </View>
   );

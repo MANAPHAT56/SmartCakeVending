@@ -10,6 +10,7 @@ This project is an IoT-based Smart Vending Machine system. It allows users to vi
 - **Database ORM:** Prisma (connecting to MySQL/PostgreSQL)
 - **Frontend Kiosk & Admin CMS:** React (Vite) with TailwindCSS
 - **Mobile App:** React Native (Expo)
+- Customer Web App: React (Vite) or Next.js with Mobile-First Design (TailwindCSS)
 - **Payment Gateway:** Stripe API (PromptPay integration)
 - **Monitoring & Logging:** Grafana, Loki, Promtail 
 

@@ -11,6 +11,9 @@ vending-system/
 ├── kiosk-ui/                # หน้าจอสัมผัสหน้าตู้ (ใช้ React SPA)
 │    ├── components/         # Grid 12 ช่อง, Modal แสดง QR Code ชำระเงิน
 │    └── hooks/              # เรียก API ดึงสินค้า และ WebSockets รอรับสถานะ
-└── mobile-app/              # แอปพลิเคชันลูกค้า (React Native / Expo)
-    ├── screens/             # หน้า Home (รายการตู้), หน้า Vending (แสดง 12 ช่อง)
-    └── api/                 # ฟังก์ชันสำหรับยิง Request ไปที่ Backend
+├── mobile-app/              # แอปพลิเคชันลูกค้า (React Native / Expo)
+│   ├── screens/             # หน้า Home (รายการตู้), หน้า Vending (แสดง 12 ช่อง)
+│   └── api/                 # ฟังก์ชันสำหรับยิง Request ไปที่ Backend
+└── esp32-controller/        # Firmware ESP32 (PlatformIO) — MQTT relay 12 ช่อง
+    ├── src/main.cpp
+    └── include/config.example.h, pins.h

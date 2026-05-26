@@ -18,7 +18,9 @@ async function request(path, options = {}) {
 
   return payload.data;
 }
-
+export function fetchMachines() {
+  return request('/api/machines').then((data) => data.machines);
+}
 export function fetchMachineSlots(machineId) {
   return request(`/api/admin/machines/${machineId}/slots`);
 }
