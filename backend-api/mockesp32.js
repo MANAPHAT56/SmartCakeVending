@@ -47,7 +47,7 @@ function goOffline() {
 let offlineTimer = null;
 
 function startOfflineCycle() {
-  offlineTimer = setInterval(goOffline, 5 * 60 * 1000);
+  offlineTimer = setInterval(goOffline, 1 * 60 * 1000);
 }
 
 // ---- event handlers ----

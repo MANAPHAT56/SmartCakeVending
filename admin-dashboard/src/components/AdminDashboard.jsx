@@ -1,35 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { fetchMachines } from '../api/adminApi';
-
+import { useMachineStream } from '../hooks/useMachineStream';
 const API_BASE = import.meta.env.VITE_API_BASE_URL ?? '';
 
-// ---- Hook ---------------------------------------------------------------
 
-function useMachineStream(machineId, onMessage) {
-  const onMessageRef = useRef(onMessage);
-  onMessageRef.current = onMessage;
-
-  useEffect(() => {
-    if (!machineId) return;
-
-    const es = new EventSource(`${API_BASE}/api/admin/machines/${machineId}/stream`);
-
-    es.onmessage = (e) => {
-      try {
-        onMessageRef.current(JSON.parse(e.data));
-      } catch {
-        // ignore malformed
-      }
-    };
-
-    es.onerror = () => {
-      // browser จะ reconnect อัตโนมัติ
-    };
-
-    return () => es.close();
-  }, [machineId]);
-}
 
 // ---- Sub-components -----------------------------------------------------
 
@@ -58,7 +33,7 @@ function MachineCard({ machine, onClick, onStatusChange }) {
 
     if (isOnline || isOffline) {
       setLiveOnline(isOnline);
-      onStatusChange(machine.id, isOnline); // แจ้ง parent เพื่ออัปเดต onlineCount
+      onStatusChange(machine.id, isOnline);
     }
     setLastEvent(data.status);
   });
@@ -78,7 +53,6 @@ function MachineCard({ machine, onClick, onStatusChange }) {
           : 'border-slate-200 hover:border-red-200'}
       `}
     >
-      {/* Top row: name + online badge */}
       <div className="flex items-start justify-between gap-3">
         <p className="text-base font-semibold text-slate-900 leading-snug">
           {machine.name}
@@ -96,15 +70,12 @@ function MachineCard({ machine, onClick, onStatusChange }) {
         </span>
       </div>
 
-      {/* Location */}
       <p className="mt-1.5 text-sm text-slate-500 leading-snug">
         {machine.location ?? '—'}
       </p>
 
-      {/* Divider */}
       <div className="my-4 border-t border-slate-100" />
 
-      {/* Bottom row: active badge + last event + arrow */}
       <div className="flex items-center gap-2">
         <span
           className={`
@@ -131,15 +102,42 @@ function MachineCard({ machine, onClick, onStatusChange }) {
   );
 }
 
+// ---- Filter Bar ---------------------------------------------------------
+
+const FILTERS = [
+  { value: 'ACTIVE', label: 'Active' },
+  { value: 'INACTIVE', label: 'Inactive' },
+  { value: 'ALL', label: 'ทั้งหมด' },
+];
+
+function FilterBar({ value, onChange }) {
+  return (
+    <div className="flex gap-2">
+      {FILTERS.map((f) => (
+        <button
+          key={f.value}
+          type="button"
+          onClick={() => onChange(f.value)}
+          className={`rounded-full px-3 py-1 text-xs font-medium transition-colors
+            ${value === f.value
+              ? 'bg-indigo-600 text-white'
+              : 'bg-slate-100 text-slate-500 hover:bg-slate-200'}`}
+        >
+          {f.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 // ---- Page ---------------------------------------------------------------
 
 export default function AdminDashboard() {
   const [machines, setMachines] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
-
-  // liveStatus: { [machineId]: boolean } — อัปเดตจาก SSE ของแต่ละ card
-  const [liveStatus, setLiveStatus] = useState({});
+  const [filter, setFilter] = useState('ACTIVE'); // default: ACTIVE
+  const [liveStatus, setLiveStatus] = useState({}); // { [machineId]: boolean }
 
   const navigate = useNavigate();
 
@@ -150,18 +148,22 @@ export default function AdminDashboard() {
       .finally(() => setLoading(false));
   }, []);
 
-  // callback ที่ส่งลง MachineCard
   const handleStatusChange = (machineId, isOnline) => {
     setLiveStatus((prev) => ({ ...prev, [machineId]: isOnline }));
   };
 
-  // ใช้ liveStatus ถ้ามี ไม่งั้น fallback ค่า initial จาก API
   const onlineCount = machines.filter(
     (m) => liveStatus[m.id] ?? m.is_online,
   ).length;
 
+  const filteredMachines = machines.filter((m) => {
+    if (filter === 'ALL') return true;
+    return m.status === filter;
+  });
+
   return (
     <div className="min-h-screen bg-slate-50">
+      {/* Header */}
       <header className="border-b border-slate-200 bg-white px-6 py-5">
         <div className="mx-auto max-w-4xl flex items-end justify-between">
           <div>
@@ -179,6 +181,14 @@ export default function AdminDashboard() {
         </div>
       </header>
 
+      {/* Filter bar — แยกแถวชัดเจน */}
+      <div className="border-b border-slate-200 bg-white px-6 py-3">
+        <div className="mx-auto max-w-4xl">
+          <FilterBar value={filter} onChange={setFilter} />
+        </div>
+      </div>
+
+      {/* Main */}
       <main className="mx-auto max-w-4xl p-6">
         {loading && (
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -197,14 +207,14 @@ export default function AdminDashboard() {
           </div>
         )}
 
-        {!loading && !error && machines.length === 0 && (
+        {!loading && !error && filteredMachines.length === 0 && (
           <p className="text-center text-sm text-slate-400 py-16">
-            ยังไม่มีตู้ในระบบ
+            {filter === 'ALL' ? 'ยังไม่มีตู้ในระบบ' : `ไม่มีตู้ที่มีสถานะ ${filter}`}
           </p>
         )}
 
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {machines.map((machine) => (
+          {filteredMachines.map((machine) => (
             <MachineCard
               key={machine.id}
               machine={machine}

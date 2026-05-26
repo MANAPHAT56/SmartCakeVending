@@ -14,9 +14,9 @@ export function broadcastMachineStatus(machineId, payload) {
   }
 }
 
-router.get('/api/admin/machines/:machineId/stream', (req, res) => {
+router.get('/admin/machines/:machineId/stream', (req, res) => {
   const { machineId } = req.params;
-
+console.log*('New SSE connection for machine', machineId);
   res.setHeader('Content-Type', 'text/event-stream');
   res.setHeader('Cache-Control', 'no-cache');
   res.setHeader('Connection', 'keep-alive');
