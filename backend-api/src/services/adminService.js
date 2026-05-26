@@ -17,6 +17,31 @@ export async function listProducts() {
     description: product.description,
   }));
 }
+export async function listMachines(status = null) {
+  const machines = await prisma.machine.findMany({
+    where: status
+      ? { status }
+      : undefined,
+    orderBy: { name: 'asc' },
+    select: {
+      id: true,
+      name: true,
+      location: true,
+      status: true,
+      isOnline: true,
+    },
+  });
+
+  return {
+    machines: machines.map((machine) => ({
+      id: machine.id,
+      name: machine.name,
+      location: machine.location,
+      status: machine.status,
+      is_online: machine.isOnline,
+    })),
+  };
+}
 
 export async function getAdminMachineSlots(machineId) {
   const machine = await prisma.machine.findUnique({
@@ -178,4 +203,19 @@ export async function updateMachineSlot(machineId, slotNumber, payload) {
       description: result.product.description,
     },
   };
+}
+// 🟢 [เพิ่มใหม่] ฟังก์ชันสำหรับอัปเดตสถานะ ACTIVE / INACTIVE ของตู้
+export async function updateMachineStatus(machineId, newStatus) {
+  if (!['ACTIVE', 'INACTIVE'].includes(newStatus)) {
+    const err = new Error('Invalid status. Must be ACTIVE or INACTIVE');
+    err.statusCode = 400;
+    throw err;
+  }
+
+  const updatedMachine = await prisma.machine.update({
+    where: { id: Number(machineId) },
+    data: { status: newStatus },
+  });
+
+  return updatedMachine;
 }

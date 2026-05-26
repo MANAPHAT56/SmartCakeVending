@@ -1,8 +1,12 @@
 import mqtt from 'mqtt';
 import { logApplication, logMqttError, logMqttInfo } from './loggingService.js';
+import { updateMachineOnlineStatus } from '../services/machineService.js';
+import { broadcastMachineStatus } from '../routes/machineStream.js';
 
 let client = null;
 let connectPromise = null;
+
+const machineOnlineCache = new Map();
 
 function getBrokerUrl() {
   return process.env.MQTT_BROKER_URL ?? null;
@@ -32,6 +36,56 @@ function attachClientListeners(mqttClient) {
       broker_url: getBrokerUrl(),
       client_id: mqttClient.options.clientId,
     });
+
+    mqttClient.subscribe('vending/+/status', { qos: 1 }, (err) => {
+      if (err) {
+        logMqttError('mqtt.subscribe_error', 'Failed to subscribe to status topics', {
+          message: err.message,
+        });
+      }
+    });
+  });
+
+  mqttClient.on('message', (topic, message) => {
+    const parts = topic.split('/');
+    if (parts.length !== 3 || parts[2] !== 'status') return;
+
+    const machineId = parts[1];
+    let payload;
+    try {
+      payload = JSON.parse(message.toString());
+    } catch {
+      logMqttError('mqtt.invalid_payload', 'Failed to parse status message', { topic });
+      return;
+    }
+
+    logMqttInfo('mqtt.status_received', 'Machine status update', {
+      machineId,
+      status: payload.status,
+    });
+
+    // broadcast SSE ทุกครั้ง — UI ต้องการทุก event (door_opening, door_opened ฯลฯ)
+    broadcastMachineStatus(machineId, { machineId, ...payload });
+
+    // อัปเดต DB เฉพาะ online/offline และเฉพาะเมื่อค่าเปลี่ยนจริง
+    const isOnlineEvent = payload.status === 'online';
+    const isOfflineEvent = payload.status === 'offline';
+
+    if (!isOnlineEvent && !isOfflineEvent) return;
+
+    const newValue = isOnlineEvent;
+    const cached = machineOnlineCache.get(machineId);
+
+    if (cached === newValue) return;
+
+    machineOnlineCache.set(machineId, newValue);
+
+    updateMachineOnlineStatus(machineId, newValue).catch((err) =>
+      logMqttError('mqtt.db_update_failed', 'Failed to update machine status in DB', {
+        machineId,
+        message: err.message,
+      })
+    );
   });
 
   mqttClient.on('reconnect', () => {
@@ -68,16 +122,16 @@ export function connectMqtt() {
 
       mqttClient.once('connect', () => {
         client = mqttClient;
+        connectPromise = null;
         resolve(mqttClient);
       });
 
       mqttClient.once('error', (err) => {
         if (!client) {
+          connectPromise = null;
           reject(err);
         }
       });
-    }).finally(() => {
-      connectPromise = null;
     });
   }
 
@@ -143,9 +197,14 @@ export async function disconnectMqtt() {
   }
 
   await new Promise((resolve) => {
+    client.unsubscribe('vending/+/status', () => resolve());
+  });
+
+  await new Promise((resolve) => {
     client.end(false, {}, () => resolve());
   });
 
   client = null;
+  machineOnlineCache.clear();
   logMqttInfo('mqtt.disconnected', 'MQTT client disconnected');
 }

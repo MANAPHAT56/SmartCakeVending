@@ -41,3 +41,36 @@ export async function createUploadPresign(req, res, next) {
     next(err);
   }
 }
+export async function updateMachineStatus(req, res, next) {
+  try {
+    const machineId = Number.parseInt(req.params.machineId, 10);
+    const { status } = req.body;
+
+    if (Number.isNaN(machineId) || machineId < 1) {
+      const err = new Error('Invalid machine id');
+      err.statusCode = 400;
+      err.code = 'VALIDATION_ERROR';
+      throw err;
+    }
+
+    if (!status) {
+      const err = new Error('Status is required');
+      err.statusCode = 400;
+      throw err;
+    }
+
+    const result = await adminService.updateMachineStatus(machineId, status);
+    
+    return success(res, { message: 'Status updated successfully', machine: result });
+  } catch (err) {
+    next(err);
+  }
+}
+export async function listMachines(req, res, next) {
+  try {
+    const result = await adminService.listMachines();
+    return success(res, result);
+  } catch (err) {
+    next(err);
+  }
+}

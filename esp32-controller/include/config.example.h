@@ -6,7 +6,7 @@
 #define WIFI_PASSWORD "your-wifi-password"
 
 // Mosquitto from docker-compose (use host LAN IP, not localhost from ESP32 view)
-#define MQTT_BROKER "192.168.1.100"
+#define MQTT_BROKER "10.229.243.142"
 #define MQTT_PORT 1883
 #define MQTT_USERNAME ""
 #define MQTT_PASSWORD ""

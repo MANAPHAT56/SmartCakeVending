@@ -1,14 +1,8 @@
 import * as machineService from '../services/machineService.js';
 import { success } from '../utils/apiResponse.js';
 
-export async function listMachines(req, res, next) {
-  try {
-    const result = await machineService.listMachines();
-    return success(res, result);
-  } catch (err) {
-    next(err);
-  }
-}
+
+
 export async function getMachineById(req, res, next) {
   try {
     const machineId = Number.parseInt(req.params.machineId, 10);
@@ -26,3 +20,4 @@ export async function getMachineById(req, res, next) {
     next(err);
   }
 }
+

@@ -1,16 +1,19 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { fetchMachineSlots } from '../api/adminApi';
+import { fetchMachineSlots, updateMachineStatusApi } from '../api/adminApi';
 import SlotEditForm from './SlotEditForm';
 
 export default function MachineDashboard() {
-  const { machineId } = useParams();                    // รับจาก URL
+  const { machineId } = useParams();
   const navigate = useNavigate();
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [selectedSlotNumber, setSelectedSlotNumber] = useState(1);
-  const [managingSlots, setManagingSlots] = useState(false); // toggle จัดการสินค้า
+  const [managingSlots, setManagingSlots] = useState(false);
+  
+  // 🟢 [เพิ่มใหม่] State สำหรับจัดการปุ่มเปลี่ยนสถานะ
+  const [updatingStatus, setUpdatingStatus] = useState(false);
 
   const load = useCallback(async () => {
     try {
@@ -27,7 +30,26 @@ export default function MachineDashboard() {
 
   useEffect(() => { load(); }, [load]);
 
+  // 🟢 [เพิ่มใหม่] ฟังก์ชันสำหรับสลับสถานะ
+  const handleToggleStatus = async () => {
+    const currentStatus = data?.machine?.status;
+    const newStatus = currentStatus === 'ACTIVE' ? 'INACTIVE' : 'ACTIVE';
+    
+    if (!window.confirm(`ต้องการเปลี่ยนสถานะตู้นี้เป็น ${newStatus} ใช่หรือไม่?`)) return;
+
+    try {
+      setUpdatingStatus(true);
+      await updateMachineStatusApi(machineId, newStatus);
+      await load(); 
+    } catch (err) {
+      alert(`เปลี่ยนสถานะไม่สำเร็จ: ${err.message}`);
+    } finally {
+      setUpdatingStatus(false);
+    }
+  };
+
   const selectedSlot = data?.slots?.find((s) => s.slot_number === selectedSlotNumber);
+  const isActive = data?.machine?.status === 'ACTIVE';
 
   return (
     <div className="min-h-screen bg-slate-100">
@@ -39,18 +61,46 @@ export default function MachineDashboard() {
         >
           ← กลับหน้าหลัก
         </button>
-        <div className="flex items-center justify-between">
-          <div>
-            <h1 className="text-2xl font-bold text-slate-900">
-              {data?.machine?.name ?? '—'}
-            </h1>
-            <p className="text-slate-600">{data?.machine?.location ?? '—'}</p>
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="flex items-start gap-4">
+            <div>
+              <h1 className="text-2xl font-bold text-slate-900 flex items-center gap-2">
+                {data?.machine?.name ?? '—'}
+                {/* 🟢 [เพิ่มใหม่] Badge แสดงสถานะ */}
+                {data?.machine && (
+                  <span className={`text-xs px-2 py-1 rounded-full border font-medium ${
+                    isActive 
+                      ? 'bg-green-50 text-green-700 border-green-200' 
+                      : 'bg-red-50 text-red-700 border-red-200'
+                  }`}>
+                    {data.machine.status}
+                  </span>
+                )}
+              </h1>
+              <p className="text-slate-600">{data?.machine?.location ?? '—'}</p>
+            </div>
+            
+            {/* 🟢 [เพิ่มใหม่] ปุ่มกดเปลี่ยนสถานะ */}
+            {data?.machine && (
+               <button
+                 type="button"
+                 onClick={handleToggleStatus}
+                 disabled={updatingStatus}
+                 className={`mt-1 rounded border px-3 py-1 text-xs font-semibold transition disabled:opacity-50 ${
+                   isActive 
+                     ? 'border-red-200 text-red-600 hover:bg-red-50' 
+                     : 'border-green-200 text-green-600 hover:bg-green-50'
+                 }`}
+               >
+                 {updatingStatus ? 'กำลังอัปเดต...' : (isActive ? 'ปิดใช้งาน (INACTIVE)' : 'เปิดใช้งาน (ACTIVE)')}
+               </button>
+            )}
           </div>
-          {/* ปุ่มจัดการสินค้า */}
+
           <button
             type="button"
             onClick={() => setManagingSlots((v) => !v)}
-            className={`rounded-lg px-4 py-2 text-sm font-semibold transition ${
+            className={`rounded-lg px-4 py-2 text-sm font-semibold transition whitespace-nowrap ${
               managingSlots
                 ? 'bg-slate-200 text-slate-700'
                 : 'bg-indigo-600 text-white hover:bg-indigo-700'
@@ -99,7 +149,7 @@ export default function MachineDashboard() {
               <button type="button" onClick={load} className="ml-3 underline">ลองใหม่</button>
             </div>
           )}
-          {/* แสดง SlotEditForm เฉพาะเมื่อกด "จัดการสินค้า" */}
+          
           {!loading && !error && selectedSlot && managingSlots && (
             <SlotEditForm
               key={`slot-${selectedSlot.slot_number}-${selectedSlot.product?.id ?? 'empty'}`}
@@ -108,6 +158,7 @@ export default function MachineDashboard() {
               onSaved={load}
             />
           )}
+          
           {!loading && !error && !managingSlots && selectedSlot && (
             <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
               <h3 className="text-lg font-semibold text-slate-800">

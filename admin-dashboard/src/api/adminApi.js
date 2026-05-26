@@ -18,9 +18,11 @@ async function request(path, options = {}) {
 
   return payload.data;
 }
+
 export function fetchMachines() {
-  return request('/api/machines').then((data) => data.machines);
+  return request('/api/admin/machines').then((data) => data.machines);
 }
+
 export function fetchMachineSlots(machineId) {
   return request(`/api/admin/machines/${machineId}/slots`);
 }
@@ -29,6 +31,14 @@ export function updateMachineSlot(machineId, slotNumber, body) {
   return request(`/api/admin/machines/${machineId}/slots/${slotNumber}`, {
     method: 'PUT',
     body: JSON.stringify(body),
+  });
+}
+
+// 🟢 [เพิ่มใหม่] ฟังก์ชันสำหรับเปลี่ยนสถานะตู้ ACTIVE / INACTIVE
+export function updateMachineStatusApi(machineId, status) {
+  return request(`/api/admin/machines/${machineId}/status`, {
+    method: 'PUT',
+    body: JSON.stringify({ status }),
   });
 }
 
@@ -61,4 +71,4 @@ export async function uploadFileToS3(file) {
   }
 
   return presign.public_url;
-}
+} 

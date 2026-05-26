@@ -13,7 +13,7 @@ app.use(accessLogMiddleware);
 
 // Stripe requires the raw body for webhook signature verification.
 app.use(
-  '/api/webhook',
+  '/webhooks',
   express.raw({ type: 'application/json' }),
   webhookRoutes,
 );

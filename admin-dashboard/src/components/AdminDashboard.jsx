@@ -1,6 +1,122 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { fetchMachines } from '../api/adminApi'; // ต้องเพิ่ม function นี้
+import { fetchMachines } from '../api/adminApi';
+
+const API_BASE = import.meta.env.VITE_API_BASE_URL ?? '';
+
+function useMachineStream(machineId, onMessage) {
+  const onMessageRef = useRef(onMessage);
+  onMessageRef.current = onMessage;
+
+  useEffect(() => {
+    if (!machineId) return;
+    const es = new EventSource(`${API_BASE}/api/admin/machines/${machineId}/stream`);
+    es.onmessage = (e) => {
+      try {
+        onMessageRef.current(JSON.parse(e.data));
+      } catch {
+        // ignore malformed
+      }
+    };
+    return () => es.close();
+  }, [machineId]);
+}
+
+function StatusDot({ online }) {
+  return (
+    <span className="relative flex h-2 w-2">
+      {online && (
+        <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
+      )}
+      <span
+        className={`relative inline-flex h-2 w-2 rounded-full ${
+          online ? 'bg-emerald-500' : 'bg-red-400'
+        }`}
+      />
+    </span>
+  );
+}
+
+function MachineCard({ machine, onClick }) {
+  const [liveOnline, setLiveOnline] = useState(machine.is_online);
+  const [lastEvent, setLastEvent] = useState(null);
+
+  useMachineStream(machine.id, (data) => {
+    if (data.status === 'online') {
+      setLiveOnline(true);
+    } else if (data.status === 'offline') {
+      setLiveOnline(false);
+    }
+    setLastEvent(data.status);
+  });
+
+  const isActive = machine.status === 'ACTIVE';
+
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={`
+        group relative flex flex-col rounded-2xl border bg-white p-5 text-left
+        shadow-sm transition-all duration-200
+        hover:-translate-y-0.5 hover:shadow-md
+        ${liveOnline
+          ? 'border-slate-200 hover:border-emerald-300'
+          : 'border-slate-200 hover:border-red-200'}
+      `}
+    >
+      {/* Top row: name + online badge */}
+      <div className="flex items-start justify-between gap-3">
+        <p className="text-base font-semibold text-slate-900 leading-snug">
+          {machine.name}
+        </p>
+        <span
+          className={`
+            inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium
+            ${liveOnline
+              ? 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200'
+              : 'bg-red-50 text-red-600 ring-1 ring-red-200'}
+          `}
+        >
+          <StatusDot online={liveOnline} />
+          {liveOnline ? 'Online' : 'Offline'}
+        </span>
+      </div>
+
+      {/* Location */}
+      <p className="mt-1.5 text-sm text-slate-500 leading-snug">
+        {machine.location ?? '—'}
+      </p>
+
+      {/* Divider */}
+      <div className="my-4 border-t border-slate-100" />
+
+      {/* Bottom row: active badge + last event + arrow */}
+      <div className="flex items-center gap-2">
+        <span
+          className={`
+            rounded-full px-2.5 py-0.5 text-xs font-medium
+            ${isActive
+              ? 'bg-indigo-50 text-indigo-700 ring-1 ring-indigo-200'
+              : 'bg-slate-100 text-slate-500'}
+          `}
+        >
+          {isActive ? 'Active' : 'Inactive'}
+        </span>
+
+        {lastEvent && (
+          <span className="text-xs text-slate-400 truncate">
+            {lastEvent}
+          </span>
+        )}
+
+        <span className="ml-auto text-xs text-indigo-500 opacity-0 transition-opacity group-hover:opacity-100">
+          ดูรายละเอียด →
+        </span>
+      </div>
+    </button>
+  );
+}
 
 export default function AdminDashboard() {
   const [machines, setMachines] = useState([]);
@@ -15,48 +131,58 @@ export default function AdminDashboard() {
       .finally(() => setLoading(false));
   }, []);
 
+  const onlineCount = machines.filter((m) => m.is_online).length;
+
   return (
-    <div className="min-h-screen bg-slate-100">
+    <div className="min-h-screen bg-slate-50">
       <header className="border-b border-slate-200 bg-white px-6 py-5">
-        <h1 className="text-2xl font-bold text-slate-900">Vending Admin CMS</h1>
-        <p className="text-slate-600">ตู้ทั้งหมดในระบบ</p>
+        <div className="mx-auto max-w-4xl flex items-end justify-between">
+          <div>
+            <h1 className="text-2xl font-bold text-slate-900 tracking-tight">
+              Vending Admin CMS
+            </h1>
+            <p className="mt-0.5 text-sm text-slate-500">ตู้ทั้งหมดในระบบ</p>
+          </div>
+          {!loading && !error && (
+            <p className="text-sm text-slate-500">
+              <span className="font-semibold text-emerald-600">{onlineCount}</span>
+              /{machines.length} online
+            </p>
+          )}
+        </div>
       </header>
 
       <main className="mx-auto max-w-4xl p-6">
-        {loading && <p className="text-slate-600">กำลังโหลด...</p>}
-        {error && <div className="rounded-lg bg-red-50 p-4 text-red-700">{error}</div>}
+        {loading && (
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {[...Array(6)].map((_, i) => (
+              <div
+                key={i}
+                className="h-40 animate-pulse rounded-2xl bg-slate-200"
+              />
+            ))}
+          </div>
+        )}
+
+        {error && (
+          <div className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700 ring-1 ring-red-200">
+            {error}
+          </div>
+        )}
+
+        {!loading && !error && machines.length === 0 && (
+          <p className="text-center text-sm text-slate-400 py-16">
+            ยังไม่มีตู้ในระบบ
+          </p>
+        )}
+
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {machines.map((machine) => (
-           <button
-  key={machine.id}
-  type="button"
-  onClick={() => navigate(`/machines/${machine.id}`)}
-  className="rounded-xl border border-slate-200 bg-white p-5 text-left shadow-sm hover:border-indigo-400 hover:shadow-md transition"
->
-  <div className="flex items-start justify-between">
-    <p className="text-lg font-semibold text-slate-900">{machine.name}</p>
-    {/* badge online/offline */}
-    <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${
-      machine.is_online
-        ? 'bg-green-100 text-green-700'
-        : 'bg-red-100 text-red-600'
-    }`}>
-      {machine.is_online ? '● Online' : '● Offline'}
-    </span>
-  </div>
-  <p className="text-sm text-slate-500">{machine.location}</p>
-  {/* badge active/inactive */}
-  <div className="mt-3 flex items-center gap-2">
-    <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${
-      machine.status === 'ACTIVE'
-        ? 'bg-indigo-50 text-indigo-700'
-        : 'bg-slate-100 text-slate-500'
-    }`}>
-      {machine.status === 'ACTIVE' ? 'Active' : 'Inactive'}
-    </span>
-    <span className="text-xs text-indigo-600">ดูรายละเอียด →</span>
-  </div>
-</button>
+            <MachineCard
+              key={machine.id}
+              machine={machine}
+              onClick={() => navigate(`/machines/${machine.id}`)}
+            />
           ))}
         </div>
       </main>
