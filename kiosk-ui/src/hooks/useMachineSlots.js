@@ -20,11 +20,9 @@ export function useMachineSlots(machineId) {
     }
   }, [machineId]);
 
-  useEffect(() => {
-    load();
-    const timer = setInterval(load, REFRESH_MS);
-    return () => clearInterval(timer);
-  }, [load]);
+useEffect(() => {
+  load();
+}, [load]);
 
   return { data, loading, error, reload: load };
 }
