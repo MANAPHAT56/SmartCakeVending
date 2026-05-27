@@ -1,7 +1,8 @@
+// AdminDashboard.jsx
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { fetchMachines } from '../api/adminApi';
-import { useMachineStream } from '../hooks/useMachineStream';
+import { useAdminStream } from '../hooks/useAdminStream';
 
 // ---- Sub-components -----------------------------------------------------
 
@@ -20,35 +21,21 @@ function StatusDot({ online }) {
   );
 }
 
-function MachineCard({ machine, onClick, onStatusChange }) {
-  const [liveOnline, setLiveOnline] = useState(machine.is_online);
-  const [lastEvent, setLastEvent] = useState(null);
-
-  useMachineStream(machine.id, (data) => {
-    const isOnline = data.status === 'online';
-    const isOffline = data.status === 'offline';
-
-    if (isOnline || isOffline) {
-      setLiveOnline(isOnline);
-      onStatusChange(machine.id, isOnline);
-    }
-    setLastEvent(data.status);
-  });
-
+// MachineCard รับ isOnline จาก parent แทน — ไม่มี stream ของตัวเอง
+function MachineCard({ machine, isOnline, lastEvent, onClick }) {
   const isActive = machine.status === 'ACTIVE';
 
   return (
     <button
       type="button"
       onClick={onClick}
-      // active: แทน hover: เพื่อให้ทำงานบน touch device ด้วย
       className={`
         group relative flex flex-col rounded-2xl border bg-white p-5 text-left w-full
         shadow-sm transition-all duration-150
         active:scale-[0.98] active:shadow-sm
         sm:hover:-translate-y-0.5 sm:hover:shadow-md
         touch-manipulation
-        ${liveOnline
+        ${isOnline
           ? 'border-slate-200 sm:hover:border-emerald-300'
           : 'border-slate-200 sm:hover:border-red-200'}
       `}
@@ -60,13 +47,13 @@ function MachineCard({ machine, onClick, onStatusChange }) {
         <span
           className={`
             inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium
-            ${liveOnline
+            ${isOnline
               ? 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200'
               : 'bg-red-50 text-red-600 ring-1 ring-red-200'}
           `}
         >
-          <StatusDot online={liveOnline} />
-          {liveOnline ? 'Online' : 'Offline'}
+          <StatusDot online={isOnline} />
+          {isOnline ? 'Online' : 'Offline'}
         </span>
       </div>
 
@@ -94,7 +81,6 @@ function MachineCard({ machine, onClick, onStatusChange }) {
           </span>
         )}
 
-        {/* แสดงตลอดบน touch / hover บน desktop */}
         <span className="ml-auto text-xs text-indigo-500 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity">
           ดูรายละเอียด →
         </span>
@@ -106,21 +92,19 @@ function MachineCard({ machine, onClick, onStatusChange }) {
 // ---- Filter Bar ---------------------------------------------------------
 
 const FILTERS = [
-  { value: 'ACTIVE', label: 'Active' },
+  { value: 'ACTIVE',   label: 'Active' },
   { value: 'INACTIVE', label: 'Inactive' },
-  { value: 'ALL', label: 'ทั้งหมด' },
+  { value: 'ALL',      label: 'ทั้งหมด' },
 ];
 
 function FilterBar({ value, onChange }) {
   return (
-    // flex-wrap ป้องกัน overflow บนจอแคบ
     <div className="flex flex-wrap gap-2">
       {FILTERS.map((f) => (
         <button
           key={f.value}
           type="button"
           onClick={() => onChange(f.value)}
-          // min-h-[36px] = tap target ≥ 36px ตามมาตรฐาน mobile
           className={`rounded-full px-4 py-1.5 min-h-[36px] text-sm font-medium transition-colors touch-manipulation
             ${value === f.value
               ? 'bg-indigo-600 text-white'
@@ -136,14 +120,19 @@ function FilterBar({ value, onChange }) {
 // ---- Page ---------------------------------------------------------------
 
 export default function AdminDashboard() {
-  const [machines, setMachines] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
-  const [filter, setFilter] = useState('ACTIVE');
+  const [machines, setMachines]   = useState([]);
+  const [loading, setLoading]     = useState(true);
+  const [error, setError]         = useState(null);
+  const [filter, setFilter]       = useState('ACTIVE');
+
+  // liveStatus  : { [machineId]: boolean }        — online/offline
+  // liveEvents  : { [machineId]: string }         — last event label
   const [liveStatus, setLiveStatus] = useState({});
+  const [liveEvents, setLiveEvents] = useState({});
 
   const navigate = useNavigate();
 
+  // โหลด machine list ครั้งแรก
   useEffect(() => {
     fetchMachines()
       .then(setMachines)
@@ -151,9 +140,42 @@ export default function AdminDashboard() {
       .finally(() => setLoading(false));
   }, []);
 
-  const handleStatusChange = (machineId, isOnline) => {
-    setLiveStatus((prev) => ({ ...prev, [machineId]: isOnline }));
-  };
+  // ✅ 1 stream ต่อ dashboard — ไม่ใช้ useMachineStream ใน card อีกต่อไป
+  useAdminStream((data) => {
+    switch (data.type) {
+      case 'machine_status':
+        setLiveStatus((prev) => ({ ...prev, [data.machineId]: data.isOnline }));
+        setLiveEvents((prev) => ({
+          ...prev,
+          [data.machineId]: data.isOnline ? 'online' : 'offline',
+        }));
+        break;
+
+      case 'stock_update':
+        setLiveEvents((prev) => ({
+          ...prev,
+          [data.machineId]: `stock: slot ${data.slotId} → ${data.stock}`,
+        }));
+        break;
+
+      case 'temperature':
+        setLiveEvents((prev) => ({
+          ...prev,
+          [data.machineId]: `temp: ${data.value}°C`,
+        }));
+        break;
+
+      case 'error':
+        setLiveEvents((prev) => ({
+          ...prev,
+          [data.machineId]: `error: ${data.message}`,
+        }));
+        break;
+
+      default:
+        break;
+    }
+  });
 
   const onlineCount = machines.filter(
     (m) => liveStatus[m.id] ?? m.is_online,
@@ -166,7 +188,7 @@ export default function AdminDashboard() {
 
   return (
     <div className="min-h-screen bg-slate-50">
-      {/* Header — stack บน mobile, row บน sm ขึ้นไป */}
+      {/* Header */}
       <header className="border-b border-slate-200 bg-white px-4 py-4 sm:px-6 sm:py-5">
         <div className="mx-auto max-w-4xl flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between">
           <div>
@@ -194,13 +216,9 @@ export default function AdminDashboard() {
       {/* Main */}
       <main className="mx-auto max-w-4xl p-4 sm:p-6">
         {loading && (
-          // 1 col มือถือ, 2 col tablet, 3 col desktop
           <div className="grid gap-3 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 sm:gap-4">
             {[...Array(6)].map((_, i) => (
-              <div
-                key={i}
-                className="h-40 animate-pulse rounded-2xl bg-slate-200"
-              />
+              <div key={i} className="h-40 animate-pulse rounded-2xl bg-slate-200" />
             ))}
           </div>
         )}
@@ -217,14 +235,14 @@ export default function AdminDashboard() {
           </p>
         )}
 
-        {/* 1 col มือถือ, 2 col tablet, 3 col desktop */}
         <div className="grid gap-3 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 sm:gap-4">
           {filteredMachines.map((machine) => (
             <MachineCard
               key={machine.id}
               machine={machine}
+              isOnline={liveStatus[machine.id] ?? machine.is_online}
+              lastEvent={liveEvents[machine.id] ?? null}
               onClick={() => navigate(`/machines/${machine.id}`)}
-              onStatusChange={handleStatusChange}
             />
           ))}
         </div>

@@ -1,4 +1,5 @@
 // hooks/useMachineStream.js
+// ใช้สำหรับหน้า detail เครื่องเดียว — ไม่เปลี่ยนแปลง
 import { useEffect, useRef } from 'react';
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL ?? '';

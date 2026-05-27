@@ -1,6 +1,6 @@
+// api/adminApi.js — ไม่เปลี่ยนแปลง
 import { triggerGlobalLogout } from '../AuthContext';
 
-// ✅ รองรับทั้ง VITE_API_BASE_URL หรือ fallback เป็นค่าว่าง (Relative Path)
 const API_BASE = import.meta.env.VITE_API_BASE_URL ?? '';
 
 let isRefreshing = false;
@@ -41,11 +41,9 @@ async function handleResponse(res, retryFn = null) {
     throw new Error(payload.message || payload.error?.message || payload.error || `Error ${res.status}`);
   }
 
-  // ✅ รองรับฟอร์แมต API ใหม่ที่มักจะส่งข้อมูลมาใน { success: true, data: {...} }
   return payload.data !== undefined ? payload.data : payload;
 }
 
-// 👉 ส่งออก apiFetch ให้ที่อื่นเรียกใช้ได้เหมือนเดิม
 export async function apiFetch(endpoint, options = {}) {
   const fetchOnce = () => fetch(`${API_BASE}${endpoint}`, {
     headers: { 'Content-Type': 'application/json', ...options.headers },
@@ -80,7 +78,6 @@ export function updateMachineSlot(machineId, slotNumber, body) {
   });
 }
 
-// ฟังก์ชันสำหรับเปลี่ยนสถานะตู้ ACTIVE / INACTIVE
 export function updateMachineStatusApi(machineId, status) {
   return apiFetch(`/api/admin/machines/${machineId}/status`, {
     method: 'PUT',
@@ -108,7 +105,6 @@ export function createUploadPresign(fileName, contentType) {
   });
 }
 
-// ⚠️ S3 Upload ไม่ต้องใช้ apiFetch เพราะเราไม่ควรแนบ Cookie (credentials: include) ไปที่ AWS
 export async function uploadFileToS3(file) {
   const presign = await createUploadPresign(file.name, file.type || 'application/octet-stream');
 
