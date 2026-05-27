@@ -68,6 +68,8 @@ services:
       dockerfile: docker/kiosk-ui/Dockerfile.dev
     container_name: vending-dev-kiosk
     restart: unless-stopped
+    env_file:
+      - ./admin-dashboard/.env.development
     environment:
       VITE_PROXY_API_TARGET: http://backend:3000
       VITE_MACHINE_ID: ${VITE_MACHINE_ID:-1}

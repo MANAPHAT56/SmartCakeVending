@@ -5,7 +5,7 @@ const CMD_TOPIC = `vending/${MACHINE_ID}/command`;
 const STATUS_TOPIC = `vending/${MACHINE_ID}/status`;
 
 // LWT: broker จะ publish อัตโนมัติถ้า client หลุดกระทันหัน
-const client = mqtt.connect("mqtt://10.229.243.142:1883", {
+const client = mqtt.connect("mqtt://10.255.115.142:1883", {
   reconnectPeriod: 1000,
   clean: true,
   will: {

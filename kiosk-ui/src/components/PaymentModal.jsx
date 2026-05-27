@@ -6,6 +6,11 @@
  *  - modal maxHeight: min(88vh, 100dvh - 32px) รองรับ dynamic viewport
  *  - padding บนมือถือลดลง
  *  - font clamp ใช้ min(vw,vh) เพื่อ landscape
+ *
+ * แก้เพิ่มเติมสำหรับ 480×800:
+ *  - QR min เพิ่ม 180px → 200px และใช้ 42vw แทน 38vw
+ *    เพื่อให้ portrait ได้ QR ใหญ่ขึ้น (200px vs 182px เดิม)
+ *    ส่วน landscape ยังถูก min(42vw, 38vh) จำกัดตามเดิม
  */
 import { useEffect, useState } from 'react';
 import { createCheckout } from '../api/client';
@@ -282,7 +287,11 @@ export default function PaymentModal({ slot, machineId, onClose, onPaymentSucces
               </p>
             </div>
 
-            {/* QR image — ✅ ใช้ min(vw, vh) ไม่แตกบน landscape */}
+            {/* QR image
+              ✅ แก้: min 180px → 200px, 38vw → 42vw
+              portrait 480px: min(42vw=202px, 38vh=304px) → 202px (เดิม 182px)
+              landscape 800px wide: min(42vw=336px, 38vh=228px) → 228px (ยังถูก vh จำกัด)
+            */}
             {qrUrl ? (
               <div style={{
                 background: 'white',
@@ -294,9 +303,8 @@ export default function PaymentModal({ slot, machineId, onClose, onPaymentSucces
                   src={qrUrl}
                   alt="PromptPay QR Code"
                   style={{
-                    /* ✅ ใช้ min(38vw, 38vh) เพื่อไม่ล้น landscape */
-                    width: 'clamp(180px, min(38vw, 38vh), 380px)',
-                    height: 'clamp(180px, min(38vw, 38vh), 380px)',
+                    width: 'clamp(200px, min(42vw, 38vh), 380px)',
+                    height: 'clamp(200px, min(42vw, 38vh), 380px)',
                     display: 'block',
                     borderRadius: 'clamp(6px, 1vw, 14px)',
                   }}

@@ -1,16 +1,13 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { fetchMachines } from '../api/adminApi';
 import { useMachineStream } from '../hooks/useMachineStream';
-const API_BASE = import.meta.env.VITE_API_BASE_URL ?? '';
-
-
 
 // ---- Sub-components -----------------------------------------------------
 
 function StatusDot({ online }) {
   return (
-    <span className="relative flex h-2 w-2">
+    <span className="relative flex h-2 w-2 shrink-0">
       {online && (
         <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
       )}
@@ -44,13 +41,16 @@ function MachineCard({ machine, onClick, onStatusChange }) {
     <button
       type="button"
       onClick={onClick}
+      // active: แทน hover: เพื่อให้ทำงานบน touch device ด้วย
       className={`
-        group relative flex flex-col rounded-2xl border bg-white p-5 text-left
-        shadow-sm transition-all duration-200
-        hover:-translate-y-0.5 hover:shadow-md
+        group relative flex flex-col rounded-2xl border bg-white p-5 text-left w-full
+        shadow-sm transition-all duration-150
+        active:scale-[0.98] active:shadow-sm
+        sm:hover:-translate-y-0.5 sm:hover:shadow-md
+        touch-manipulation
         ${liveOnline
-          ? 'border-slate-200 hover:border-emerald-300'
-          : 'border-slate-200 hover:border-red-200'}
+          ? 'border-slate-200 sm:hover:border-emerald-300'
+          : 'border-slate-200 sm:hover:border-red-200'}
       `}
     >
       <div className="flex items-start justify-between gap-3">
@@ -76,7 +76,7 @@ function MachineCard({ machine, onClick, onStatusChange }) {
 
       <div className="my-4 border-t border-slate-100" />
 
-      <div className="flex items-center gap-2">
+      <div className="flex items-center gap-2 flex-wrap">
         <span
           className={`
             rounded-full px-2.5 py-0.5 text-xs font-medium
@@ -89,12 +89,13 @@ function MachineCard({ machine, onClick, onStatusChange }) {
         </span>
 
         {lastEvent && (
-          <span className="text-xs text-slate-400 truncate">
+          <span className="text-xs text-slate-400 truncate max-w-[120px]">
             {lastEvent}
           </span>
         )}
 
-        <span className="ml-auto text-xs text-indigo-500 opacity-0 transition-opacity group-hover:opacity-100">
+        {/* แสดงตลอดบน touch / hover บน desktop */}
+        <span className="ml-auto text-xs text-indigo-500 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity">
           ดูรายละเอียด →
         </span>
       </div>
@@ -112,16 +113,18 @@ const FILTERS = [
 
 function FilterBar({ value, onChange }) {
   return (
-    <div className="flex gap-2">
+    // flex-wrap ป้องกัน overflow บนจอแคบ
+    <div className="flex flex-wrap gap-2">
       {FILTERS.map((f) => (
         <button
           key={f.value}
           type="button"
           onClick={() => onChange(f.value)}
-          className={`rounded-full px-3 py-1 text-xs font-medium transition-colors
+          // min-h-[36px] = tap target ≥ 36px ตามมาตรฐาน mobile
+          className={`rounded-full px-4 py-1.5 min-h-[36px] text-sm font-medium transition-colors touch-manipulation
             ${value === f.value
               ? 'bg-indigo-600 text-white'
-              : 'bg-slate-100 text-slate-500 hover:bg-slate-200'}`}
+              : 'bg-slate-100 text-slate-500 active:bg-slate-200 sm:hover:bg-slate-200'}`}
         >
           {f.label}
         </button>
@@ -136,8 +139,8 @@ export default function AdminDashboard() {
   const [machines, setMachines] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
-  const [filter, setFilter] = useState('ACTIVE'); // default: ACTIVE
-  const [liveStatus, setLiveStatus] = useState({}); // { [machineId]: boolean }
+  const [filter, setFilter] = useState('ACTIVE');
+  const [liveStatus, setLiveStatus] = useState({});
 
   const navigate = useNavigate();
 
@@ -163,11 +166,11 @@ export default function AdminDashboard() {
 
   return (
     <div className="min-h-screen bg-slate-50">
-      {/* Header */}
-      <header className="border-b border-slate-200 bg-white px-6 py-5">
-        <div className="mx-auto max-w-4xl flex items-end justify-between">
+      {/* Header — stack บน mobile, row บน sm ขึ้นไป */}
+      <header className="border-b border-slate-200 bg-white px-4 py-4 sm:px-6 sm:py-5">
+        <div className="mx-auto max-w-4xl flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between">
           <div>
-            <h1 className="text-2xl font-bold text-slate-900 tracking-tight">
+            <h1 className="text-xl font-bold text-slate-900 tracking-tight sm:text-2xl">
               Vending Admin CMS
             </h1>
             <p className="mt-0.5 text-sm text-slate-500">ตู้ทั้งหมดในระบบ</p>
@@ -181,17 +184,18 @@ export default function AdminDashboard() {
         </div>
       </header>
 
-      {/* Filter bar — แยกแถวชัดเจน */}
-      <div className="border-b border-slate-200 bg-white px-6 py-3">
+      {/* Filter bar */}
+      <div className="border-b border-slate-200 bg-white px-4 py-3 sm:px-6">
         <div className="mx-auto max-w-4xl">
           <FilterBar value={filter} onChange={setFilter} />
         </div>
       </div>
 
       {/* Main */}
-      <main className="mx-auto max-w-4xl p-6">
+      <main className="mx-auto max-w-4xl p-4 sm:p-6">
         {loading && (
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          // 1 col มือถือ, 2 col tablet, 3 col desktop
+          <div className="grid gap-3 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 sm:gap-4">
             {[...Array(6)].map((_, i) => (
               <div
                 key={i}
@@ -213,7 +217,8 @@ export default function AdminDashboard() {
           </p>
         )}
 
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        {/* 1 col มือถือ, 2 col tablet, 3 col desktop */}
+        <div className="grid gap-3 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 sm:gap-4">
           {filteredMachines.map((machine) => (
             <MachineCard
               key={machine.id}

@@ -1,3 +1,4 @@
+// SlotEditForm.jsx
 import { useEffect, useState } from 'react';
 import ImageUploadField from './ImageUploadField';
 import { updateMachineSlot, uploadFileToS3 } from '../api/adminApi';
@@ -44,9 +45,7 @@ export default function SlotEditForm({ machineId, slot, onSaved }) {
     setUploadError(null);
     setSuccess(false);
 
-    if (!file) {
-      return;
-    }
+    if (!file) return;
 
     try {
       setUploading(true);
@@ -94,10 +93,13 @@ export default function SlotEditForm({ machineId, slot, onSaved }) {
   }
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-4 rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+    <form
+      onSubmit={handleSubmit}
+      className="space-y-4 rounded-xl border border-slate-200 bg-white p-5 shadow-sm"
+    >
       <div className="flex items-center justify-between">
         <h3 className="text-lg font-semibold text-slate-900">ช่อง {slot.slot_number}</h3>
-        {success && <span className="text-sm font-medium text-emerald-600">บันทึกแล้ว</span>}
+        {success && <span className="text-sm font-medium text-emerald-600">บันทึกแล้ว ✓</span>}
       </div>
 
       <div>
@@ -106,11 +108,12 @@ export default function SlotEditForm({ machineId, slot, onSaved }) {
           required
           value={form.name}
           onChange={(e) => updateField('name', e.target.value)}
-          className="w-full rounded-lg border border-slate-300 px-3 py-2"
+          className="w-full rounded-lg border border-slate-300 px-3 py-2 text-base"
         />
       </div>
 
-      <div className="grid grid-cols-2 gap-3">
+      {/* stack 1 col on mobile, 2 col on sm+ */}
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <div>
           <label className="mb-1 block text-sm font-medium text-slate-700">ราคา (บาท)</label>
           <input
@@ -120,7 +123,7 @@ export default function SlotEditForm({ machineId, slot, onSaved }) {
             step="0.01"
             value={form.price}
             onChange={(e) => updateField('price', e.target.value)}
-            className="w-full rounded-lg border border-slate-300 px-3 py-2"
+            className="w-full rounded-lg border border-slate-300 px-3 py-2 text-base"
           />
         </div>
         <div>
@@ -131,7 +134,7 @@ export default function SlotEditForm({ machineId, slot, onSaved }) {
             min="0"
             value={form.stock_quantity}
             onChange={(e) => updateField('stock_quantity', e.target.value)}
-            className="w-full rounded-lg border border-slate-300 px-3 py-2"
+            className="w-full rounded-lg border border-slate-300 px-3 py-2 text-base"
           />
         </div>
       </div>
@@ -142,7 +145,7 @@ export default function SlotEditForm({ machineId, slot, onSaved }) {
           rows={2}
           value={form.description}
           onChange={(e) => updateField('description', e.target.value)}
-          className="w-full rounded-lg border border-slate-300 px-3 py-2"
+          className="w-full rounded-lg border border-slate-300 px-3 py-2 text-base"
         />
       </div>
 
@@ -154,12 +157,14 @@ export default function SlotEditForm({ machineId, slot, onSaved }) {
       />
 
       <div>
-        <label className="mb-1 block text-sm font-medium text-slate-700">Image URL (หลังอัปโหลด)</label>
+        <label className="mb-1 block text-sm font-medium text-slate-700">
+          Image URL (หลังอัปโหลด)
+        </label>
         <input
           value={form.image_url}
           onChange={(e) => updateField('image_url', e.target.value)}
           placeholder="https://..."
-          className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+          className="w-full rounded-lg border border-slate-300 px-3 py-2 text-base"
         />
       </div>
 
@@ -168,7 +173,7 @@ export default function SlotEditForm({ machineId, slot, onSaved }) {
       <button
         type="submit"
         disabled={saving || uploading}
-        className="w-full rounded-lg bg-indigo-600 px-4 py-2.5 font-semibold text-white hover:bg-indigo-700 disabled:opacity-60"
+        className="touch-manipulation w-full rounded-lg bg-indigo-600 px-4 py-3 text-base font-semibold text-white transition-colors hover:bg-indigo-700 active:scale-[0.98] active:bg-indigo-800 disabled:opacity-60"
       >
         {saving ? 'กำลังบันทึก...' : 'บันทึกช่องนี้'}
       </button>

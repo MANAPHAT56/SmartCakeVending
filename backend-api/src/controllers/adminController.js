@@ -1,7 +1,7 @@
 import * as adminService from '../services/adminService.js';
 import { createPresignedUpload } from '../services/s3Service.js';
 import { success } from '../utils/apiResponse.js';
-
+import { publishOpenDoor } from '../services/mqttService.js';
 export async function listProducts(req, res, next) {
   try {
     const products = await adminService.listProducts();
@@ -70,6 +70,37 @@ export async function listMachines(req, res, next) {
   try {
     const result = await adminService.listMachines();
     return success(res, result);
+  } catch (err) {
+    next(err);
+  }
+}
+export async function openSlot(req, res, next) {
+  try {
+    const machineId = Number.parseInt(req.params.machineId, 10);
+    const slotNumber = Number.parseInt(req.body.slot, 10);
+
+    if (Number.isNaN(machineId) || machineId < 1) {
+      const err = new Error('Invalid machine id');
+      err.statusCode = 400;
+      throw err;
+    }
+
+    if (
+      Number.isNaN(slotNumber) ||
+      slotNumber < 1 ||
+      slotNumber > 12
+    ) {
+      const err = new Error('Invalid slot number');
+      err.statusCode = 400;
+      throw err;
+    }
+
+    const result = await publishOpenDoor(machineId, slotNumber);
+
+    return success(res, {
+      message: 'Open door command published',
+      mqtt: result,
+    });
   } catch (err) {
     next(err);
   }

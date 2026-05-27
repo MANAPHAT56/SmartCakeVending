@@ -1,27 +1,50 @@
+// ImageUploadField.jsx
+import { useRef } from 'react';
+
 export default function ImageUploadField({ previewUrl, onFileSelect, uploading, error }) {
+  const inputRef = useRef(null);
+
   return (
     <div className="space-y-2">
       <label className="block text-sm font-medium text-slate-700">รูปสินค้า</label>
 
-      <div className="flex items-start gap-4">
-        <div className="flex h-24 w-24 items-center justify-center overflow-hidden rounded-lg border border-slate-200 bg-slate-50">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-start">
+        {/* Preview box — ใหญ่ขึ้นบน mobile, เล็กลงบน sm+ */}
+        <div className="h-32 w-32 flex-shrink-0 self-center overflow-hidden rounded-lg border border-slate-200 bg-slate-50 sm:h-24 sm:w-24 sm:self-start">
           {previewUrl ? (
             <img src={previewUrl} alt="Preview" className="h-full w-full object-cover" />
           ) : (
-            <span className="text-xs text-slate-400">ไม่มีรูป</span>
+            <div className="flex h-full w-full items-center justify-center">
+              <span className="text-xs text-slate-400">ไม่มีรูป</span>
+            </div>
           )}
         </div>
 
-        <div className="flex-1">
+        <div className="flex flex-1 flex-col gap-2">
+          {/* Hidden real file input */}
           <input
+            ref={inputRef}
             type="file"
             accept="image/png,image/jpeg,image/webp"
             disabled={uploading}
             onChange={(e) => onFileSelect(e.target.files?.[0] ?? null)}
-            className="block w-full text-sm text-slate-600 file:mr-3 file:rounded-md file:border-0 file:bg-indigo-50 file:px-3 file:py-2 file:text-sm file:font-medium file:text-indigo-700 hover:file:bg-indigo-100"
+            className="sr-only"
           />
-          {uploading && <p className="mt-1 text-sm text-indigo-600">กำลังอัปโหลดไป S3...</p>}
-          {error && <p className="mt-1 text-sm text-red-600">{error}</p>}
+
+          {/* Custom button — iOS Safari safe */}
+          <button
+            type="button"
+            disabled={uploading}
+            onClick={() => inputRef.current?.click()}
+            className="touch-manipulation rounded-lg border border-slate-300 bg-white px-4 py-3 text-sm font-medium text-slate-700 active:bg-slate-100 disabled:opacity-60 sm:py-2"
+          >
+            {uploading ? 'กำลังอัปโหลด...' : 'เลือกรูปภาพ'}
+          </button>
+
+          <p className="text-xs text-slate-400">PNG, JPG, WEBP</p>
+
+          {uploading && <p className="text-sm text-indigo-600">กำลังอัปโหลดไป S3...</p>}
+          {error && <p className="text-sm text-red-600">{error}</p>}
         </div>
       </div>
     </div>

@@ -5,11 +5,13 @@ import {
   listProducts,
   updateSlot,
   updateMachineStatus, // ← เพิ่ม
-  listMachines
+  listMachines,
+  openSlot,
 } from '../controllers/adminController.js';
 
 
 const router = Router();
+router.post('/machines/:machineId/open-slot', openSlot);
 router.get('/machines', listMachines);
 router.put('/machines/:machineId/status', updateMachineStatus); // ← เพิ่ม
 router.get('/products', listProducts);

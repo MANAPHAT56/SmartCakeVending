@@ -1,13 +1,12 @@
 /**
  * App.jsx — Kawaii Cake Vending Machine
- * Kiosk-first: 1080×1920 portrait, also works on tablet/desktop/mobile
+ * Kiosk-first: 1080×1920 portrait, รองรับ 5×7", tablet, mobile ด้วย
  *
- * Responsive fixes:
- *  - Header: ลด padding บน landscape/mobile ไม่กิน main area
- *  - Footer: ซ่อนบนมือถือ (จอเล็กต้องการ space ทุก px)
- *  - Main: padding ใช้ dvh แทน vh, ลดบน landscape
- *  - Loading/Error: ใช้ flex: 1 + minHeight: 0 แทน height: 100%
- *  - Logo/font clamp ใช้ min(vw,vh) รองรับ landscape
+ * แก้จากเดิม:
+ *  - refresh button: minHeight 36 → 48 (touch target มาตรฐาน)
+ *  - footer breakpoint: max-width 600px → 768px (ครอบ 5×7" ~640px)
+ *  - main: เพิ่ม overscrollBehavior + WebkitOverflowScrolling
+ *  - online pill: background ทึบขึ้น rgba 0.15 → 0.25
  */
 import { useState } from 'react';
 import ProductGrid from './components/ProductGrid';
@@ -63,11 +62,6 @@ export default function App() {
         style={{
           flexShrink: 0,
           zIndex: 10,
-          /*
-           * ✅ ใช้ padding-block / padding-inline แยกกัน
-           * landscape มือถือ: vh น้อย → padding top/bottom ต้องน้อยตาม
-           * ใช้ min(2.5vh, 2.5vw) เพื่อรองรับทั้งสองแกน
-           */
           padding: 'clamp(10px, min(2vh, 1.8vw), 28px) clamp(16px, 3vw, 48px)',
           display: 'flex',
           alignItems: 'center',
@@ -79,7 +73,6 @@ export default function App() {
       >
         {/* Left — branding */}
         <div style={{ display: 'flex', alignItems: 'center', gap: 'clamp(8px, 1.5vw, 20px)', minWidth: 0 }}>
-          {/* Logo — ✅ ใช้ min(vw,vh) ไม่ใหญ่เกินบน landscape */}
           <div style={{
             flexShrink: 0,
             width: 'clamp(40px, min(5.5vw, 5.5vh), 68px)',
@@ -104,7 +97,6 @@ export default function App() {
             }}>
               {machineName}
             </h1>
-            {/* ✅ ซ่อน location บน landscape มือถือที่จอเตี้ยมาก */}
             <p className="kc-location" style={{
               fontSize: 'clamp(10px, min(1.3vw, 1.3vh), 17px)',
               color: 'rgba(255,200,230,0.7)',
@@ -118,10 +110,10 @@ export default function App() {
 
         {/* Right — status + refresh */}
         <div style={{ display: 'flex', alignItems: 'center', gap: 'clamp(6px, 1.2vw, 16px)', flexShrink: 0 }}>
-          {/* Online pill */}
+          {/* Online pill — ✅ background ทึบขึ้นอ่านง่ายกลางแดด */}
           <div style={{
             display: 'flex', alignItems: 'center', gap: 6,
-            background: isOnline ? 'rgba(80,220,140,0.15)' : 'rgba(255,80,80,0.15)',
+            background: isOnline ? 'rgba(80,220,140,0.25)' : 'rgba(255,80,80,0.25)',
             border: `1.5px solid ${isOnline ? 'rgba(80,220,140,0.5)' : 'rgba(255,80,80,0.5)'}`,
             borderRadius: 100,
             padding: 'clamp(5px, min(0.8vh,0.8vw), 10px) clamp(10px, 1.5vw, 20px)',
@@ -144,7 +136,7 @@ export default function App() {
             </span>
           </div>
 
-          {/* Refresh button */}
+          {/* ✅ minHeight 36 → 48 */}
           <button
             type="button"
             onClick={reload}
@@ -159,7 +151,8 @@ export default function App() {
               padding: 'clamp(5px, min(0.8vh,0.8vw), 10px) clamp(10px, 1.8vw, 24px)',
               cursor: 'pointer',
               transition: 'all 0.15s',
-              minHeight: 36, /* touch target */
+              minHeight: 48,
+              touchAction: 'manipulation',
             }}
             onMouseOver={e => e.currentTarget.style.background = 'rgba(255,255,255,0.15)'}
             onMouseOut={e => e.currentTarget.style.background = 'rgba(255,255,255,0.08)'}
@@ -172,18 +165,16 @@ export default function App() {
       {/* ════════════ MAIN ════════════ */}
       <main style={{
         flex: 1,
-        minHeight: 0, /* ✅ สำคัญมาก — ป้องกัน flex child overflow */
-        /*
-         * ✅ padding ใช้ min(vh,vw) — landscape จอเตี้ย padding จะน้อยตาม
-         * ไม่ทำให้ grid area เหลือน้อยเกินไป
-         */
+        minHeight: 0,
         padding: 'clamp(8px, min(1.5vh,1.5vw), 24px) clamp(12px, 2.5vw, 40px)',
         overflowY: 'auto',
         overflowX: 'hidden',
+        /* ✅ ป้องกัน scroll ไหลออก */
+        overscrollBehavior: 'contain',
+        WebkitOverflowScrolling: 'touch',
         zIndex: 1,
         scrollbarWidth: 'thin',
         scrollbarColor: 'rgba(255,130,200,0.3) transparent',
-        /* ✅ ต้องเป็น flex column เพื่อให้ loading/error/grid stretch เต็ม */
         display: 'flex',
         flexDirection: 'column',
       }}>
@@ -191,7 +182,7 @@ export default function App() {
         {/* Loading */}
         {loading && (
           <div style={{
-            flex: 1, /* ✅ แทน height: 100% */
+            flex: 1,
             display: 'flex', flexDirection: 'column',
             alignItems: 'center', justifyContent: 'center', gap: 20,
           }}>
@@ -231,21 +222,22 @@ export default function App() {
                 cursor: 'pointer',
                 boxShadow: '0 8px 24px rgba(200,50,180,0.5)',
                 minHeight: 48,
+                touchAction: 'manipulation',
               }}
             >ลองใหม่</button>
           </div>
         )}
 
-        {/* Grid — ✅ flex: 1 ให้ grid กิน space ที่เหลือทั้งหมด */}
+        {/* Grid */}
         {!loading && !error && data?.slots && (
-          <div style={{ flex: 1, minHeight: 0 }}>
+          <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
             <ProductGrid slots={data.slots} onSelectSlot={setSelectedSlot} />
           </div>
         )}
       </main>
 
       {/* ════════════ FOOTER ════════════ */}
-      {/* ✅ ซ่อนบนมือถือ / landscape เล็ก — ประหยัด space */}
+      {/* ✅ breakpoint 600 → 768px ครอบ 5×7" */}
       <footer className="kc-footer" style={{
         flexShrink: 0,
         zIndex: 10,
@@ -286,14 +278,13 @@ export default function App() {
         main::-webkit-scrollbar-track { background: transparent; }
         main::-webkit-scrollbar-thumb { background: rgba(255,130,200,0.3); border-radius: 4px; }
 
-        /* ✅ ซ่อน footer + location บนจอเล็ก landscape */
         @media (max-height: 500px) {
           .kc-footer { display: none !important; }
           .kc-location { display: none !important; }
         }
 
-        /* ✅ ซ่อน footer บนมือถือ portrait ด้วย — เล็กเกินไม่มีประโยชน์ */
-        @media (max-width: 600px) {
+        /* ✅ 600 → 768 ครอบ 5×7" (600–640px) */
+        @media (max-width: 768px) {
           .kc-footer { display: none !important; }
         }
       `}</style>

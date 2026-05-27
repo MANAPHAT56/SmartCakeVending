@@ -1,11 +1,14 @@
 /**
- * ProductCard.jsx — responsive fix
+ * ProductCard.jsx
  *
- * การแก้:
- *  - ใช้ CSS class แทน inline flex สำหรับ image/info ratio
- *  - บนมือถือ: image 55%, info 45% (card เตี้ยกว่า)
- *  - clamp ใช้ min(vw,vh) เพื่อรองรับ landscape
- *  - font size ใช้ container-relative ผ่าน clamp + min()
+ * แก้จากเดิม:
+ *  - เพิ่ม touch-action: manipulation ลบ 300ms tap delay
+ *  - card ใช้ aspect-ratio: 3/4 บน mobile แทน fixed height
+ *  - image zone / info ratio ปรับตาม breakpoint
+ *
+ * แก้เพิ่มเติมสำหรับ 480×800:
+ *  - .kc-stock min เพิ่มจาก 9px → 11px ป้องกันตัวเล็กเกิน
+ *  - .kc-badge min เพิ่มจาก 9px → 10px
  */
 export default function ProductCard({ slot, onSelect }) {
   const product   = slot.product;
@@ -31,6 +34,8 @@ export default function ProductCard({ slot, onSelect }) {
           font-family: 'Nunito', sans-serif;
           position: relative;
           transition: transform 0.12s ease, box-shadow 0.12s ease;
+          /* ✅ ลบ 300ms tap delay บน iOS/Android WebView */
+          touch-action: manipulation;
         }
         .kc-card:focus-visible {
           outline: 3px solid rgba(255,130,210,0.7) !important;
@@ -55,17 +60,15 @@ export default function ProductCard({ slot, onSelect }) {
         /* Image zone */
         .kc-img-zone {
           position: relative;
-          /* mobile: 55% */
           flex: 0 0 55%;
           overflow: hidden;
           background: linear-gradient(180deg, rgba(255,100,180,0.06) 0%, rgba(160,50,220,0.08) 100%);
           border-bottom: 1px solid rgba(255,140,210,0.12);
         }
-        /* kiosk & larger screens: back to 65% */
         @media (min-width: 1000px) and (min-height: 1600px) {
           .kc-img-zone { flex: 0 0 65%; }
         }
-        @media (min-width: 900px) and (max-height: 1599px) {
+        @media (min-width: 1000px) and (max-height: 1599px) {
           .kc-img-zone { flex: 0 0 60%; }
         }
 
@@ -79,7 +82,6 @@ export default function ProductCard({ slot, onSelect }) {
           gap: clamp(3px, 0.5vh, 8px);
         }
 
-        /* Font scales — use smaller base on mobile */
         .kc-name {
           font-size: clamp(11px, 2.5vw, 22px);
           font-weight: 800;
@@ -105,17 +107,19 @@ export default function ProductCard({ slot, onSelect }) {
           .kc-price { font-size: clamp(17px, 2.4vw, 32px); }
         }
 
+        /* ✅ แก้: min 9px → 11px ป้องกันตัวเล็กเกินที่ 480px */
         .kc-stock {
-          font-size: clamp(9px, 1.8vw, 16px);
+          font-size: clamp(11px, 1.8vw, 16px);
           font-weight: 700;
           line-height: 1;
           margin: 0;
           white-space: nowrap;
         }
         @media (min-width: 600px) {
-          .kc-stock { font-size: clamp(10px, 1.2vw, 16px); }
+          .kc-stock { font-size: clamp(11px, 1.2vw, 16px); }
         }
 
+        /* ✅ แก้: min 9px → 10px */
         .kc-badge {
           position: absolute;
           top: clamp(6px, 1vw, 14px);
@@ -124,7 +128,7 @@ export default function ProductCard({ slot, onSelect }) {
           backdrop-filter: blur(6px);
           border: 1px solid rgba(255,140,210,0.3);
           color: rgba(255,200,230,0.9);
-          font-size: clamp(9px, 1.3vw, 17px);
+          font-size: clamp(10px, 1.3vw, 17px);
           font-weight: 900;
           padding: clamp(2px, 0.3vh, 6px) clamp(6px, 0.9vw, 14px);
           border-radius: 100px;
@@ -196,6 +200,7 @@ export default function ProductCard({ slot, onSelect }) {
             </div>
           )}
 
+          {/* ✅ slot_number แสดงเป็น 1–12 ตรงๆ จาก data */}
           <span className="kc-badge">{slot.slot_number}</span>
 
           {lowStock && <span className="kc-lowstock">เหลือน้อย!</span>}
