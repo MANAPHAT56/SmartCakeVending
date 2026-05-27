@@ -11,8 +11,10 @@
  *  - ถ้า slots > 6 และจอ ≤ 999px → แสดง 6 ต่อหน้า + ปุ่ม prev/next
  *  - kiosk / desktop              → แสดงทั้งหมด (grid เลื่อนได้อยู่แล้ว)
  *
- * แก้เพิ่มเติมสำหรับ 480×800:
- *  - gap min เพิ่มจาก 8px → 10px ให้ card หายใจได้มากขึ้น
+ * แก้ 480×800 portrait:
+ *  - grid-auto-rows ใช้ minmax(180px, 38vw) แทน minmax(0,1fr)
+ *    เพื่อให้ card มีความสูงที่ชัดเจนและ info bar ไม่ถูกตัด
+ *  - gap min 8px → 10px
  */
 import { useState } from 'react';
 import ProductCard from './ProductCard';
@@ -22,8 +24,6 @@ const PAGE_SIZE_MOBILE = 6;
 export default function ProductGrid({ slots, onSelectSlot }) {
   const [page, setPage] = useState(0);
 
-  // คำนวณว่าใช้ pagination หรือเปล่า (JS side — CSS media query ดูแล layout)
-  // ใช้ window.innerWidth ณ render time; ถ้า resize หน้าจะ recalc อัตโนมัติ
   const usePagination =
     typeof window !== 'undefined' && window.innerWidth < 1000 && slots.length > PAGE_SIZE_MOBILE;
 
@@ -41,19 +41,21 @@ export default function ProductGrid({ slots, onSelectSlot }) {
       <style>{`
         .kc-grid {
           display: grid;
-          /* ✅ แก้: min gap 8px → 10px ให้ card มีที่หายใจที่ 480px */
           gap: clamp(10px, 1.4vw, 20px);
           width: 100%;
-          /* mobile-first: 2 คอลัมน์ card สูง auto */
           grid-template-columns: repeat(2, 1fr);
-          grid-auto-rows: minmax(0, 1fr);
+          /* ✅ แก้หลัก: ใช้ minmax(180px, 38vw) แทน minmax(0,1fr)
+             card จะสูงอย่างน้อย 180px เสมอ ไม่ collapse
+             38vw ที่ 480px = 182px, portrait ได้ card สี่เหลี่ยมพอดี */
+          grid-auto-rows: minmax(180px, 38vw);
           height: auto;
         }
 
-        /* 5×7" และ tablet เล็ก — ยังคง 2 คอลัมน์ */
+        /* 5×7" และ tablet เล็ก */
         @media (min-width: 600px) and (max-width: 999px) {
           .kc-grid {
             grid-template-columns: repeat(2, 1fr);
+            grid-auto-rows: minmax(200px, 32vw);
           }
         }
 
@@ -137,7 +139,6 @@ export default function ProductGrid({ slots, onSelectSlot }) {
         }
       `}</style>
 
-      {/* แสดงช่องที่แสดงอยู่ */}
       {usePagination && (
         <p className="kc-slot-range">
           ช่อง {page * PAGE_SIZE_MOBILE + 1}–{Math.min((page + 1) * PAGE_SIZE_MOBILE, slots.length)} จาก {slots.length} ช่อง

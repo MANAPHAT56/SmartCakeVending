@@ -5,12 +5,13 @@ import { AuthProvider } from './AuthContext'; // ✅ เพิ่ม AuthProvide
 import { ProtectedRoute } from './ProtectedRoute'; // ✅ เพิ่ม ProtectedRoute
 import { NotifProvider } from './NotifContext';
 import GlobalNotification from './components/GlobalNotification';
-import {AuthSystem} from './components/Auth'; // ✅ เพิ่ม AuthSystem
+import AuthSystem from './components/Auth';
 export default function App() {
   return (
-    <AuthProvider>
+
       <NotifProvider>
         <BrowserRouter>
+        <AuthProvider>
           <Routes>
               <Route path="/login" element={<AuthSystem />} /> {/* เปลี่ยนจาก VideoAuthSystem เป็น AuthSystem */}
             <Route path="/" element={<ProtectedRoute><AdminDashboard /></ProtectedRoute>} />
@@ -18,8 +19,8 @@ export default function App() {
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
           <GlobalNotification />
+        </AuthProvider>
         </BrowserRouter>
       </NotifProvider>
-    </AuthProvider>
   );
 }

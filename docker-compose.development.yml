@@ -48,7 +48,7 @@ services:
     environment:
       DATABASE_URL: mysql://${MYSQL_USER:-vending}:${MYSQL_PASSWORD:-vending}@mysql:3306/${MYSQL_DATABASE:-vending_system}
       PORT: 3000
-      MQTT_BROKER_URL: ${MQTT_BROKER_URL:-mqtt://mosquitto:1883}
+      # MQTT_BROKER_URL: ${MQTT_BROKER_URL:-mqtt://mosquitto:1883}
       LOKI_ENABLED: ${LOKI_ENABLED:-false}
     ports:
       - "${API_PORT:-3000}:3000"
@@ -68,8 +68,6 @@ services:
       dockerfile: docker/kiosk-ui/Dockerfile.dev
     container_name: vending-dev-kiosk
     restart: unless-stopped
-    env_file:
-      - ./admin-dashboard/.env.development
     environment:
       VITE_PROXY_API_TARGET: http://backend:3000
       VITE_MACHINE_ID: ${VITE_MACHINE_ID:-1}
@@ -87,6 +85,8 @@ services:
       dockerfile: docker/admin-dashboard/Dockerfile.dev
     container_name: vending-dev-admin
     restart: unless-stopped
+    env_file:
+      - ./admin-dashboard/.env.development
     environment:
       VITE_PROXY_API_TARGET: http://backend:3000
       VITE_BASE_PATH: /admin/

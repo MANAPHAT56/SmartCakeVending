@@ -1,7 +1,6 @@
 // AuthContext.jsx
 import { createContext, useContext, useState, useEffect, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
-import videoTracker from "./components/VideoTracker";
 import { triggerGlobalStopWatching } from "./NotifContext"; // Import มาใช้
 const AuthContext = createContext();
 
@@ -18,7 +17,6 @@ export const AuthProvider = ({ children }) => {
   const [user, setUser]       = useState(undefined); // undefined = กำลังเช็ค, null = ไม่ได้ login
   const [loading, setLoading] = useState(true);
   const navigate              = useNavigate();
-
   const logout = useCallback(async () => {
     try {
       triggerGlobalStopWatching(); // เรียกฟังก์ชันหยุดการดูวิดีโอทั่วโลก
@@ -31,10 +29,6 @@ export const AuthProvider = ({ children }) => {
     }
 
     setUser(null);
-
-    if (videoTracker?.updateUserId) {
-      videoTracker.updateUserId(null);
-    }
 
     navigate("/login", { replace: true });
   }, [navigate]);
@@ -49,9 +43,9 @@ export const AuthProvider = ({ children }) => {
       })
       .then(data => {
         setUser(data.user);
-        if (videoTracker?.updateUserId) {
-          videoTracker.updateUserId(data.user?.id ?? data.user?.userId ?? null);
-        }
+        // if (videoTracker?.updateUserId) {
+        //   videoTracker.updateUserId(data.user?.id ?? data.user?.userId ?? null);
+        // }
       })
       .catch(() => {
         setUser(null);

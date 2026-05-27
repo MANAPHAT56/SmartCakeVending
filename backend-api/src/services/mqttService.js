@@ -16,6 +16,7 @@ function buildConnectOptions() {
   const options = {
     clientId: process.env.MQTT_CLIENT_ID ?? 'vending-backend-api',
     clean: true,
+    protocol: 'mqtts', // ✅ เพิ่มบรรทัดนี้เพื่อบังคับใช้ TLS/SSL
     reconnectPeriod: Number.parseInt(process.env.MQTT_RECONNECT_PERIOD_MS ?? '5000', 10),
   };
 

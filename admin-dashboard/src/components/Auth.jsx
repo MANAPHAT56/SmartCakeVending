@@ -2,9 +2,12 @@
 import React, { useState, useEffect, memo, useRef, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../AuthContext';
-import { Loader, Eye, EyeOff, Film, Mail, Lock, User, Shield, ChevronRight, LogOut, Clapperboard } from 'lucide-react';
-import { apiFetch } from '../api/adminApi'; // ✅ ใช้ apiFetch ที่มีระบบ Refresh Token ในตัว
+import { Loader, Eye, EyeOff, Mail, Lock, User, Shield, ChevronRight, LogOut, Cake, LayoutDashboard } from 'lucide-react';
+import { apiFetch } from '../api/adminApi';
 import { useNotif } from '../NotifContext';
+import { GoogleOAuthProvider, GoogleLogin } from '@react-oauth/google'; // ✅ นำเข้า Google Auth
+
+const GOOGLE_CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID || '';
 
 /* ─── Styles ──────────────────────────────────────────────── */
 const styles = `
@@ -15,8 +18,8 @@ const styles = `
     --surface: #111118;
     --card:    #16161f;
     --border:  rgba(255,255,255,0.08);
-    --accent:  #e8445a;
-    --accent2: #ff8c42;
+    --accent:  #e8709a;
+    --accent2: #f5a3c7;
     --gold:    #f5c842;
     --text:    #f0eff5;
     --muted:   #6b6a7a;
@@ -40,10 +43,11 @@ const styles = `
 
   .auth-orb { position: absolute; border-radius: 50%; filter: blur(80px); pointer-events: none; opacity: .18; }
   .auth-orb-1 { width: 420px; height: 420px; background: var(--accent); top: -120px; left: -120px; }
-  .auth-orb-2 { width: 320px; height: 320px; background: #6366f1; bottom: -80px; right: -80px; }
+  .auth-orb-2 { width: 320px; height: 320px; background: #b06fc4; bottom: -80px; right: -80px; }
   .auth-orb-3 { width: 200px; height: 200px; background: var(--accent2); top: 50%; left: 50%; transform: translate(-50%, -50%); opacity: .08; }
 
-  .auth-filmstrip { position: absolute; top: 0; left: 0; right: 0; height: 6px; background: repeating-linear-gradient(90deg, var(--accent) 0px, var(--accent) 18px, transparent 18px, transparent 26px); opacity: .5; }
+  /* แถบลายจุดไอซิ่งแทนแถบฟิล์ม */
+  .auth-filmstrip { position: absolute; top: 0; left: 0; right: 0; height: 6px; background: repeating-linear-gradient(90deg, var(--accent) 0px, var(--accent) 10px, var(--accent2) 10px, var(--accent2) 20px, transparent 20px, transparent 26px); opacity: .5; }
 
   .auth-card {
     background: var(--card); border: 1px solid var(--border); border-radius: 28px;
@@ -55,10 +59,10 @@ const styles = `
   @keyframes cardIn { from { opacity: 0; transform: translateY(24px) scale(.97); } to { opacity: 1; transform: none; } }
 
   .auth-header { padding: 36px 36px 28px; border-bottom: 1px solid var(--border); position: relative; overflow: hidden; text-align: center; }
-  .auth-header::before { content: ''; position: absolute; inset: 0; background: radial-gradient(ellipse at 50% 0%, rgba(232,68,90,.12) 0%, transparent 70%); }
+  .auth-header::before { content: ''; position: absolute; inset: 0; background: radial-gradient(ellipse at 50% 0%, rgba(232,112,154,.12) 0%, transparent 70%); }
 
   .auth-logo { display: inline-flex; align-items: center; justify-content: center; gap: 10px; margin-bottom: 20px; position: relative; }
-  .auth-logo-icon { width: 52px; height: 52px; border-radius: 16px; background: linear-gradient(135deg, var(--accent), var(--accent2)); display: flex; align-items: center; justify-content: center; box-shadow: 0 8px 24px rgba(232,68,90,.4); }
+  .auth-logo-icon { width: 52px; height: 52px; border-radius: 16px; background: linear-gradient(135deg, var(--accent), var(--accent2)); display: flex; align-items: center; justify-content: center; box-shadow: 0 8px 24px rgba(232,112,154,.4); }
   .auth-logo-text { font-family: 'Bebas Neue', sans-serif; font-size: 28px; letter-spacing: 3px; background: linear-gradient(135deg, var(--accent), var(--accent2)); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; }
 
   .auth-title { font-family: 'Bebas Neue', sans-serif; font-size: 32px; letter-spacing: 2px; color: var(--text); margin-bottom: 6px; position: relative; }
@@ -75,7 +79,7 @@ const styles = `
 
   .auth-alert { display: flex; align-items: flex-start; gap: 10px; padding: 12px 14px; border-radius: 12px; font-size: 13px; margin-bottom: 20px; animation: alertIn .2s ease both; }
   @keyframes alertIn { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: none; } }
-  .auth-alert-error   { background: rgba(232,68,90,.1);  border: 1px solid rgba(232,68,90,.25); color: #fca5a5; }
+  .auth-alert-error   { background: rgba(232,112,154,.1);  border: 1px solid rgba(232,112,154,.25); color: #fca5a5; }
   .auth-alert-success { background: rgba(46,204,113,.1); border: 1px solid rgba(46,204,113,.25); color: #86efac; }
   .auth-alert-dot { width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0; margin-top: 5px; }
   .auth-alert-error .auth-alert-dot { background: var(--accent); }
@@ -90,14 +94,14 @@ const styles = `
 
   .auth-input { width: 100%; padding: 12px 14px 12px 40px; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; color: var(--text); font-family: 'DM Sans', sans-serif; font-size: 14px; outline: none; transition: border-color .2s, box-shadow .2s; }
   .auth-input::placeholder { color: var(--muted); }
-  .auth-input:focus, .auth-input.focused { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(232,68,90,.12); }
+  .auth-input:focus, .auth-input.focused { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(232,112,154,.12); }
   .auth-input:disabled { opacity: .5; cursor: not-allowed; }
 
   .auth-pw-toggle { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); background: none; border: none; color: var(--muted); cursor: pointer; padding: 4px; border-radius: 6px; transition: color .2s; display: flex; align-items: center; }
   .auth-pw-toggle:hover { color: var(--text); }
 
-  .auth-submit { width: 100%; padding: 14px; border-radius: 14px; background: linear-gradient(135deg, var(--accent), var(--accent2)); color: #fff; font-family: 'DM Sans', sans-serif; font-size: 15px; font-weight: 700; border: none; cursor: pointer; margin-top: 8px; display: flex; align-items: center; justify-content: center; gap: 8px; transition: opacity .2s, transform .2s, box-shadow .2s; box-shadow: 0 6px 24px rgba(232,68,90,.35); letter-spacing: .3px; }
-  .auth-submit:hover:not(:disabled) { transform: translateY(-2px); box-shadow: 0 10px 32px rgba(232,68,90,.5); }
+  .auth-submit { width: 100%; padding: 14px; border-radius: 14px; background: linear-gradient(135deg, var(--accent), var(--accent2)); color: #fff; font-family: 'DM Sans', sans-serif; font-size: 15px; font-weight: 700; border: none; cursor: pointer; margin-top: 8px; display: flex; align-items: center; justify-content: center; gap: 8px; transition: opacity .2s, transform .2s, box-shadow .2s; box-shadow: 0 6px 24px rgba(232,112,154,.35); letter-spacing: .3px; }
+  .auth-submit:hover:not(:disabled) { transform: translateY(-2px); box-shadow: 0 10px 32px rgba(232,112,154,.5); }
   .auth-submit:active:not(:disabled) { transform: translateY(0); }
   .auth-submit:disabled { opacity: .45; cursor: not-allowed; }
 
@@ -106,15 +110,17 @@ const styles = `
   .auth-divider { display: flex; align-items: center; gap: 12px; margin: 22px 0 18px; color: var(--muted); font-size: 11px; letter-spacing: .5px; text-transform: uppercase; }
   .auth-divider::before, .auth-divider::after { content: ''; flex: 1; height: 1px; background: var(--border); }
 
+  .auth-google-wrap { display: flex; justify-content: center; margin-bottom: 18px; }
+
   .auth-switch { text-align: center; font-size: 13px; color: var(--muted); }
   .auth-link { color: var(--accent); font-weight: 600; background: none; border: none; cursor: pointer; font-family: 'DM Sans', sans-serif; font-size: 13px; padding: 2px 6px; border-radius: 4px; transition: opacity .2s; text-decoration: none; }
   .auth-link:hover { opacity: .8; }
 
-  .auth-profile-avatar { width: 72px; height: 72px; border-radius: 50%; background: linear-gradient(135deg, var(--accent), var(--accent2)); display: flex; align-items: center; justify-content: center; margin: 0 auto 16px; font-size: 28px; box-shadow: 0 8px 24px rgba(232,68,90,.4); }
+  .auth-profile-avatar { width: 72px; height: 72px; border-radius: 50%; background: linear-gradient(135deg, var(--accent), var(--accent2)); display: flex; align-items: center; justify-content: center; margin: 0 auto 16px; font-size: 28px; box-shadow: 0 8px 24px rgba(232,112,154,.4); }
   .auth-profile-email { font-size: 17px; font-weight: 600; color: var(--text); margin-bottom: 12px; word-break: break-all; }
   .auth-role-badge { display: inline-flex; align-items: center; gap: 5px; padding: 4px 14px; border-radius: 20px; font-size: 11px; font-weight: 700; letter-spacing: .8px; text-transform: uppercase; margin-bottom: 8px; }
-  .auth-role-admin { background: rgba(232,68,90,.15); color: var(--accent); border: 1px solid rgba(232,68,90,.3); }
-  .auth-role-user  { background: rgba(99,102,241,.15); color: #a5b4fc; border: 1px solid rgba(99,102,241,.3); }
+  .auth-role-admin { background: rgba(232,112,154,.15); color: var(--accent); border: 1px solid rgba(232,112,154,.3); }
+  .auth-role-user  { background: rgba(176,111,196,.15); color: #d8a8ec; border: 1px solid rgba(176,111,196,.3); }
   .auth-uid { font-size: 11px; color: var(--muted); font-family: 'Courier New', monospace; background: var(--surface); padding: 4px 10px; border-radius: 6px; border: 1px solid var(--border); }
   .auth-profile-info { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 20px; display: flex; flex-direction: column; align-items: center; gap: 8px; margin-bottom: 20px; }
 
@@ -123,10 +129,10 @@ const styles = `
 
   .auth-nav-links { display: flex; gap: 8px; margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--border); flex-wrap: wrap; }
   .auth-nav-btn { flex: 1; min-width: 120px; display: flex; align-items: center; justify-content: center; gap: 6px; padding: 10px 14px; border-radius: 10px; background: rgba(255,255,255,.04); border: 1px solid var(--border); color: var(--muted); font-size: 13px; font-weight: 500; cursor: pointer; transition: all .2s; font-family: 'DM Sans', sans-serif; white-space: nowrap; }
-  .auth-nav-btn:hover { border-color: var(--accent); color: var(--accent); background: rgba(232,68,90,.06); }
+  .auth-nav-btn:hover { border-color: var(--accent); color: var(--accent); background: rgba(232,112,154,.06); }
 `;
 
-/* ─── Sub-components (defined outside to prevent re-creation on render) ─────── */
+/* ─── Sub-components ──────────────────────────────────────── */
 
 const AlertBox = memo(({ alert }) => {
   if (!alert) return null;
@@ -138,7 +144,7 @@ const AlertBox = memo(({ alert }) => {
   );
 });
 
-const LoginForm = memo(({ loginForm, setLoginForm, showPw, setShowPw, alerts, loading, currentlyFocusedField, setFocused, onLogin, onSwitchToRegister }) => {
+const LoginForm = memo(({ loginForm, setLoginForm, showPw, setShowPw, alerts, loading, currentlyFocusedField, setFocused, onLogin, onSwitchToRegister, onGoogleLogin }) => {
   const emailRef   = useRef(null);
   const pwRef      = useRef(null);
   const hasFocused = useRef(false);
@@ -206,12 +212,24 @@ const LoginForm = memo(({ loginForm, setLoginForm, showPw, setShowPw, alerts, lo
           </button>
         </div>
       </div>
-      <button className="auth-submit" onClick={onLogin} disabled={loading.login}>
+      <button className="auth-submit" onClick={onLogin} disabled={loading.login || loading.google}>
         {loading.login
           ? <Loader size={17} style={{ animation: 'spin 1s linear infinite' }} />
-          : <><Film size={16} />เข้าสู่ระบบ</>}
+          : <><Cake size={16} />เข้าสู่ระบบ</>}
       </button>
+      
       <div className="auth-divider">หรือ</div>
+      
+      {/* ✅ Google Login Button */}
+      <div className="auth-google-wrap">
+        <GoogleLogin
+          onSuccess={onGoogleLogin}
+          onError={() => console.log('Google Login Failed')}
+          theme="filled_black" // เข้ากับธีม Dark
+          shape="pill"
+        />
+      </div>
+
       <div className="auth-switch">
         ยังไม่มีบัญชี?{' '}
         <button className="auth-link" onClick={onSwitchToRegister}>สมัครสมาชิก →</button>
@@ -220,7 +238,7 @@ const LoginForm = memo(({ loginForm, setLoginForm, showPw, setShowPw, alerts, lo
   );
 });
 
-const RegisterForm = memo(({ registerForm, setRegisterForm, showPw, setShowPw, alerts, loading, currentlyFocusedField, setFocused, onRegister, onSwitchToLogin }) => {
+const RegisterForm = memo(({ registerForm, setRegisterForm, showPw, setShowPw, alerts, loading, currentlyFocusedField, setFocused, onRegister, onSwitchToLogin, onGoogleLogin }) => {
   const emailRef = useRef(null);
   const pwRef    = useRef(null);
 
@@ -282,12 +300,25 @@ const RegisterForm = memo(({ registerForm, setRegisterForm, showPw, setShowPw, a
           </button>
         </div>
       </div>
-      <button className="auth-submit" onClick={onRegister} disabled={loading.register}>
+      <button className="auth-submit" onClick={onRegister} disabled={loading.register || loading.google}>
         {loading.register
           ? <Loader size={17} style={{ animation: 'spin 1s linear infinite' }} />
           : <><User size={16} />สมัครสมาชิก</>}
       </button>
+      
       <div className="auth-divider">หรือ</div>
+
+      {/* ✅ Google Login Button (ใช้สำหรับสมัครง่ายๆ) */}
+      <div className="auth-google-wrap">
+        <GoogleLogin
+          onSuccess={onGoogleLogin}
+          onError={() => console.log('Google Login Failed')}
+          theme="filled_black"
+          shape="pill"
+          text="signup_with"
+        />
+      </div>
+
       <div className="auth-switch">
         มีบัญชีแล้ว?{' '}
         <button className="auth-link" onClick={onSwitchToLogin}>เข้าสู่ระบบ →</button>
@@ -315,7 +346,7 @@ const UserProfile = memo(({ currentUser, onLogout, onNavigate, onNavigateAdmin }
 
     <div className="auth-nav-links">
       <button className="auth-nav-btn" onClick={onNavigate}>
-        <Film size={14} />วิดีโอ<ChevronRight size={13} />
+        <Cake size={14} />หน้าจัดการ<ChevronRight size={13} />
       </button>
       {currentUser?.role === 'admin' && (
         <button className="auth-nav-btn" onClick={onNavigateAdmin}>
@@ -327,14 +358,14 @@ const UserProfile = memo(({ currentUser, onLogout, onNavigate, onNavigateAdmin }
 ));
 
 /* ─── Main Component ──────────────────────────────────────── */
-const AuthSystem = () => {
+export default function AuthSystem() {
   const navigate = useNavigate();
   const { setUser: setAuthUser, logout } = useAuth();
   const { addNotification, stopWatching } = useNotif();
 
   const [currentView, setCurrentView]       = useState('login');
   const [currentUser, setCurrentUser]       = useState(null);
-  const [loading, setLoading]               = useState({ login: false, register: false });
+  const [loading, setLoading]               = useState({ login: false, register: false, google: false });
   const [alerts, setAlerts]                 = useState({ login: null, register: null });
   const [currentlyFocusedField, setFocused] = useState('email');
   const [showPw, setShowPw]                 = useState({ login: false, register: false });
@@ -366,7 +397,7 @@ const AuthSystem = () => {
 
   const getCurrentUser = useCallback(async () => {
     try {
-      const r = await apiFetch('/auth/verify');
+      const r = await apiFetch('/api/auth/verify');
       setCurrentUser(r.user);
       setAuthUser(r.user);
       setCurrentView('profile');
@@ -376,6 +407,27 @@ const AuthSystem = () => {
   }, [setAuthUser]);
 
   useEffect(() => { getCurrentUser(); }, [getCurrentUser]);
+
+  // ✅ ฟังก์ชันรับมือการล็อกอินผ่าน Google
+  const handleGoogleSuccess = useCallback(async (credentialResponse) => {
+    setLoading(p => ({ ...p, google: true }));
+    clearAlerts();
+    try {
+      // ส่ง token ไปให้ Backend เช็คความถูกต้องและสร้าง Session
+      const data = await apiFetch('/api/auth/google', {
+        method: 'POST',
+        body: JSON.stringify({ token: credentialResponse.credential }),
+      });
+      setCurrentUser(data.user);
+      setAuthUser(data.user);
+      showAlert(currentView, 'เข้าสู่ระบบด้วย Google สำเร็จ!', 'success');
+      setTimeout(() => setCurrentView('profile'), 900);
+    } catch (e) {
+      showAlert(currentView, e.message || 'ไม่สามารถเข้าสู่ระบบด้วย Google ได้');
+    } finally {
+      setLoading(p => ({ ...p, google: false }));
+    }
+  }, [currentView, clearAlerts, setAuthUser, showAlert]);
 
   const handleLogin = useCallback(async () => {
     setLoading(p => ({ ...p, login: true }));
@@ -404,7 +456,7 @@ const AuthSystem = () => {
     setLoading(p => ({ ...p, register: true }));
     clearAlerts();
     try {
-      const r = await apiFetch('/auth/register', {
+      const r = await apiFetch('/api/auth/register', {
         method: 'POST',
         body: JSON.stringify(registerForm),
       });
@@ -425,7 +477,7 @@ const AuthSystem = () => {
   const isProfile = currentView === 'profile';
 
   return (
-    <>
+    <GoogleOAuthProvider clientId={GOOGLE_CLIENT_ID}>
       <style>{styles}</style>
       <style>{`@keyframes spin{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}`}</style>
 
@@ -439,8 +491,8 @@ const AuthSystem = () => {
 
           <div className="auth-header">
             <div className="auth-logo">
-              <div className="auth-logo-icon"><Clapperboard size={26} color="#fff" /></div>
-              <span className="auth-logo-text">CineStream</span>
+              <div className="auth-logo-icon"><Cake size={26} color="#fff" /></div>
+              <span className="auth-logo-text">CakeบินManager</span>
             </div>
             <div className="auth-title">
               {isProfile ? 'ยินดีต้อนรับ' : currentView === 'login' ? 'เข้าสู่ระบบ' : 'สมัครสมาชิก'}
@@ -449,7 +501,7 @@ const AuthSystem = () => {
               {isProfile
                 ? 'คุณเข้าสู่ระบบเรียบร้อยแล้ว'
                 : currentView === 'login'
-                  ? 'ดูหนัง ซีรีส์ วิดีโอพรีเมียมได้ทุกที่'
+                  ? 'จัดการระบบตู้เค้กได้จากทุกที่ทุกเวลา'
                   : 'สร้างบัญชีเพื่อเข้าถึงคอนเทนต์ทั้งหมด'}
             </div>
           </div>
@@ -480,6 +532,7 @@ const AuthSystem = () => {
                 setFocused={setFocused}
                 onLogin={handleLogin}
                 onSwitchToRegister={switchToRegister}
+                onGoogleLogin={handleGoogleSuccess}
               />
             )}
             {currentView === 'register' && (
@@ -494,6 +547,7 @@ const AuthSystem = () => {
                 setFocused={setFocused}
                 onRegister={handleRegister}
                 onSwitchToLogin={switchToLogin}
+                onGoogleLogin={handleGoogleSuccess}
               />
             )}
             {currentView === 'profile' && (
@@ -507,8 +561,6 @@ const AuthSystem = () => {
           </div>
         </div>
       </div>
-    </>
+    </GoogleOAuthProvider>
   );
 };
-
-export default VideoAuthSystem;
