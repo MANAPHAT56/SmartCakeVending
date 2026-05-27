@@ -1,16 +1,59 @@
 -- CreateTable: machines
 CREATE TABLE `machines` (
     `id` INTEGER NOT NULL AUTO_INCREMENT,
+
     `name` VARCHAR(100) NOT NULL,
+
     `location` VARCHAR(255) NOT NULL,
-    `status` ENUM('ACTIVE', 'INACTIVE', 'MAINTENANCE') NOT NULL DEFAULT 'ACTIVE',
-    `is_online` BOOLEAN NOT NULL DEFAULT false,
-    `created_at` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-    `updated_at` DATETIME(3) NOT NULL,
+
+    -- Admin-controlled status
+    `status`
+      ENUM(
+        'ACTIVE',
+        'INACTIVE',
+        'MAINTENANCE'
+      )
+      NOT NULL
+      DEFAULT 'ACTIVE',
+
+    -- System-controlled connection status
+    `connection_status`
+      ENUM(
+        'ONLINE',
+        'STALE',
+        'OFFLINE'
+      )
+      NOT NULL
+      DEFAULT 'OFFLINE',
+
+    -- Realtime machine state
+    `operational_state`
+      ENUM(
+        'IDLE',
+        'PAYMENT_PENDING',
+        'DISPENSING',
+        'DOOR_OPEN',
+        'ERROR'
+      )
+      NOT NULL
+      DEFAULT 'IDLE',
+
+    -- Heartbeat timestamp
+    `last_seen_at` DATETIME(3) NULL,
+
+    `created_at`
+      DATETIME(3)
+      NOT NULL
+      DEFAULT CURRENT_TIMESTAMP(3),
+
+    `updated_at`
+      DATETIME(3)
+      NOT NULL,
 
     PRIMARY KEY (`id`)
-) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
-
+)
+DEFAULT CHARACTER SET utf8mb4
+COLLATE utf8mb4_unicode_ci;
 -- CreateTable: products
 CREATE TABLE `products` (
     `id` INTEGER NOT NULL AUTO_INCREMENT,

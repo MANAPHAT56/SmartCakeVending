@@ -2,13 +2,15 @@ import { prisma } from '../lib/prisma.js';
 
 export async function getMachineById(machineId) {
   const machine = await prisma.machine.findUnique({
-    where: { id: machineId },
+    where: { id: Number(machineId) },
     select: {
       id: true,
       name: true,
       location: true,
       status: true,
-      isOnline: true,
+      connectionStatus: true,
+      operationalState: true,
+      lastSeenAt: true,
     },
   });
 
@@ -24,21 +26,49 @@ export async function getMachineById(machineId) {
       id: machine.id,
       name: machine.name,
       location: machine.location,
-      status: machine.status,
-      is_online: machine.isOnline,
+
+      service_status: machine.status,
+      connection_status: machine.connectionStatus,
+      operational_state: machine.operationalState,
+
+      last_seen_at: machine.lastSeenAt,
     },
   };
 }
 
-// 🟢 [แก้ไขแล้ว] เปลี่ยนมาใช้ Prisma และอัปเดตฟิลด์ updatedAt เพื่อบันทึกเวลา
-export async function updateMachineOnlineStatus(machineId, isOnline) {
+export async function updateMachineConnectionStatus(
+  machineId,
+  connectionStatus,
+) {
   await prisma.machine.update({
-    where: { 
-      id: Number(machineId) 
+    where: {
+      id: Number(machineId),
     },
     data: {
-      isOnline: isOnline,
-      updatedAt: new Date() 
+      connectionStatus,
+      lastSeenAt:
+        connectionStatus === 'ONLINE'
+          ? new Date()
+          : undefined,
+    },
+  });
+}
+
+export async function updateMachineHeartbeat(
+  machineId,
+  {
+    operationalState,
+    connectionStatus = 'ONLINE',
+  } = {},
+) {
+  await prisma.machine.update({
+    where: {
+      id: Number(machineId),
+    },
+    data: {
+      connectionStatus,
+      operationalState,
+      lastSeenAt: new Date(),
     },
   });
 }

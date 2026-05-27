@@ -1,41 +1,39 @@
+// sseAdmin.js
 import express from 'express';
 
 const router = express.Router();
 
-// Map ของ SSE clients: machineId → Set<res>
-const sseClients = new Map();
+// Global admin clients แทน Map แยก machine
+const adminClients = new Set();
 
-export function broadcastMachineStatus(machineId, payload) {
-  const clients = sseClients.get(String(machineId));
-  if (!clients) return;
+export function broadcastAdminEvent(payload) {
+  if (adminClients.size === 0) return;
   const data = `data: ${JSON.stringify(payload)}\n\n`;
-  for (const res of clients) {
+  for (const res of adminClients) {
     res.write(data);
   }
 }
 
-router.get('/admin/machines/:machineId/stream', (req, res) => {
-  const { machineId } = req.params;
-console.log*('New SSE connection for machine', machineId);
+// เก็บ broadcastMachineStatus ไว้ด้วยถ้ายังใช้หน้า detail
+export function broadcastMachineStatus(machineId, payload) {
+  broadcastAdminEvent({ ...payload, machineId });
+}
+
+router.get('/admin/stream', (req, res) => {
   res.setHeader('Content-Type', 'text/event-stream');
   res.setHeader('Cache-Control', 'no-cache');
   res.setHeader('Connection', 'keep-alive');
   res.flushHeaders();
 
-  if (!sseClients.has(machineId)) {
-    sseClients.set(machineId, new Set());
-  }
-  sseClients.get(machineId).add(res);
+  adminClients.add(res);
+  console.log(`Admin SSE connected, total: ${adminClients.size}`);
 
-  // heartbeat ทุก 30s กัน connection timeout
   const heartbeat = setInterval(() => res.write(': ping\n\n'), 30_000);
 
   req.on('close', () => {
     clearInterval(heartbeat);
-    sseClients.get(machineId)?.delete(res);
-    if (sseClients.get(machineId)?.size === 0) {
-      sseClients.delete(machineId);
-    }
+    adminClients.delete(res);
+    console.log(`Admin SSE disconnected, total: ${adminClients.size}`);
   });
 });
 

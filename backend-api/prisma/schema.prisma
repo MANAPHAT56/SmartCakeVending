@@ -7,11 +7,7 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
-enum MachineStatus {
-  ACTIVE
-  INACTIVE
-  MAINTENANCE
-}
+
 
 enum PaymentStatus {
   PENDING
@@ -21,18 +17,49 @@ enum PaymentStatus {
 }
 
 model Machine {
-  id        Int           @id @default(autoincrement())
-  name      String        @db.VarChar(100)
-  location  String        @db.VarChar(255)
-  status    MachineStatus @default(ACTIVE)
-  isOnline  Boolean       @default(false) @map("is_online")
-  createdAt DateTime      @default(now()) @map("created_at")
-  updatedAt DateTime      @updatedAt @map("updated_at")
+  id                 Int                      @id @default(autoincrement())
+  name               String                   @db.VarChar(100)
+  location           String                   @db.VarChar(255)
 
-  slots        Slot[]
-  transactions Transaction[]
+  // Admin-controlled status
+  status             MachineStatus            @default(ACTIVE)
+
+  // System-controlled connection state
+  connectionStatus   MachineConnectionStatus  @default(OFFLINE) @map("connection_status")
+
+  // Realtime operational state
+  operationalState   MachineOperationalState  @default(IDLE) @map("operational_state")
+
+  // Last heartbeat timestamp
+  lastSeenAt         DateTime?                @map("last_seen_at")
+
+  createdAt          DateTime                 @default(now()) @map("created_at")
+  updatedAt          DateTime                 @updatedAt @map("updated_at")
+
+  slots              Slot[]
+  transactions       Transaction[]
 
   @@map("machines")
+}
+
+enum MachineStatus {
+  ACTIVE
+  INACTIVE
+  MAINTENANCE
+}
+
+enum MachineConnectionStatus {
+  ONLINE
+  STALE
+  OFFLINE
+}
+
+enum MachineOperationalState {
+  IDLE
+  PAYMENT_PENDING
+  DISPENSING
+  DOOR_OPEN
+  ERROR
 }
 
 model Product {
