@@ -1,5 +1,5 @@
 ttpho@kuy:/mnt/c/Github/vending-system$ /mnt/c/Program\ Files/Google/Chrome/Application/chrome.exe \
-  --kiosk --window-size=1080,1920 \
+  --kiosk --window-size=480,800 \
   --touch-events=enabled \
   --enable-touch-drag-drop \
   http://localhost:5173
