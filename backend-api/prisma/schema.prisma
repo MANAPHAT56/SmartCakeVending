@@ -7,39 +7,13 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
-
+// ─── Enums ───────────────────────────────────────────────────────────────────
 
 enum PaymentStatus {
   PENDING
   SUCCEEDED
   FAILED
   CANCELLED
-}
-
-model Machine {
-  id                 Int                      @id @default(autoincrement())
-  name               String                   @db.VarChar(100)
-  location           String                   @db.VarChar(255)
-
-  // Admin-controlled status
-  status             MachineStatus            @default(ACTIVE)
-
-  // System-controlled connection state
-  connectionStatus   MachineConnectionStatus  @default(OFFLINE) @map("connection_status")
-
-  // Realtime operational state
-  operationalState   MachineOperationalState  @default(IDLE) @map("operational_state")
-
-  // Last heartbeat timestamp
-  lastSeenAt         DateTime?                @map("last_seen_at")
-
-  createdAt          DateTime                 @default(now()) @map("created_at")
-  updatedAt          DateTime                 @updatedAt @map("updated_at")
-
-  slots              Slot[]
-  transactions       Transaction[]
-
-  @@map("machines")
 }
 
 enum MachineStatus {
@@ -62,6 +36,37 @@ enum MachineOperationalState {
   ERROR
 }
 
+enum Role {
+  USER
+  ADMIN
+}
+
+enum NotificationType {
+  OUT_OF_STOCK
+  DOOR_OPEN
+  ERROR
+}
+
+// ─── Models ──────────────────────────────────────────────────────────────────
+
+model Machine {
+  id               Int                     @id @default(autoincrement())
+  name             String                  @db.VarChar(100)
+  location         String                  @db.VarChar(255)
+  status           MachineStatus           @default(ACTIVE)
+  connectionStatus MachineConnectionStatus @default(OFFLINE) @map("connection_status")
+  operationalState MachineOperationalState @default(IDLE)    @map("operational_state")
+  lastSeenAt       DateTime?               @map("last_seen_at")
+  createdAt        DateTime                @default(now())   @map("created_at")
+  updatedAt        DateTime                @updatedAt        @map("updated_at")
+
+  slots         Slot[]
+  transactions  Transaction[]
+  notifications Notification[]
+
+  @@map("machines")
+}
+
 model Product {
   id          Int      @id @default(autoincrement())
   name        String   @db.VarChar(150)
@@ -69,7 +74,7 @@ model Product {
   imageUrl    String?  @map("image_url") @db.VarChar(500)
   description String?  @db.Text
   createdAt   DateTime @default(now()) @map("created_at")
-  updatedAt   DateTime @updatedAt @map("updated_at")
+  updatedAt   DateTime @updatedAt      @map("updated_at")
 
   slots        Slot[]
   transactions Transaction[]
@@ -84,7 +89,7 @@ model Slot {
   productId     Int?     @map("product_id")
   stockQuantity Int      @default(0) @map("stock_quantity")
   createdAt     DateTime @default(now()) @map("created_at")
-  updatedAt     DateTime @updatedAt @map("updated_at")
+  updatedAt     DateTime @updatedAt      @map("updated_at")
 
   machine Machine  @relation(fields: [machineId], references: [id], onDelete: Cascade)
   product Product? @relation(fields: [productId], references: [id], onDelete: SetNull)
@@ -104,7 +109,7 @@ model Transaction {
   paymentStatus         PaymentStatus @default(PENDING) @map("payment_status")
   stripePaymentIntentId String?       @map("stripe_payment_intent_id") @db.VarChar(255)
   createdAt             DateTime      @default(now()) @map("created_at")
-  updatedAt             DateTime      @updatedAt @map("updated_at")
+  updatedAt             DateTime      @updatedAt      @map("updated_at")
 
   machine Machine @relation(fields: [machineId], references: [id], onDelete: Restrict)
   product Product @relation(fields: [productId], references: [id], onDelete: Restrict)
@@ -113,18 +118,48 @@ model Transaction {
   @@index([stripePaymentIntentId])
   @@map("transactions")
 }
-enum Role {
-  USER
-  ADMIN
-}
 
 model User {
   id        Int      @id @default(autoincrement())
   email     String   @unique @db.VarChar(255)
-  password  String?   @db.VarChar(255) // เก็บ Hash password ของ bcrypt
+  password  String?  @db.VarChar(255)
   role      Role     @default(USER)
   createdAt DateTime @default(now()) @map("created_at")
-  updatedAt DateTime @updatedAt @map("updated_at")
+  updatedAt DateTime @updatedAt      @map("updated_at")
 
   @@map("users")
+}
+
+model Notification {
+  id         Int              @id @default(autoincrement())
+  type       NotificationType
+  machineId  Int              @map("machine_id")
+  title      String           @db.VarChar(255)
+  message    String           @db.Text
+  isRead     Boolean          @default(false) @map("is_read")
+  resolvedAt DateTime?        @map("resolved_at")
+  createdAt  DateTime         @default(now()) @map("created_at")
+  updatedAt  DateTime         @updatedAt      @map("updated_at")
+
+  machine Machine            @relation(fields: [machineId], references: [id], onDelete: Cascade)
+  items   NotificationItem[]
+
+  @@index([machineId])
+  @@index([type])
+  @@index([isRead])
+  @@map("notifications")
+}
+
+model NotificationItem {
+  id             Int      @id @default(autoincrement())
+  notificationId Int      @map("notification_id")
+  slotNumber     Int?     @map("slot_number")
+  productName    String?  @map("product_name") @db.VarChar(150)
+  detail         String?  @db.Text
+  createdAt      DateTime @default(now()) @map("created_at")
+
+  notification Notification @relation(fields: [notificationId], references: [id], onDelete: Cascade)
+
+  @@index([notificationId])
+  @@map("notification_items")
 }

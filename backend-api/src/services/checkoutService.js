@@ -41,7 +41,8 @@ function extractPromptPayQr(paymentIntent) {
 async function resolveSlotForCheckout(machineId, slotNumber) {
   const machine = await prisma.machine.findUnique({
     where: { id: machineId },
-    select: { id: true, status: true, isOnline: true },
+    // 1. เปลี่ยนจาก isOnline เป็น connectionStatus
+    select: { id: true, status: true, connectionStatus: true }, 
   });
 
   if (!machine) {
@@ -52,7 +53,8 @@ async function resolveSlotForCheckout(machineId, slotNumber) {
     throw createError('Machine is not available for checkout', 409, 'MACHINE_UNAVAILABLE');
   }
 
-  if (!machine.isOnline) {
+  // 2. เช็กเงื่อนไขจากค่า Enum ของ connectionStatus แทน
+  if (machine.connectionStatus !== 'ONLINE') { 
     throw createError('Machine is currently offline', 409, 'MACHINE_OFFLINE');
   }
 

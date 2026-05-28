@@ -1,4 +1,4 @@
-// api/adminApi.js — ไม่เปลี่ยนแปลง
+// api/adminApi.js
 import { triggerGlobalLogout } from '../AuthContext';
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL ?? '';
@@ -46,7 +46,13 @@ async function handleResponse(res, retryFn = null) {
 
 export async function apiFetch(endpoint, options = {}) {
   const fetchOnce = () => fetch(`${API_BASE}${endpoint}`, {
-    headers: { 'Content-Type': 'application/json', ...options.headers },
+    headers: {
+      'Content-Type': 'application/json',
+      'Cache-Control': 'no-cache, no-store',
+      'Pragma': 'no-cache',
+      ...options.headers,
+    },
+    cache: 'no-store',   // บอก browser fetch API ไม่ใช้ cache เลย
     credentials: 'include',
     ...options,
   });
@@ -60,7 +66,7 @@ export async function apiFetch(endpoint, options = {}) {
 }
 
 // ─────────────────────────────────────────────
-// 2. Specific API Endpoints
+// 2. Machines
 // ─────────────────────────────────────────────
 
 export function fetchMachines() {
@@ -95,6 +101,10 @@ export function openSlotApi(machineId, slotNumber) {
   });
 }
 
+// ─────────────────────────────────────────────
+// 3. Uploads
+// ─────────────────────────────────────────────
+
 export function createUploadPresign(fileName, contentType) {
   return apiFetch('/api/admin/uploads/presign', {
     method: 'POST',
@@ -124,4 +134,68 @@ export async function uploadFileToS3(file) {
   }
 
   return presign.public_url;
+}
+
+// ─────────────────────────────────────────────
+// 4. Transactions
+// ─────────────────────────────────────────────
+
+/**
+ * ดึง transaction เดี่ยวตาม ID
+ * GET /api/admin/transactions/:transactionId
+ */
+export function getTransactionStatus(transactionId) {
+  return apiFetch(`/api/transactions/${transactionId}`);
+}
+
+/**
+ * ดึงรายการ transactions พร้อม pagination และ filters
+ * GET /api/admin/transactions?page=1&limit=15&payment_status=...&...
+ *
+ * @param {number} page
+ * @param {number} limit
+ * @param {{
+ *   paymentStatus?: string,
+ *   machineId?: string,
+ *   startDate?: string,
+ *   endDate?: string,
+ *   minAmount?: number,
+ *   maxAmount?: number,
+ *   slotNumber?: number,
+ *   productId?: number,
+ * }} filters
+ */
+export function getTransactions(page = 1, limit = 15, filters = {}) {
+  const params = new URLSearchParams();
+
+  params.set('page',  String(page));
+  params.set('limit', String(limit));
+
+  if (filters.paymentStatus) params.set('payment_status', filters.paymentStatus);
+
+  // machineId ต้องเป็น Int — parse ก่อนส่ง, ถ้าไม่ใช่ตัวเลขให้ข้าม
+  if (filters.machineId !== undefined && filters.machineId !== '') {
+    const mid = Number.parseInt(filters.machineId, 10);
+    if (!Number.isNaN(mid)) params.set('machine_id', String(mid));
+  }
+
+  if (filters.startDate)  params.set('start_date',  filters.startDate);
+  if (filters.endDate)    params.set('end_date',     filters.endDate);
+
+  if (filters.slotNumber !== undefined && filters.slotNumber !== '') {
+    const slot = Number.parseInt(filters.slotNumber, 10);
+    if (!Number.isNaN(slot)) params.set('slot_number', String(slot));
+  }
+
+  if (filters.productId !== undefined && filters.productId !== '') {
+    const pid = Number.parseInt(filters.productId, 10);
+    if (!Number.isNaN(pid)) params.set('product_id', String(pid));
+  }
+
+  if (filters.minAmount !== undefined && filters.minAmount !== '')
+    params.set('min_amount', String(filters.minAmount));
+  if (filters.maxAmount !== undefined && filters.maxAmount !== '')
+    params.set('max_amount', String(filters.maxAmount));
+
+  return apiFetch(`/api/transactions?${params.toString()}`);
 }

@@ -33,7 +33,8 @@ export async function getMachineSlotsWithProducts(machineId) {
       name: true,
       location: true,
       status: true,
-      isOnline: true,
+      // 1. เปลี่ยนจากการดึง isOnline เป็น connectionStatus ตาม Schema จริง
+      connectionStatus: true, 
     },
   });
 
@@ -74,7 +75,8 @@ export async function getMachineSlotsWithProducts(machineId) {
       name: machine.name,
       location: machine.location,
       status: machine.status,
-      is_online: machine.isOnline,
+      // 2. แปลงค่า connectionStatus กลับเป็น boolean ให้ตรงกับรูปแบบ API เดิม
+      is_online: machine.connectionStatus === 'ONLINE', 
     },
     slots: normalizedSlots,
   };

@@ -1,0 +1,163 @@
+import { prisma } from '../lib/prisma.js';
+import { broadcastAdminEvent } from '../routes/machineStream.js';
+
+// time window รวม event เดียวกันภายใน 5 นาที
+const AGGREGATE_WINDOW_MS = 5 * 60 * 1000;
+
+// ─── helpers ──────────────────────────────────────────────
+
+async function findActiveNotification(machineId, type) {
+  return prisma.notification.findFirst({
+    where: {
+      machineId,
+      type,
+      isRead: false,
+      resolvedAt: null,
+      createdAt: { gte: new Date(Date.now() - AGGREGATE_WINDOW_MS) },
+    },
+    include: { items: true },
+  });
+}
+
+function buildStockMessage(machineName, count) {
+  return `ตู้ ${machineName} มีสินค้า ${count} ช่องหมดสต็อก`;
+}
+
+async function broadcastNotification(notification) {
+  broadcastAdminEvent({
+    type: 'notification.updated',
+    notification: {
+      id:        notification.id,
+      type:      notification.type,
+      machineId: notification.machineId,
+      title:     notification.title,
+      message:   notification.message,
+      isRead:    notification.isRead,
+      count:     notification.items?.length ?? 0,
+      createdAt: notification.createdAt,
+    },
+  });
+}
+
+// ─── OUT_OF_STOCK ──────────────────────────────────────────
+
+export async function handleOutOfStock({ machineId, slotNumber, productName }) {
+  const machine = await prisma.machine.findUnique({
+    where: { id: Number(machineId) },
+    select: { name: true },
+  });
+  const machineName = machine?.name ?? `#${machineId}`;
+
+  const existing = await findActiveNotification(Number(machineId), 'OUT_OF_STOCK');
+
+  if (existing) {
+    // slot นี้มี item อยู่แล้วหรือยัง
+    const alreadyLogged = existing.items.some((i) => i.slotNumber === slotNumber);
+    if (alreadyLogged) return;
+
+    const newCount = existing.items.length + 1;
+    const updated = await prisma.notification.update({
+      where: { id: existing.id },
+      data: {
+        message: buildStockMessage(machineName, newCount),
+        items: {
+          create: { slotNumber, productName: productName ?? 'ไม่ทราบสินค้า' },
+        },
+      },
+      include: { items: true },
+    });
+
+    await broadcastNotification(updated);
+    return updated;
+  }
+
+  // สร้างใหม่
+  const created = await prisma.notification.create({
+    data: {
+      type:      'OUT_OF_STOCK',
+      machineId: Number(machineId),
+      title:     `สินค้าหมด — ${machineName}`,
+      message:   buildStockMessage(machineName, 1),
+      items: {
+        create: { slotNumber, productName: productName ?? 'ไม่ทราบสินค้า' },
+      },
+    },
+    include: { items: true },
+  });
+
+  await broadcastNotification(created);
+  return created;
+}
+
+// ─── DOOR_OPEN ─────────────────────────────────────────────
+
+export async function handleDoorOpen({ machineId }) {
+  const machine = await prisma.machine.findUnique({
+    where: { id: Number(machineId) },
+    select: { name: true },
+  });
+  const machineName = machine?.name ?? `#${machineId}`;
+
+  // DOOR_OPEN ไม่ aggregate — 1 เครื่อง 1 active notification
+  const existing = await findActiveNotification(Number(machineId), 'DOOR_OPEN');
+  if (existing) return; // ยังค้างอยู่ ไม่สร้างซ้ำ
+
+  const created = await prisma.notification.create({
+    data: {
+      type:      'DOOR_OPEN',
+      machineId: Number(machineId),
+      title:     `ประตูเปิดค้าง — ${machineName}`,
+      message:   `ตู้ ${machineName} มีประตูเปิดค้างอยู่ กรุณาตรวจสอบ`,
+    },
+    include: { items: true },
+  });
+
+  await broadcastNotification(created);
+  return created;
+}
+
+// ─── ERROR ─────────────────────────────────────────────────
+
+export async function handleMachineError({ machineId, errorMessage }) {
+  const machine = await prisma.machine.findUnique({
+    where: { id: Number(machineId) },
+    select: { name: true },
+  });
+  const machineName = machine?.name ?? `#${machineId}`;
+
+  const existing = await findActiveNotification(Number(machineId), 'ERROR');
+  if (existing) return;
+
+  const created = await prisma.notification.create({
+    data: {
+      type:      'ERROR',
+      machineId: Number(machineId),
+      title:     `เครื่องขัดข้อง — ${machineName}`,
+      message:   errorMessage ?? `ตู้ ${machineName} รายงานข้อผิดพลาด`,
+    },
+    include: { items: true },
+  });
+
+  await broadcastNotification(created);
+  return created;
+}
+
+// ─── resolve (เมื่อ state กลับ IDLE) ──────────────────────
+
+export async function resolveNotification(machineId, type) {
+  await prisma.notification.updateMany({
+    where: {
+      machineId: Number(machineId),
+      type,
+      resolvedAt: null,
+      isRead: false,
+    },
+    data: { resolvedAt: new Date() },
+  });
+
+  broadcastAdminEvent({
+    type:      'notification.resolved',
+    machineId: Number(machineId),
+    notifType: type,
+  });
+}

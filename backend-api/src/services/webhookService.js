@@ -1,6 +1,7 @@
 import { prisma } from '../lib/prisma.js';
 import { logWebhookEvent } from './loggingService.js';
 import { publishOpenDoor } from './mqttService.js';
+import { broadcastMachineStatus } from '../routes/machineStream.js'; // หรือ sseAdmin.js แล้วแต่ path
 import {
   buildPaymentUpdatedPayload,
   notifyPaymentUpdated,
@@ -112,37 +113,58 @@ export async function handlePaymentIntentSucceeded(paymentIntent) {
     already_processed: result.already_processed,
   });
 
-  if (!result.already_processed) {
-    try {
-      const mqttResult = await publishOpenDoor(machineId, slotNumber);
-      result.mqtt = {
-        published: true,
-        topic: mqttResult.topic,
-        payload: mqttResult.payload,
-      };
+if (!result.already_processed) {
+  // ── SSE: broadcast stock update ──────────────────────────
+  const updatedSlot = await prisma.slot.findUnique({
+    where: { machineId_slotNumber: { machineId, slotNumber } },
+    select: { id: true, stockQuantity: true, product: { select: { name: true } } },
+  });
 
-      logWebhookEvent('info', 'webhook.mqtt_command_sent', 'Open door MQTT command published', {
-        transaction_id: result.transaction_id,
-        machine_id: machineId,
-        slot_number: slotNumber,
-        topic: mqttResult.topic,
-      });
-    } catch (err) {
-      result.mqtt = {
-        published: false,
-        error: err.message,
-        code: err.code ?? 'MQTT_PUBLISH_ERROR',
-      };
+  broadcastMachineStatus(machineId, {
+    type: 'stock_update',
+    slotNumber,
+    slotId: updatedSlot?.id ?? null,
+    stock: updatedSlot?.stockQuantity ?? 0,
+  });
 
-      logWebhookEvent('error', 'webhook.mqtt_command_failed', 'Payment succeeded but MQTT publish failed', {
-        transaction_id: result.transaction_id,
-        machine_id: machineId,
-        slot_number: slotNumber,
-        error: err.message,
-        code: err.code ?? 'MQTT_PUBLISH_ERROR',
-      });
-    }
+  // ── Notification: OUT_OF_STOCK ────────────────────────────
+  if ((updatedSlot?.stockQuantity ?? 0) === 0) {
+    await handleOutOfStock({
+      machineId,
+      slotNumber,
+      productName: updatedSlot?.product?.name ?? null,
+    });
   }
+  try {
+    const mqttResult = await publishOpenDoor(machineId, slotNumber);
+    result.mqtt = {
+      published: true,
+      topic: mqttResult.topic,
+      payload: mqttResult.payload,
+    };
+
+    logWebhookEvent('info', 'webhook.mqtt_command_sent', 'Open door MQTT command published', {
+      transaction_id: result.transaction_id,
+      machine_id: machineId,
+      slot_number: slotNumber,
+      topic: mqttResult.topic,
+    });
+  } catch (err) {
+    result.mqtt = {
+      published: false,
+      error: err.message,
+      code: err.code ?? 'MQTT_PUBLISH_ERROR',
+    };
+
+    logWebhookEvent('error', 'webhook.mqtt_command_failed', 'Payment succeeded but MQTT publish failed', {
+      transaction_id: result.transaction_id,
+      machine_id: machineId,
+      slot_number: slotNumber,
+      error: err.message,
+      code: err.code ?? 'MQTT_PUBLISH_ERROR',
+    });
+  }
+}
 
   notifyPaymentUpdated(
     buildPaymentUpdatedPayload({

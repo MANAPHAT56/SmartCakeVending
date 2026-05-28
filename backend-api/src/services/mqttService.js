@@ -5,12 +5,15 @@ import {
   logMqttError,
   logMqttInfo,
 } from './loggingService.js';
-
+import {
+  handleDoorOpen,
+  handleMachineError,
+  resolveNotification,
+} from '../services/notificationService.js';
 import {
   updateMachineConnectionStatus,
   updateMachineHeartbeat,
 } from '../services/machineService.js';
-
 import {
   broadcastMachineStatus,
 } from '../routes/machineStream.js';
@@ -60,26 +63,17 @@ function buildConnectOptions() {
   return options;
 }
 
-async function setConnectionStatus(
-  machineId,
-  connectionStatus,
-) {
+async function setConnectionStatus(machineId, connectionStatus) {
   const cached = machineConnectionCache.get(machineId);
 
   if (cached === connectionStatus) {
     return;
   }
 
-  machineConnectionCache.set(
-    machineId,
-    connectionStatus,
-  );
+  machineConnectionCache.set(machineId, connectionStatus);
 
   try {
-    await updateMachineConnectionStatus(
-      machineId,
-      connectionStatus,
-    );
+    await updateMachineConnectionStatus(machineId, connectionStatus);
 
     broadcastMachineStatus(machineId, {
       machineId,
@@ -90,29 +84,19 @@ async function setConnectionStatus(
     logMqttInfo(
       'mqtt.connection_status_updated',
       'Machine connection status updated',
-      {
-        machineId,
-        connectionStatus,
-      },
+      { machineId, connectionStatus },
     );
   } catch (err) {
     logMqttError(
       'mqtt.connection_status_update_failed',
       'Failed to update machine connection status',
-      {
-        machineId,
-        connectionStatus,
-        message: err.message,
-      },
+      { machineId, connectionStatus, message: err.message },
     );
   }
 }
 
 function updateHeartbeat(machineId) {
-  machineHeartbeatCache.set(
-    machineId,
-    Date.now(),
-  );
+  machineHeartbeatCache.set(machineId, Date.now());
 }
 
 function startHeartbeatChecker() {
@@ -127,27 +111,16 @@ function startHeartbeatChecker() {
       const diff = now - lastSeen;
 
       if (diff >= HEARTBEAT_TIMEOUT_MS) {
-        await setConnectionStatus(
-          machineId,
-          'OFFLINE',
-        );
-
+        await setConnectionStatus(machineId, 'OFFLINE');
         continue;
       }
 
       if (diff >= HEARTBEAT_STALE_MS) {
-        await setConnectionStatus(
-          machineId,
-          'STALE',
-        );
-
+        await setConnectionStatus(machineId, 'STALE');
         continue;
       }
 
-      await setConnectionStatus(
-        machineId,
-        'ONLINE',
-      );
+      await setConnectionStatus(machineId, 'ONLINE');
     }
   }, HEARTBEAT_CHECK_INTERVAL_MS);
 }
@@ -171,9 +144,7 @@ function attachClientListeners(mqttClient) {
           logMqttError(
             'mqtt.subscribe_error',
             'Failed to subscribe to status topics',
-            {
-              message: err.message,
-            },
+            { message: err.message },
           );
         }
       },
@@ -185,10 +156,7 @@ function attachClientListeners(mqttClient) {
   mqttClient.on('message', async (topic, message) => {
     const parts = topic.split('/');
 
-    if (
-      parts.length !== 3 ||
-      parts[2] !== 'status'
-    ) {
+    if (parts.length !== 3 || parts[2] !== 'status') {
       return;
     }
 
@@ -202,87 +170,77 @@ function attachClientListeners(mqttClient) {
       logMqttError(
         'mqtt.invalid_payload',
         'Failed to parse status message',
-        {
-          topic,
-        },
+        { topic },
       );
-
       return;
     }
 
     updateHeartbeat(machineId);
 
-    await setConnectionStatus(
-      machineId,
-      'ONLINE',
-    );
+    await setConnectionStatus(machineId, 'ONLINE');
 
-    const operationalState =
-      payload.operationalState ?? 'IDLE';
+    const operationalState = payload.operationalState ?? 'IDLE';
 
     try {
-      await updateMachineHeartbeat(
-        machineId,
-        {
-          operationalState,
-          connectionStatus: 'ONLINE',
-        },
-      );
+      await updateMachineHeartbeat(machineId, {
+        operationalState,
+        connectionStatus: 'ONLINE',
+      });
     } catch (err) {
       logMqttError(
         'mqtt.heartbeat_update_failed',
         'Failed to update machine heartbeat',
-        {
-          machineId,
-          message: err.message,
-        },
+        { machineId, message: err.message },
       );
     }
 
     broadcastMachineStatus(machineId, {
       machineId,
       type: 'machine_status',
-
       connectionStatus: 'ONLINE',
       operationalState,
-
       ...payload,
     });
+
+    // ── Notification aggregation ──────────────────────────────
+    try {
+      if (operationalState === 'DOOR_OPEN') {
+        await handleDoorOpen({ machineId: Number(machineId) });
+      } else if (operationalState === 'ERROR') {
+        await handleMachineError({
+          machineId:    Number(machineId),
+          errorMessage: payload.errorMessage ?? null,
+        });
+      } else if (operationalState === 'IDLE') {
+        await resolveNotification(Number(machineId), 'DOOR_OPEN');
+        await resolveNotification(Number(machineId), 'ERROR');
+      }
+    } catch (err) {
+      logMqttError(
+        'mqtt.notification_failed',
+        'Failed to process notification',
+        { machineId, operationalState, message: err.message },
+      );
+    }
+    // ─────────────────────────────────────────────────────────
 
     logMqttInfo(
       'mqtt.status_received',
       'Machine status update',
-      {
-        machineId,
-        operationalState,
-      },
+      { machineId, operationalState },
     );
   });
 
   mqttClient.on('reconnect', () => {
-    logApplication(
-      'warn',
-      'mqtt.reconnecting',
-      'MQTT client reconnecting',
-    );
+    logApplication('warn', 'mqtt.reconnecting', 'MQTT client reconnecting');
   });
 
   mqttClient.on('error', (err) => {
-    logMqttError(
-      'mqtt.client_error',
-      'MQTT client error',
-      {
-        message: err.message,
-      },
-    );
+    logMqttError('mqtt.client_error', 'MQTT client error', { message: err.message });
   });
 
   mqttClient.on('offline', () => {
-    logApplication(
-      'warn',
-      'mqtt.offline',
-      'MQTT client went offline',
-    );
+    logApplication('warn', 'mqtt.offline', 'MQTT client went offline');
   });
 }
 
@@ -295,7 +253,6 @@ export function connectMqtt() {
       'mqtt.disabled',
       'MQTT_BROKER_URL is not set; hardware commands are disabled',
     );
-
     return null;
   }
 
@@ -304,29 +261,24 @@ export function connectMqtt() {
   }
 
   if (!connectPromise) {
-    connectPromise = new Promise(
-      (resolve, reject) => {
-        const mqttClient = mqtt.connect(
-          brokerUrl,
-          buildConnectOptions(),
-        );
+    connectPromise = new Promise((resolve, reject) => {
+      const mqttClient = mqtt.connect(brokerUrl, buildConnectOptions());
 
-        attachClientListeners(mqttClient);
+      attachClientListeners(mqttClient);
 
-        mqttClient.once('connect', () => {
-          client = mqttClient;
+      mqttClient.once('connect', () => {
+        client = mqttClient;
+        connectPromise = null;
+        resolve(mqttClient);
+      });
+
+      mqttClient.once('error', (err) => {
+        if (!client) {
           connectPromise = null;
-          resolve(mqttClient);
-        });
-
-        mqttClient.once('error', (err) => {
-          if (!client) {
-            connectPromise = null;
-            reject(err);
-          }
-        });
-      },
-    );
+          reject(err);
+        }
+      });
+    });
   }
 
   return connectPromise;
@@ -336,31 +288,20 @@ export function getCommandTopic(machineId) {
   return `vending/${machineId}/command`;
 }
 
-export async function publishOpenDoor(
-  machineId,
-  slotNumber,
-) {
+export async function publishOpenDoor(machineId, slotNumber) {
   const brokerUrl = getBrokerUrl();
 
   if (!brokerUrl) {
-    const err = new Error(
-      'MQTT is not configured',
-    );
-
+    const err = new Error('MQTT is not configured');
     err.code = 'MQTT_NOT_CONFIGURED';
-
     throw err;
   }
 
   await connectMqtt();
 
   if (!client?.connected) {
-    const err = new Error(
-      'MQTT client is not connected',
-    );
-
+    const err = new Error('MQTT client is not connected');
     err.code = 'MQTT_NOT_CONNECTED';
-
     throw err;
   }
 
@@ -372,45 +313,39 @@ export async function publishOpenDoor(
   });
 
   return new Promise((resolve, reject) => {
-    client.publish(
-      topic,
-      payload,
-      { qos: 1 },
-      (err) => {
-        if (err) {
-          logMqttError(
-            'mqtt.publish_failed',
-            'Failed to publish open_door command',
-            {
-              topic,
-              machine_id: machineId,
-              slot_number: slotNumber,
-              payload,
-              message: err.message,
-            },
-          );
-
-          reject(err);
-          return;
-        }
-
-        logMqttInfo(
-          'mqtt.published',
-          'Published open_door command',
+    client.publish(topic, payload, { qos: 1 }, (err) => {
+      if (err) {
+        logMqttError(
+          'mqtt.publish_failed',
+          'Failed to publish open_door command',
           {
             topic,
             machine_id: machineId,
             slot_number: slotNumber,
             payload,
+            message: err.message,
           },
         );
+        reject(err);
+        return;
+      }
 
-        resolve({
+      logMqttInfo(
+        'mqtt.published',
+        'Published open_door command',
+        {
           topic,
-          payload: JSON.parse(payload),
-        });
-      },
-    );
+          machine_id: machineId,
+          slot_number: slotNumber,
+          payload,
+        },
+      );
+
+      resolve({
+        topic,
+        payload: JSON.parse(payload),
+      });
+    });
   });
 }
 
@@ -425,10 +360,7 @@ export async function disconnectMqtt() {
   }
 
   await new Promise((resolve) => {
-    client.unsubscribe(
-      'vending/+/status',
-      () => resolve(),
-    );
+    client.unsubscribe('vending/+/status', () => resolve());
   });
 
   await new Promise((resolve) => {
@@ -440,8 +372,5 @@ export async function disconnectMqtt() {
   machineHeartbeatCache.clear();
   machineConnectionCache.clear();
 
-  logMqttInfo(
-    'mqtt.disconnected',
-    'MQTT client disconnected',
-  );
+  logMqttInfo('mqtt.disconnected', 'MQTT client disconnected');
 }

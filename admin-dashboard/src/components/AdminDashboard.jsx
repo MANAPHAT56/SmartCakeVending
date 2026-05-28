@@ -3,27 +3,59 @@ import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { fetchMachines } from '../api/adminApi';
 import { useAdminStream } from '../hooks/useAdminStream';
+import Navbar from './Navbar';
+
+// ---- Helpers ------------------------------------------------------------
+
+function getConnectionStatus(machine, liveStatus) {
+  return liveStatus[machine.id]?.connectionStatus ?? machine.connection_status;
+}
+
+function getOperationalState(machine, liveStatus) {
+  return liveStatus[machine.id]?.operationalState ?? machine.operational_state;
+}
 
 // ---- Sub-components -----------------------------------------------------
 
-function StatusDot({ online }) {
+function StatusDot({ connectionStatus }) {
+  const color = {
+    ONLINE:  'bg-emerald-500',
+    STALE:   'bg-yellow-400',
+    OFFLINE: 'bg-red-400',
+  }[connectionStatus] ?? 'bg-slate-300';
+
+  const ping = connectionStatus === 'ONLINE';
+
   return (
     <span className="relative flex h-2 w-2 shrink-0">
-      {online && (
+      {ping && (
         <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
       )}
-      <span
-        className={`relative inline-flex h-2 w-2 rounded-full ${
-          online ? 'bg-emerald-500' : 'bg-red-400'
-        }`}
-      />
+      <span className={`relative inline-flex h-2 w-2 rounded-full ${color}`} />
     </span>
   );
 }
 
-// MachineCard รับ isOnline จาก parent แทน — ไม่มี stream ของตัวเอง
-function MachineCard({ machine, isOnline, lastEvent, onClick }) {
-  const isActive = machine.status === 'ACTIVE';
+function MachineCard({ machine, connectionStatus, operationalState, lastEvent, onClick }) {
+  const isActive = machine.service_status === 'ACTIVE';
+
+  const statusLabel = {
+    ONLINE:  'Online',
+    STALE:   'Stale',
+    OFFLINE: 'Offline',
+  }[connectionStatus] ?? 'Offline';
+
+  const statusStyle = {
+    ONLINE:  'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200',
+    STALE:   'bg-yellow-50 text-yellow-700 ring-1 ring-yellow-200',
+    OFFLINE: 'bg-red-50 text-red-600 ring-1 ring-red-200',
+  }[connectionStatus] ?? 'bg-slate-100 text-slate-500';
+
+  const borderHover = {
+    ONLINE:  'sm:hover:border-emerald-300',
+    STALE:   'sm:hover:border-yellow-300',
+    OFFLINE: 'sm:hover:border-red-200',
+  }[connectionStatus] ?? '';
 
   return (
     <button
@@ -34,26 +66,16 @@ function MachineCard({ machine, isOnline, lastEvent, onClick }) {
         shadow-sm transition-all duration-150
         active:scale-[0.98] active:shadow-sm
         sm:hover:-translate-y-0.5 sm:hover:shadow-md
-        touch-manipulation
-        ${isOnline
-          ? 'border-slate-200 sm:hover:border-emerald-300'
-          : 'border-slate-200 sm:hover:border-red-200'}
+        touch-manipulation border-slate-200 ${borderHover}
       `}
     >
       <div className="flex items-start justify-between gap-3">
         <p className="text-base font-semibold text-slate-900 leading-snug">
           {machine.name}
         </p>
-        <span
-          className={`
-            inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium
-            ${isOnline
-              ? 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200'
-              : 'bg-red-50 text-red-600 ring-1 ring-red-200'}
-          `}
-        >
-          <StatusDot online={isOnline} />
-          {isOnline ? 'Online' : 'Offline'}
+        <span className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium ${statusStyle}`}>
+          <StatusDot connectionStatus={connectionStatus} />
+          {statusLabel}
         </span>
       </div>
 
@@ -64,16 +86,19 @@ function MachineCard({ machine, isOnline, lastEvent, onClick }) {
       <div className="my-4 border-t border-slate-100" />
 
       <div className="flex items-center gap-2 flex-wrap">
-        <span
-          className={`
-            rounded-full px-2.5 py-0.5 text-xs font-medium
-            ${isActive
-              ? 'bg-indigo-50 text-indigo-700 ring-1 ring-indigo-200'
-              : 'bg-slate-100 text-slate-500'}
-          `}
+        <span className={`rounded-full px-2.5 py-0.5 text-xs font-medium
+          ${isActive
+            ? 'bg-indigo-50 text-indigo-700 ring-1 ring-indigo-200'
+            : 'bg-slate-100 text-slate-500'}`}
         >
-          {isActive ? 'Active' : 'Inactive'}
+          {machine.service_status ?? 'UNKNOWN'}
         </span>
+
+        {operationalState && operationalState !== 'IDLE' && (
+          <span className="rounded-full px-2.5 py-0.5 text-xs font-medium bg-orange-50 text-orange-700 ring-1 ring-orange-200">
+            {operationalState.replace(/_/g, ' ')}
+          </span>
+        )}
 
         {lastEvent && (
           <span className="text-xs text-slate-400 truncate max-w-[120px]">
@@ -89,30 +114,43 @@ function MachineCard({ machine, isOnline, lastEvent, onClick }) {
   );
 }
 
-// ---- Filter Bar ---------------------------------------------------------
+// ---- Multi Filter Bar ---------------------------------------------------
 
-const FILTERS = [
-  { value: 'ACTIVE',   label: 'Active' },
-  { value: 'INACTIVE', label: 'Inactive' },
-  { value: 'ALL',      label: 'ทั้งหมด' },
-];
-
-function FilterBar({ value, onChange }) {
+function MultiFilterBar({ filters, setFilters }) {
   return (
-    <div className="flex flex-wrap gap-2">
-      {FILTERS.map((f) => (
-        <button
-          key={f.value}
-          type="button"
-          onClick={() => onChange(f.value)}
-          className={`rounded-full px-4 py-1.5 min-h-[36px] text-sm font-medium transition-colors touch-manipulation
-            ${value === f.value
-              ? 'bg-indigo-600 text-white'
-              : 'bg-slate-100 text-slate-500 active:bg-slate-200 sm:hover:bg-slate-200'}`}
-        >
-          {f.label}
-        </button>
-      ))}
+    <div className="flex flex-col sm:flex-row gap-3">
+      {/* 1. ค้นหาด้วยชื่อ หรือ สถานที่ */}
+      <input
+        type="text"
+        placeholder="ค้นหาชื่อตู้ หรือ สถานที่..."
+        className="flex-1 rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+        value={filters.searchQuery}
+        onChange={(e) => setFilters((prev) => ({ ...prev, searchQuery: e.target.value }))}
+      />
+
+      {/* 2. Filter สถานะของตู้ (Service Status) */}
+      <select
+        className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-700 focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+        value={filters.serviceStatus}
+        onChange={(e) => setFilters((prev) => ({ ...prev, serviceStatus: e.target.value }))}
+      >
+        <option value="ALL">สถานะตู้: ทั้งหมด</option>
+        <option value="ACTIVE">Active (ใช้งานอยู่)</option>
+        <option value="INACTIVE">Inactive (ปิดใช้งาน)</option>
+        <option value="MAINTENANCE">Maintenance (ซ่อมบำรุง)</option>
+      </select>
+
+      {/* 3. Filter สถานะการเชื่อมต่อ (Connection Status) */}
+      <select
+        className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-700 focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+        value={filters.connectionStatus}
+        onChange={(e) => setFilters((prev) => ({ ...prev, connectionStatus: e.target.value }))}
+      >
+        <option value="ALL">การเชื่อมต่อ: ทั้งหมด</option>
+        <option value="ONLINE">Online</option>
+        <option value="STALE">Stale</option>
+        <option value="OFFLINE">Offline</option>
+      </select>
     </div>
   );
 }
@@ -120,19 +158,22 @@ function FilterBar({ value, onChange }) {
 // ---- Page ---------------------------------------------------------------
 
 export default function AdminDashboard() {
-  const [machines, setMachines]   = useState([]);
-  const [loading, setLoading]     = useState(true);
-  const [error, setError]         = useState(null);
-  const [filter, setFilter]       = useState('ACTIVE');
+  const [machines, setMachines] = useState([]);
+  const [loading, setLoading]   = useState(true);
+  const [error, setError]       = useState(null);
+  
+  // State สำหรับ Filters แบบหลายเงื่อนไข
+  const [filters, setFilters] = useState({
+    searchQuery: '',
+    serviceStatus: 'ALL',
+    connectionStatus: 'ALL'
+  });
 
-  // liveStatus  : { [machineId]: boolean }        — online/offline
-  // liveEvents  : { [machineId]: string }         — last event label
   const [liveStatus, setLiveStatus] = useState({});
   const [liveEvents, setLiveEvents] = useState({});
 
   const navigate = useNavigate();
 
-  // โหลด machine list ครั้งแรก
   useEffect(() => {
     fetchMachines()
       .then(setMachines)
@@ -140,14 +181,31 @@ export default function AdminDashboard() {
       .finally(() => setLoading(false));
   }, []);
 
-  // ✅ 1 stream ต่อ dashboard — ไม่ใช้ useMachineStream ใน card อีกต่อไป
   useAdminStream((data) => {
     switch (data.type) {
       case 'machine_status':
-        setLiveStatus((prev) => ({ ...prev, [data.machineId]: data.isOnline }));
+        setLiveStatus((prev) => ({
+          ...prev,
+          [data.machineId]: {
+            connectionStatus: data.connectionStatus,
+            operationalState: data.operationalState ?? 'IDLE',
+          },
+        }));
         setLiveEvents((prev) => ({
           ...prev,
-          [data.machineId]: data.isOnline ? 'online' : 'offline',
+          [data.machineId]: data.operationalState !== 'IDLE'
+            ? data.operationalState?.replace(/_/g, ' ').toLowerCase()
+            : '',
+        }));
+        break;
+
+      case 'connection_status':
+        setLiveStatus((prev) => ({
+          ...prev,
+          [data.machineId]: {
+            connectionStatus: data.connectionStatus,
+            operationalState: prev[data.machineId]?.operationalState ?? 'IDLE',
+          },
         }));
         break;
 
@@ -178,22 +236,43 @@ export default function AdminDashboard() {
   });
 
   const onlineCount = machines.filter(
-    (m) => liveStatus[m.id] ?? m.is_online,
+    (m) => getConnectionStatus(m, liveStatus) === 'ONLINE',
   ).length;
 
+  // กรองข้อมูลตามเงื่อนไขที่เลือกไว้ใน Filters
   const filteredMachines = machines.filter((m) => {
-    if (filter === 'ALL') return true;
-    return m.status === filter;
+    // 1. กรองตาม Service Status
+    if (filters.serviceStatus !== 'ALL' && m.service_status !== filters.serviceStatus) {
+      return false;
+    }
+
+    // 2. กรองตาม Connection Status (ใช้ข้อมูลจาก Live Status ด้วย)
+    const currentConnStatus = getConnectionStatus(m, liveStatus);
+    if (filters.connectionStatus !== 'ALL' && currentConnStatus !== filters.connectionStatus) {
+      return false;
+    }
+
+    // 3. กรองตามการค้นหา (พิมพ์ชื่อ หรือ สถานที่)
+    if (filters.searchQuery.trim() !== '') {
+      const query = filters.searchQuery.toLowerCase();
+      const matchName = m.name?.toLowerCase().includes(query);
+      const matchLocation = m.location?.toLowerCase().includes(query);
+      if (!matchName && !matchLocation) return false;
+    }
+
+    return true;
   });
 
   return (
     <div className="min-h-screen bg-slate-50">
+      <Navbar />
+
       {/* Header */}
       <header className="border-b border-slate-200 bg-white px-4 py-4 sm:px-6 sm:py-5">
         <div className="mx-auto max-w-4xl flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between">
           <div>
             <h1 className="text-xl font-bold text-slate-900 tracking-tight sm:text-2xl">
-              Vending Admin CMS
+              จัดการตู้
             </h1>
             <p className="mt-0.5 text-sm text-slate-500">ตู้ทั้งหมดในระบบ</p>
           </div>
@@ -209,7 +288,7 @@ export default function AdminDashboard() {
       {/* Filter bar */}
       <div className="border-b border-slate-200 bg-white px-4 py-3 sm:px-6">
         <div className="mx-auto max-w-4xl">
-          <FilterBar value={filter} onChange={setFilter} />
+          <MultiFilterBar filters={filters} setFilters={setFilters} />
         </div>
       </div>
 
@@ -229,10 +308,17 @@ export default function AdminDashboard() {
           </div>
         )}
 
+        {/* แสดงข้อความเมื่อไม่พบตู้ที่ตรงตามเงื่อนไข (พร้อมปุ่มล้างตัวกรอง) */}
         {!loading && !error && filteredMachines.length === 0 && (
-          <p className="text-center text-sm text-slate-400 py-16">
-            {filter === 'ALL' ? 'ยังไม่มีตู้ในระบบ' : `ไม่มีตู้ที่มีสถานะ ${filter}`}
-          </p>
+          <div className="text-center py-16">
+            <p className="text-sm text-slate-500">ไม่พบตู้ที่ตรงกับเงื่อนไขที่เลือก</p>
+            <button
+              onClick={() => setFilters({ searchQuery: '', serviceStatus: 'ALL', connectionStatus: 'ALL' })}
+              className="mt-2 text-sm font-medium text-indigo-600 hover:text-indigo-500 transition-colors"
+            >
+              ล้างตัวกรองทั้งหมด
+            </button>
+          </div>
         )}
 
         <div className="grid gap-3 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 sm:gap-4">
@@ -240,7 +326,8 @@ export default function AdminDashboard() {
             <MachineCard
               key={machine.id}
               machine={machine}
-              isOnline={liveStatus[machine.id] ?? machine.is_online}
+              connectionStatus={getConnectionStatus(machine, liveStatus)}
+              operationalState={getOperationalState(machine, liveStatus)}
               lastEvent={liveEvents[machine.id] ?? null}
               onClick={() => navigate(`/machines/${machine.id}`)}
             />

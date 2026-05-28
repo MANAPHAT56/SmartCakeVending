@@ -119,3 +119,44 @@ ALTER TABLE `slots` ADD CONSTRAINT `slots_product_id_fkey` FOREIGN KEY (`product
 ALTER TABLE `transactions` ADD CONSTRAINT `transactions_machine_id_fkey` FOREIGN KEY (`machine_id`) REFERENCES `machines`(`id`) ON DELETE RESTRICT ON UPDATE CASCADE;
 
 ALTER TABLE `transactions` ADD CONSTRAINT `transactions_product_id_fkey` FOREIGN KEY (`product_id`) REFERENCES `products`(`id`) ON DELETE RESTRICT ON UPDATE CASCADE;
+-- CreateTable: notifications
+CREATE TABLE `notifications` (
+    `id`          INTEGER NOT NULL AUTO_INCREMENT,
+    `type`        ENUM('OUT_OF_STOCK', 'DOOR_OPEN', 'ERROR') NOT NULL,
+    `machine_id`  INTEGER NOT NULL,
+    `title`       VARCHAR(255) NOT NULL,
+    `message`     TEXT NOT NULL,
+    `is_read`     BOOLEAN NOT NULL DEFAULT false,
+    `resolved_at` DATETIME(3) NULL,
+    `created_at`  DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+    `updated_at`  DATETIME(3) NOT NULL,
+
+    INDEX `notifications_machine_id_idx`(`machine_id`),
+    INDEX `notifications_type_idx`(`type`),
+    INDEX `notifications_is_read_idx`(`is_read`),
+    PRIMARY KEY (`id`)
+) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+
+-- CreateTable: notification_items
+CREATE TABLE `notification_items` (
+    `id`              INTEGER NOT NULL AUTO_INCREMENT,
+    `notification_id` INTEGER NOT NULL,
+    `slot_number`     INTEGER NULL,
+    `product_name`    VARCHAR(150) NULL,
+    `detail`          TEXT NULL,
+    `created_at`      DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+
+    INDEX `notification_items_notification_id_idx`(`notification_id`),
+    PRIMARY KEY (`id`)
+) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+
+-- AddForeignKey
+ALTER TABLE `notifications`
+    ADD CONSTRAINT `notifications_machine_id_fkey`
+    FOREIGN KEY (`machine_id`) REFERENCES `machines`(`id`)
+    ON DELETE CASCADE ON UPDATE CASCADE;
+
+ALTER TABLE `notification_items`
+    ADD CONSTRAINT `notification_items_notification_id_fkey`
+    FOREIGN KEY (`notification_id`) REFERENCES `notifications`(`id`)
+    ON DELETE CASCADE ON UPDATE CASCADE;

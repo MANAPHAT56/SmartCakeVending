@@ -5,7 +5,7 @@ import checkoutRoutes from './checkoutRoutes.js';
 import transactionRoutes from './transactionRoutes.js';
 import adminRoutes from './adminRoutes.js';
 import sseRouter from './machineStream.js';
-
+import notificationRoutes from './routes/notificationRoutes.js';
 // นำเข้า Middleware ดักสิทธิ์สำหรับป้องกันฝั่ง Admin
 import { authenticateToken, requireAdmin } from '../middleware/authMiddleware.js';
 
@@ -15,7 +15,7 @@ router.use(sseRouter);
 
 // 2. แตกเส้นทางสำหรับระบบลงทะเบียน/เข้าสู่ระบบ (/api/auth/...)
 router.use('/auth', authRoutes); 
-
+router.use('/notifications', notificationRoutes);
 router.use('/machines', machineRoutes);
 router.use('/checkout', checkoutRoutes);
 router.use('/transactions', transactionRoutes);

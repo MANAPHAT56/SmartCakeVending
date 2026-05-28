@@ -1,26 +1,42 @@
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import AdminDashboard from './components/AdminDashboard';
 import MachineDashboard from './components/MachineDashboard';
-import { AuthProvider } from './AuthContext'; // ✅ เพิ่ม AuthProvider
-import { ProtectedRoute } from './ProtectedRoute'; // ✅ เพิ่ม ProtectedRoute
+import TransactionsPage from './components/TransactionsPage'; // ← เพิ่ม
+import { AuthProvider } from './AuthContext';
+import { ProtectedRoute } from './ProtectedRoute';
 import { NotifProvider } from './NotifContext';
 import GlobalNotification from './components/GlobalNotification';
 import AuthSystem from './components/Auth';
+
 export default function App() {
   return (
-
-      <NotifProvider>
-        <BrowserRouter>
+    <NotifProvider>
+      <BrowserRouter>
         <AuthProvider>
           <Routes>
-              <Route path="/login" element={<AuthSystem />} /> {/* เปลี่ยนจาก VideoAuthSystem เป็น AuthSystem */}
-            <Route path="/" element={<ProtectedRoute><AdminDashboard /></ProtectedRoute>} />
-            <Route path="/machines/:machineId" element={<ProtectedRoute><MachineDashboard /></ProtectedRoute>} />
-            <Route path="*" element={<Navigate to="/" replace />} />
+            <Route path="/login" element={<AuthSystem />} />
+
+            {/* redirect root → /machines */}
+            <Route path="/" element={<Navigate to="/machines" replace />} />
+
+            <Route
+              path="/machines"
+              element={<ProtectedRoute><AdminDashboard /></ProtectedRoute>}
+            />
+            <Route
+              path="/machines/:machineId"
+              element={<ProtectedRoute><MachineDashboard /></ProtectedRoute>}
+            />
+            <Route
+              path="/transactions"
+              element={<ProtectedRoute><TransactionsPage /></ProtectedRoute>}
+            />
+
+            <Route path="*" element={<Navigate to="/machines" replace />} />
           </Routes>
           <GlobalNotification />
         </AuthProvider>
-        </BrowserRouter>
-      </NotifProvider>
+      </BrowserRouter>
+    </NotifProvider>
   );
 }

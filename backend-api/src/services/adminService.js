@@ -17,18 +17,19 @@ export async function listProducts() {
     description: product.description,
   }));
 }
+
 export async function listMachines(status = null) {
   const machines = await prisma.machine.findMany({
-    where: status
-      ? { status }
-      : undefined,
+    where: status ? { status } : undefined,
     orderBy: { name: 'asc' },
     select: {
       id: true,
       name: true,
       location: true,
       status: true,
-      isOnline: true,
+      connectionStatus: true,
+      operationalState: true,
+      lastSeenAt: true,
     },
   });
 
@@ -37,8 +38,10 @@ export async function listMachines(status = null) {
       id: machine.id,
       name: machine.name,
       location: machine.location,
-      status: machine.status,
-      is_online: machine.isOnline,
+      service_status:    machine.status,
+      connection_status: machine.connectionStatus,
+      operational_state: machine.operationalState,
+      last_seen_at:      machine.lastSeenAt,
     })),
   };
 }
@@ -46,7 +49,15 @@ export async function listMachines(status = null) {
 export async function getAdminMachineSlots(machineId) {
   const machine = await prisma.machine.findUnique({
     where: { id: machineId },
-    select: { id: true, name: true, location: true, status: true, isOnline: true },
+    select: {
+      id: true,
+      name: true,
+      location: true,
+      status: true,
+      connectionStatus: true,
+      operationalState: true,
+      lastSeenAt: true,
+    },
   });
 
   if (!machine) {
@@ -95,8 +106,10 @@ export async function getAdminMachineSlots(machineId) {
       id: machine.id,
       name: machine.name,
       location: machine.location,
-      status: machine.status,
-      is_online: machine.isOnline,
+      service_status:    machine.status,
+      connection_status: machine.connectionStatus,
+      operational_state: machine.operationalState,
+      last_seen_at:      machine.lastSeenAt,
     },
     slots: normalizedSlots,
   };
@@ -131,9 +144,7 @@ export async function updateMachineSlot(machineId, slotNumber, payload) {
   }
 
   const existingSlot = await prisma.slot.findUnique({
-    where: {
-      machineId_slotNumber: { machineId, slotNumber },
-    },
+    where: { machineId_slotNumber: { machineId, slotNumber } },
     include: { product: true },
   });
 
@@ -148,7 +159,6 @@ export async function updateMachineSlot(machineId, slotNumber, payload) {
     let product;
 
     if (existingSlot?.productId) {
-      // หลายช่องอาจชี้ product เดียวกัน (เช่น seed) — อัปเดตช่องเดียวต้องไม่กระทบช่องอื่น
       const sharedSlotCount = await tx.slot.count({
         where: {
           productId: existingSlot.productId,
@@ -172,9 +182,7 @@ export async function updateMachineSlot(machineId, slotNumber, payload) {
     }
 
     const slot = await tx.slot.upsert({
-      where: {
-        machineId_slotNumber: { machineId, slotNumber },
-      },
+      where: { machineId_slotNumber: { machineId, slotNumber } },
       update: {
         productId: product.id,
         stockQuantity: stock_quantity ?? existingSlot?.stockQuantity ?? 0,
@@ -204,10 +212,10 @@ export async function updateMachineSlot(machineId, slotNumber, payload) {
     },
   };
 }
-// 🟢 [เพิ่มใหม่] ฟังก์ชันสำหรับอัปเดตสถานะ ACTIVE / INACTIVE ของตู้
+
 export async function updateMachineStatus(machineId, newStatus) {
-  if (!['ACTIVE', 'INACTIVE'].includes(newStatus)) {
-    const err = new Error('Invalid status. Must be ACTIVE or INACTIVE');
+  if (!['ACTIVE', 'INACTIVE', 'MAINTENANCE'].includes(newStatus)) {
+    const err = new Error('Invalid status. Must be ACTIVE, INACTIVE or MAINTENANCE');
     err.statusCode = 400;
     throw err;
   }
