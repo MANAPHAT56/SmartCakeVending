@@ -23,10 +23,26 @@ export async function getMachineSlots(req, res, next) {
 
 export async function updateSlot(req, res, next) {
   try {
-    const machineId = Number.parseInt(req.params.machineId, 10);
+    const machineId  = Number.parseInt(req.params.machineId, 10);
     const slotNumber = Number.parseInt(req.params.slotNumber, 10);
-    const slot = await adminService.updateMachineSlot(machineId, slotNumber, req.body);
-    return success(res, { slot });
+    const slot       = await adminService.updateMachineSlot(machineId, slotNumber, req.body);
+
+    await adminService.logAdminAction({
+      userId:    req.user.id,
+      machineId,
+      action:    'UPDATE_SLOT',
+      details: {
+        slotNumber,
+        productName: req.body.name,
+        oldPrice:    slot.old_price,   // ++ มาจาก service
+        newPrice:    req.body.price,
+        newStock:    req.body.stock_quantity,
+      },
+    });
+
+    // ไม่ส่ง old_price ออกไปหา client
+    const { old_price, ...slotResponse } = slot;
+    return success(res, { slot: slotResponse });
   } catch (err) {
     next(err);
   }
@@ -60,7 +76,15 @@ export async function updateMachineStatus(req, res, next) {
     }
 
     const result = await adminService.updateMachineStatus(machineId, status);
-    
+
+    // ++ log
+    await adminService.logAdminAction({
+      userId:    req.user.id,
+      machineId,
+      action:    'UPDATE_MACHINE_STATUS',
+      details:   { newStatus: status },
+    });
+
     return success(res, { message: 'Status updated successfully', machine: result });
   } catch (err) {
     next(err);
@@ -107,6 +131,20 @@ export async function openSlot(req, res, next) {
       message: 'Open door command published',
       mqtt:    result,
     });
+  } catch (err) {
+    next(err);
+  }
+}
+export async function getAdminLogs(req, res, next) {
+  try {
+    const { page, limit, machineId, action } = req.query;
+    const result = await adminService.listAdminLogs({
+      page:      page      ? Number(page)      : 1,
+      limit:     limit     ? Number(limit)     : 50,
+      machineId: machineId ? Number(machineId) : undefined,
+      action:    action    || undefined,
+    });
+    return success(res, result);
   } catch (err) {
     next(err);
   }

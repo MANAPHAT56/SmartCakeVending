@@ -206,37 +206,61 @@ export function fetchNotifications({ type, unreadOnly, includeResolved } = {}) {
   if (type && type !== 'ALL')  params.set('type', type);
   if (unreadOnly)              params.set('unreadOnly', 'true');
   if (includeResolved)         params.set('includeResolved', 'true');
-  return apiFetch(`/api/admin/notifications?${params.toString()}`);
+  return apiFetch(`/api/notifications?${params.toString()}`);
 }
 
 /**
  * GET /api/admin/notifications/:id
  */
 export function fetchNotification(id) {
-  return apiFetch(`/api/admin/notifications/${id}`);
+  return apiFetch(`/api/notifications/${id}`);
 }
 
 /**
  * PATCH /api/admin/notifications/:id/read
  */
 export function markNotificationRead(id) {
-  return apiFetch(`/api/admin/notifications/${id}/read`, { method: 'PATCH' });
+  return apiFetch(`/api/notifications/${id}/read`, { method: 'PATCH' });
 }
 
 /**
  * PATCH /api/admin/notifications/read-all?type=...
- * @param {string} [type] - ถ้าไม่ส่ง จะ mark ทุก type
+ * @param {string} [type]
  */
 export function markAllNotificationsRead(type) {
   const params = new URLSearchParams();
   if (type && type !== 'ALL') params.set('type', type);
-  return apiFetch(`/api/admin/notifications/read-all?${params.toString()}`, { method: 'PATCH' });
+  return apiFetch(`/api/notifications/read-all?${params.toString()}`, { method: 'PATCH' });
 }
 
 /**
  * PATCH /api/admin/notifications/:id/resolve
- * (ใช้กับ DOOR_OPEN และ ERROR เท่านั้น — backend ควร call resolveNotification())
  */
 export function resolveNotification(id) {
-  return apiFetch(`/api/admin/notifications/${id}/resolve`, { method: 'PATCH' });
+  return apiFetch(`/api/notifications/${id}/resolve`, { method: 'PATCH' });
+}
+
+// ─────────────────────────────────────────────
+// 6. Admin Logs
+// ─────────────────────────────────────────────
+
+/**
+ * GET /api/admin/logs
+ * @param {{
+ *   page?: number,
+ *   limit?: number,
+ *   action?: string,
+ *   machineId?: number | string,
+ * }} params
+ */
+export function fetchAdminLogs({ page = 1, limit = 50, action, machineId } = {}) {
+  const params = new URLSearchParams();
+
+  params.set('page',  String(page));
+  params.set('limit', String(limit));
+
+  if (action)    params.set('action',     action);
+  if (machineId) params.set('machineId',  String(machineId));
+
+  return apiFetch(`/api/admin/logs?${params.toString()}`);
 }

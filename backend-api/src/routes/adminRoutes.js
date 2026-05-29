@@ -7,6 +7,7 @@ import {
   updateMachineStatus, // ← เพิ่ม
   listMachines,
   openSlot,
+  getAdminLogs,
 } from '../controllers/adminController.js';
 
 
@@ -18,6 +19,6 @@ router.get('/products', listProducts);
 router.get('/machines/:machineId/slots', getMachineSlots);
 router.put('/machines/:machineId/slots/:slotNumber', updateSlot);
 router.post('/uploads/presign', createUploadPresign);
-
+router.get('/logs', getAdminLogs);
 
 export default router;

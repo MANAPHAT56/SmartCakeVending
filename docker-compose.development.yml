@@ -89,8 +89,7 @@ services:
       - ./admin-dashboard/.env.development
     environment:
       VITE_PROXY_API_TARGET: http://backend:3000
-      VITE_BASE_PATH: /admin/
-      VITE_MACHINE_ID: ${VITE_MACHINE_ID:-1}
+      VITE_BASE_PATH: /
     ports:
       - "${ADMIN_PORT:-5174}:5174"
     volumes:

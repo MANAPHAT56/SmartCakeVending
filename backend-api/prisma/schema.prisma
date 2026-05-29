@@ -81,7 +81,7 @@ model Product {
 
   slots        Slot[]
   transactions Transaction[]
-
+  notificationItems NotificationItem[]
   @@map("products")
 }
 
@@ -144,8 +144,8 @@ model Notification {
   createdAt  DateTime         @default(now()) @map("created_at")
   updatedAt  DateTime         @updatedAt      @map("updated_at")
 
-  machine Machine            @relation(fields: [machineId], references: [id], onDelete: Cascade)
-  items   NotificationItem[]
+  machine    Machine            @relation(fields: [machineId], references: [id], onDelete: Cascade)
+  items      NotificationItem[]
 
   @@index([machineId])
   @@index([type])
@@ -157,28 +157,47 @@ model NotificationItem {
   id             Int      @id @default(autoincrement())
   notificationId Int      @map("notification_id")
   slotNumber     Int?     @map("slot_number")
+  
+  // 🟢 เพิ่ม productId เข้ามา และคง productName ไว้เป็น Snapshot
+  productId      Int?     @map("product_id")
   productName    String?  @map("product_name") @db.VarChar(150)
+  
   detail         String?  @db.Text
   createdAt      DateTime @default(now()) @map("created_at")
 
-  notification Notification @relation(fields: [notificationId], references: [id], onDelete: Cascade)
+  // Relations
+  notification   Notification @relation(fields: [notificationId], references: [id], onDelete: Cascade)
+  product        Product?     @relation(fields: [productId], references: [id], onDelete: SetNull) // 👈 ลบ Product ได้ แจ้งเตือนไม่หาย
 
   @@index([notificationId])
+  @@index([productId]) // 👈 ค้นหาประวัติการแจ้งเตือนจาก ID สินค้าได้เร็วขึ้น
   @@map("notification_items")
 }
 model AdminLog {
-  id        Int      @id @default(autoincrement())
-  userId    Int      @map("user_id")
-  machineId Int      @map("machine_id")
-  action    String   @db.VarChar(100) // เช่น "OPEN_SLOT", "UPDATE_MACHINE_STATUS"
-  details   String?  @db.Text         // เก็บรายละเอียดเพิ่มเติมเป็น JSON String เช่น {"slotNumber": 5}
-  createdAt DateTime @default(now()) @map("created_at")
+  id          Int             @id @default(autoincrement())
+  userId      Int             @map("user_id")
+  machineId   Int?            @map("machine_id")
 
-  // Relations
-  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
-  machine Machine @relation(fields: [machineId], references: [id], onDelete: Cascade)
+  action      AdminActionType
+  details     Json?
+
+  ipAddress   String?         @map("ip_address") @db.VarChar(45)
+  userAgent   String?         @map("user_agent") @db.VarChar(500)
+
+  createdAt   DateTime        @default(now()) @map("created_at")
+
+  user        User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  machine     Machine?        @relation(fields: [machineId], references: [id], onDelete: SetNull)
 
   @@index([userId])
   @@index([machineId])
+  @@index([action])
+  @@index([createdAt])
+
   @@map("admin_logs")
+}
+enum AdminActionType {
+  OPEN_SLOT
+  UPDATE_SLOT
+  UPDATE_MACHINE_STATUS
 }

@@ -1,41 +1,26 @@
 import { useEffect, useState, useCallback } from 'react';
-import { apiFetch } from '../api/adminApi';
+import {
+  fetchNotifications,
+  markNotificationRead,
+  markAllNotificationsRead,
+  resolveNotification,
+} from '../api/adminApi';
 import { useAdminStream } from '../hooks/useAdminStream';
 import Navbar from './Navbar';
-
-// ─── API helpers ──────────────────────────────────────────────────────────────
-
-async function fetchNotifications({ type, unreadOnly, includeResolved }) {
-  const params = new URLSearchParams();
-  if (type && type !== 'ALL')       params.set('type', type);
-  if (unreadOnly)                   params.set('unreadOnly', 'true');
-  if (includeResolved)              params.set('includeResolved', 'true');
-  return apiFetch(`/api/admin/notifications?${params.toString()}`);
-}
-
-async function markRead(id) {
-  return apiFetch(`/api/admin/notifications/${id}/read`, { method: 'PATCH' });
-}
-
-async function markAllRead(type) {
-  const params = new URLSearchParams();
-  if (type && type !== 'ALL') params.set('type', type);
-  return apiFetch(`/api/admin/notifications/read-all?${params.toString()}`, { method: 'PATCH' });
-}
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
 function timeAgo(dateStr) {
   const d = Date.now() - new Date(dateStr).getTime();
-  if (d < 60000)        return 'เมื่อกี้';
-  if (d < 3600000)      return `${Math.floor(d / 60000)} นาทีที่แล้ว`;
-  if (d < 86400000)     return `${Math.floor(d / 3600000)} ชม. ที่แล้ว`;
+  if (d < 60000)    return 'เมื่อกี้';
+  if (d < 3600000)  return `${Math.floor(d / 60000)} นาทีที่แล้ว`;
+  if (d < 86400000) return `${Math.floor(d / 3600000)} ชม. ที่แล้ว`;
   return `${Math.floor(d / 86400000)} วันที่แล้ว`;
 }
 
 const TYPE_META = {
-  DOOR_OPEN:    { icon: 'ti-door-exit',    label: 'ประตูเปิด',    iconBg: '#FCEBEB', iconColor: '#A32D2D', badgeBg: '#FCEBEB', badgeColor: '#A32D2D', borderColor: '#E24B4A' },
-  OUT_OF_STOCK: { icon: 'ti-package-off',  label: 'สินค้าหมด',   iconBg: '#FAEEDA', iconColor: '#854F0B', badgeBg: '#FAEEDA', badgeColor: '#854F0B', borderColor: '#BA7517' },
+  DOOR_OPEN:    { icon: 'ti-door-exit',      label: 'ประตูเปิด',    iconBg: '#FCEBEB', iconColor: '#A32D2D', badgeBg: '#FCEBEB', badgeColor: '#A32D2D', borderColor: '#E24B4A' },
+  OUT_OF_STOCK: { icon: 'ti-package-off',    label: 'สินค้าหมด',   iconBg: '#FAEEDA', iconColor: '#854F0B', badgeBg: '#FAEEDA', badgeColor: '#854F0B', borderColor: '#BA7517' },
   ERROR:        { icon: 'ti-alert-triangle', label: 'ข้อผิดพลาด', iconBg: '#E6F1FB', iconColor: '#185FA5', badgeBg: '#E6F1FB', badgeColor: '#185FA5', borderColor: '#378ADD' },
 };
 
@@ -53,7 +38,7 @@ function MetricCard({ label, value, valueColor, icon }) {
 }
 
 function NotifCard({ notif, onRead, onResolve }) {
-  const meta  = TYPE_META[notif.type] ?? TYPE_META.ERROR;
+  const meta       = TYPE_META[notif.type] ?? TYPE_META.ERROR;
   const isResolved = !!notif.resolvedAt;
   const isUnread   = !notif.isRead && !isResolved;
 
@@ -118,12 +103,12 @@ function NotifCard({ notif, onRead, onResolve }) {
                   <i className="ti ti-eye" aria-hidden="true" /> ทำเครื่องหมายว่าอ่าน
                 </button>
               )}
-              {notif.type !== 'OUT_OF_STOCK' && (
+              {notif.type == 'OUT_OF_STOCK' && (
                 <button
                   onClick={() => onResolve(notif.id)}
                   style={{ fontSize: 12, padding: '4px 10px', borderRadius: 'var(--border-radius-md)', border: '0.5px solid var(--color-border-secondary)', background: 'transparent', cursor: 'pointer', color: 'var(--color-text-secondary)', display: 'inline-flex', alignItems: 'center', gap: 4 }}
                 >
-                  <i className="ti ti-circle-check" aria-hidden="true" /> Resolve
+                  <i className="ti ti-circle-check" aria-hidden="true" /> Resolved
                 </button>
               )}
             </div>
@@ -149,13 +134,18 @@ export default function NotificationsPage() {
     searchQuery:     '',
   });
 
-  // ─── Fetch ──────────────────────────────────────────────────────────────────
+  // ─── Fetch ───────────────────────────────────────────────────────────────────
 
   const load = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
-      const data = await fetchNotifications(filters);
+      // ✅ ใช้ fetchNotifications จาก adminApi โดยตรง
+      const data = await fetchNotifications({
+        type:            filters.type,
+        unreadOnly:      filters.unreadOnly,
+        includeResolved: filters.includeResolved,
+      });
       setNotifications(Array.isArray(data) ? data : []);
     } catch (err) {
       if (err.message !== 'SESSION_EXPIRED') setError(err.message);
@@ -180,22 +170,23 @@ export default function NotificationsPage() {
         return [event.notification, ...prev];
       });
     }
-    if (event.type === 'notification.resolved') {
-      setNotifications((prev) =>
-        prev.map((n) =>
-          n.machineId === event.machineId && n.type === event.notifType
-            ? { ...n, resolvedAt: new Date().toISOString() }
-            : n
-        )
-      );
-    }
+if (event.type === 'notification.resolved') {
+  setNotifications((prev) =>
+    prev.map((n) =>
+      n.id === event.notificationId   // ← เปลี่ยนจาก machineId+type มาเป็น id
+        ? { ...n, resolvedAt: new Date().toISOString() }
+        : n
+    )
+  );
+}
   });
 
   // ─── Actions ─────────────────────────────────────────────────────────────────
 
   async function handleRead(id) {
     try {
-      await markRead(id);
+      // ✅ ใช้ markNotificationRead จาก adminApi
+      await markNotificationRead(id);
       setNotifications((prev) => prev.map((n) => n.id === id ? { ...n, isRead: true } : n));
     } catch (err) {
       if (err.message !== 'SESSION_EXPIRED') alert(err.message);
@@ -204,7 +195,8 @@ export default function NotificationsPage() {
 
   async function handleResolve(id) {
     try {
-      await apiFetch(`/api/admin/notifications/${id}/resolve`, { method: 'PATCH' });
+      // ✅ ใช้ resolveNotification จาก adminApi
+      await resolveNotification(id);
       setNotifications((prev) => prev.map((n) => n.id === id ? { ...n, resolvedAt: new Date().toISOString(), isRead: true } : n));
     } catch (err) {
       if (err.message !== 'SESSION_EXPIRED') alert(err.message);
@@ -214,7 +206,8 @@ export default function NotificationsPage() {
   async function handleMarkAllRead() {
     setActionLoading(true);
     try {
-      await markAllRead(filters.type);
+      // ✅ ใช้ markAllNotificationsRead จาก adminApi
+      await markAllNotificationsRead(filters.type);
       setNotifications((prev) => prev.map((n) => (!n.resolvedAt ? { ...n, isRead: true } : n)));
     } catch (err) {
       if (err.message !== 'SESSION_EXPIRED') alert(err.message);
@@ -228,10 +221,11 @@ export default function NotificationsPage() {
   const filtered = notifications.filter((n) => {
     if (filters.searchQuery.trim()) {
       const q = filters.searchQuery.toLowerCase();
-      const matchTitle    = n.title?.toLowerCase().includes(q);
-      const matchMsg      = n.message?.toLowerCase().includes(q);
-      const matchMachine  = n.machine?.name?.toLowerCase().includes(q);
-      if (!matchTitle && !matchMsg && !matchMachine) return false;
+      if (
+        !n.title?.toLowerCase().includes(q) &&
+        !n.message?.toLowerCase().includes(q) &&
+        !n.machine?.name?.toLowerCase().includes(q)
+      ) return false;
     }
     return true;
   });
@@ -240,11 +234,11 @@ export default function NotificationsPage() {
   const resolved = filtered.filter((n) =>  n.resolvedAt);
 
   const metrics = {
-    total:    notifications.length,
-    unread:   notifications.filter((n) => !n.isRead && !n.resolvedAt).length,
-    door:     notifications.filter((n) => n.type === 'DOOR_OPEN'    && !n.resolvedAt).length,
-    stock:    notifications.filter((n) => n.type === 'OUT_OF_STOCK' && !n.resolvedAt).length,
-    error:    notifications.filter((n) => n.type === 'ERROR'        && !n.resolvedAt).length,
+    total:  notifications.length,
+    unread: notifications.filter((n) => !n.isRead && !n.resolvedAt).length,
+    door:   notifications.filter((n) => n.type === 'DOOR_OPEN'    && !n.resolvedAt).length,
+    stock:  notifications.filter((n) => n.type === 'OUT_OF_STOCK' && !n.resolvedAt).length,
+    error:  notifications.filter((n) => n.type === 'ERROR'        && !n.resolvedAt).length,
   };
 
   // ─── Render ───────────────────────────────────────────────────────────────────
@@ -253,7 +247,6 @@ export default function NotificationsPage() {
     <div style={{ minHeight: '100vh', background: 'var(--color-background-tertiary)' }}>
       <Navbar />
 
-      {/* Header */}
       <header style={{ borderBottom: '0.5px solid var(--color-border-tertiary)', background: 'var(--color-background-primary)', padding: '1rem 1.5rem' }}>
         <div style={{ maxWidth: 900, margin: '0 auto', display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
           <div>
@@ -273,16 +266,14 @@ export default function NotificationsPage() {
 
       <main style={{ maxWidth: 900, margin: '0 auto', padding: '1.5rem' }}>
 
-        {/* Metrics */}
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))', gap: 10, marginBottom: '1.5rem' }}>
-          <MetricCard label="ทั้งหมด"      icon="ti-bell"            value={metrics.total} />
-          <MetricCard label="ยังไม่อ่าน"   icon="ti-circle-dot"      value={metrics.unread} valueColor="var(--color-text-warning)" />
-          <MetricCard label="ประตูเปิด"    icon="ti-door-exit"       value={metrics.door}   valueColor="var(--color-text-danger)" />
-          <MetricCard label="สินค้าหมด"   icon="ti-package-off"     value={metrics.stock}  valueColor="var(--color-text-warning)" />
-          <MetricCard label="ข้อผิดพลาด"  icon="ti-alert-triangle"  value={metrics.error}  valueColor="var(--color-text-info)" />
+          <MetricCard label="ทั้งหมด"     icon="ti-bell"           value={metrics.total} />
+          <MetricCard label="ยังไม่อ่าน"  icon="ti-circle-dot"     value={metrics.unread} valueColor="var(--color-text-warning)" />
+          <MetricCard label="ประตูเปิด"   icon="ti-door-exit"      value={metrics.door}   valueColor="var(--color-text-danger)" />
+          <MetricCard label="สินค้าหมด"  icon="ti-package-off"    value={metrics.stock}  valueColor="var(--color-text-warning)" />
+          <MetricCard label="ข้อผิดพลาด" icon="ti-alert-triangle" value={metrics.error}  valueColor="var(--color-text-info)" />
         </div>
 
-        {/* Filters */}
         <div style={{ display: 'flex', gap: 10, marginBottom: '1.25rem', flexWrap: 'wrap', alignItems: 'center' }}>
           <input
             type="text"
@@ -308,7 +299,6 @@ export default function NotificationsPage() {
           <span style={{ fontSize: 12, color: 'var(--color-text-tertiary)' }}>{filtered.length} รายการ</span>
         </div>
 
-        {/* States */}
         {loading && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
             {[...Array(4)].map((_, i) => (
@@ -333,7 +323,6 @@ export default function NotificationsPage() {
           </div>
         )}
 
-        {/* Active */}
         {!loading && !error && active.length > 0 && (
           <>
             <p style={{ fontSize: 12, color: 'var(--color-text-tertiary)', textTransform: 'uppercase', letterSpacing: '0.04em', marginBottom: 8 }}>
@@ -345,7 +334,6 @@ export default function NotificationsPage() {
           </>
         )}
 
-        {/* Resolved */}
         {!loading && !error && resolved.length > 0 && (
           <>
             <p style={{ fontSize: 12, color: 'var(--color-text-tertiary)', textTransform: 'uppercase', letterSpacing: '0.04em', marginBottom: 8 }}>

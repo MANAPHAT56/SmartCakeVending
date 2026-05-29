@@ -41,7 +41,7 @@ async function broadcastNotification(notification) {
 
 // ─── OUT_OF_STOCK ──────────────────────────────────────────
 
-export async function handleOutOfStock({ machineId, slotNumber, productName }) {
+export async function handleOutOfStock({ machineId, slotNumber, productId, productName }) {
   const machine = await prisma.machine.findUnique({
     where: { id: Number(machineId) },
     select: { name: true },
@@ -61,7 +61,11 @@ export async function handleOutOfStock({ machineId, slotNumber, productName }) {
       data: {
         message: buildStockMessage(machineName, newCount),
         items: {
-          create: { slotNumber, productName: productName ?? 'ไม่ทราบสินค้า' },
+          create: { 
+            slotNumber, 
+            productId: productId ?? null, // 🟢 2. เพิ่ม productId ตอนอัปเดต
+            productName: productName ?? 'ไม่ทราบสินค้า' 
+          },
         },
       },
       include: { items: true },
@@ -79,7 +83,11 @@ export async function handleOutOfStock({ machineId, slotNumber, productName }) {
       title:     `สินค้าหมด — ${machineName}`,
       message:   buildStockMessage(machineName, 1),
       items: {
-        create: { slotNumber, productName: productName ?? 'ไม่ทราบสินค้า' },
+        create: { 
+          slotNumber, 
+          productId: productId ?? null, // 🟢 3. เพิ่ม productId ตอนสร้างใหม่
+          productName: productName ?? 'ไม่ทราบสินค้า' 
+        },
       },
     },
     include: { items: true },
@@ -88,7 +96,6 @@ export async function handleOutOfStock({ machineId, slotNumber, productName }) {
   await broadcastNotification(created);
   return created;
 }
-
 // ─── DOOR_OPEN ─────────────────────────────────────────────
 // ใช้เฉพาะกรณี "ประตูถูกงัด / เปิดโดยไม่ได้รับอนุญาต"
 // DOOR_OPEN_ADMIN และ DOOR_OPEN_CUSTOMER ไม่ผ่านฟังก์ชันนี้
@@ -149,19 +156,30 @@ export async function handleMachineError({ machineId, errorMessage }) {
 // DOOR_OPEN_ADMIN / DOOR_OPEN_CUSTOMER ไม่มี notification ใน DB จึงไม่ต้อง resolve
 
 export async function resolveNotification(machineId, type) {
-  await prisma.notification.updateMany({
+  const targets = await prisma.notification.findMany({
     where: {
       machineId:  Number(machineId),
       type,
-      resolvedAt: null,
-      isRead:     false,
+      resolvedAt: null,   // ← เอาแค่นี้พอ ไม่ต้องเช็ค isRead
     },
-    data: { resolvedAt: new Date() },
+    select: { id: true },
   });
 
-  broadcastAdminEvent({
-    type:      'notification.resolved',
-    machineId: Number(machineId),
-    notifType: type,
+  if (targets.length === 0) return;
+
+  const ids = targets.map((n) => n.id);
+
+  await prisma.notification.updateMany({
+    where: { id: { in: ids } },
+    data:  { resolvedAt: new Date() },
   });
+
+  for (const id of ids) {
+    broadcastAdminEvent({
+      type:           'notification.resolved',
+      notificationId: id,
+      machineId:      Number(machineId),
+      notifType:      type,
+    });
+  }
 }

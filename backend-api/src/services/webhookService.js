@@ -7,6 +7,7 @@ import {
   notifyPaymentUpdated,
 } from './paymentEventService.js';
 import { createError } from '../utils/errors.js';
+import { handleOutOfStock } from './notificationService.js';
 
 export async function handlePaymentIntentSucceeded(paymentIntent) {
   const paymentIntentId = paymentIntent.id;
@@ -115,11 +116,15 @@ export async function handlePaymentIntentSucceeded(paymentIntent) {
 
 if (!result.already_processed) {
   // ── SSE: broadcast stock update ──────────────────────────
-  const updatedSlot = await prisma.slot.findUnique({
+const updatedSlot = await prisma.slot.findUnique({
     where: { machineId_slotNumber: { machineId, slotNumber } },
-    select: { id: true, stockQuantity: true, product: { select: { name: true } } },
+    select: { 
+      id: true, 
+      stockQuantity: true, 
+      productId: true, // 👈 เพิ่มบรรทัดนี้ เพื่อดึง ID สินค้าออกมาด้วย
+      product: { select: { name: true } } 
+    },
   });
-
   broadcastMachineStatus(machineId, {
     type: 'stock_update',
     slotNumber,
@@ -128,11 +133,12 @@ if (!result.already_processed) {
   });
 
   // ── Notification: OUT_OF_STOCK ────────────────────────────
-  if ((updatedSlot?.stockQuantity ?? 0) === 0) {
+ if ((updatedSlot?.stockQuantity ?? 0) === 0) {
     await handleOutOfStock({
       machineId,
       slotNumber,
-      productName: updatedSlot?.product?.name ?? null,
+      productId: updatedSlot?.productId ?? null,       // 👈 เพิ่มบรรทัดนี้
+      productName: updatedSlot?.product?.name ?? null, 
     });
   }
   try {

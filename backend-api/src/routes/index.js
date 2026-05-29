@@ -15,7 +15,7 @@ router.use(sseRouter);
 
 // 2. แตกเส้นทางสำหรับระบบลงทะเบียน/เข้าสู่ระบบ (/api/auth/...)
 router.use('/auth', authRoutes); 
-router.use('/notifications', notificationRoutes);
+router.use('/notifications',authenticateToken,requireAdmin, notificationRoutes);
 router.use('/machines', machineRoutes);
 router.use('/checkout', checkoutRoutes);
 router.use('/transactions', transactionRoutes);

@@ -4,9 +4,13 @@ import { createError } from '../utils/errors.js';
 const MIN_SLOT = 1;
 const MAX_SLOT = 12;
 export async function logAdminAction({ userId, machineId, action, details }) {
-  return prisma.adminLog.create({
-    data: { userId, machineId, action, details },
-  });
+  try {
+    return await prisma.adminLog.create({
+      data: { userId, machineId, action, details },
+    });
+  } catch (err) {
+    console.error('[AdminLog] Failed to write log:', err);
+  }
 }
 export async function listProducts() {
   const products = await prisma.product.findMany({
@@ -151,6 +155,7 @@ export async function updateMachineSlot(machineId, slotNumber, payload) {
     where: { machineId_slotNumber: { machineId, slotNumber } },
     include: { product: true },
   });
+const oldPrice = existingSlot?.product ? Number(existingSlot.product.price) : null;
 
   const productData = {
     name: name.trim(),
@@ -207,6 +212,7 @@ export async function updateMachineSlot(machineId, slotNumber, payload) {
     id: result.id,
     slot_number: result.slotNumber,
     stock_quantity: result.stockQuantity,
+     old_price: oldPrice, // ++ ส่งกลับไปให้ controller
     product: {
       id: result.product.id,
       name: result.product.name,
@@ -230,4 +236,38 @@ export async function updateMachineStatus(machineId, newStatus) {
   });
 
   return updatedMachine;
+}
+// เดิม logAdminAction ไม่มี try/catch → แก้ให้ไม่พัง main flow
+
+export async function listAdminLogs({ page = 1, limit = 50, machineId, action } = {}) {
+  const where = {
+    ...(machineId ? { machineId: Number(machineId) } : {}),
+    ...(action    ? { action }                       : {}),
+  };
+
+  const [logs, total] = await Promise.all([
+    prisma.adminLog.findMany({
+      where,
+      include: {
+        user:    { select: { id: true, email: true } },
+        machine: { select: { id: true, name: true } },
+      },
+      orderBy: { createdAt: 'desc' },
+      skip:  (page - 1) * limit,
+      take:  limit,
+    }),
+    prisma.adminLog.count({ where }),
+  ]);
+
+  return {
+    logs: logs.map((log) => ({
+      id:         log.id,
+      action:     log.action,
+      details:    log.details,
+      created_at: log.createdAt,
+      user:       log.user,
+      machine:    log.machine ?? null,
+    })),
+    pagination: { page, limit, total, totalPages: Math.ceil(total / limit) },
+  };
 }

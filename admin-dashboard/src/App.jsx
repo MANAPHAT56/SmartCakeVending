@@ -8,7 +8,7 @@ import { ProtectedRoute } from './ProtectedRoute';
 import { NotifProvider } from './NotifContext';
 import GlobalNotification from './components/GlobalNotification';
 import AuthSystem from './components/Auth';
-
+import AdminLogs from './components/AdminLogs'; // +1
 export default function App() {
   return (
     <NotifProvider>
@@ -16,25 +16,13 @@ export default function App() {
         <AuthProvider>
           <Routes>
             <Route path="/login" element={<AuthSystem />} />
-
             <Route path="/" element={<Navigate to="/machines" replace />} />
+            <Route path="/machines" element={<ProtectedRoute><AdminDashboard /></ProtectedRoute>} />
+            <Route path="/machines/:machineId" element={<ProtectedRoute><MachineDashboard /></ProtectedRoute>} />
+            <Route path="/transactions" element={<ProtectedRoute><TransactionsPage /></ProtectedRoute>} />
+            <Route path="/notifications" element={<ProtectedRoute><NotificationsPage /></ProtectedRoute>} />
 
-            <Route
-              path="/machines"
-              element={<ProtectedRoute><AdminDashboard /></ProtectedRoute>}
-            />
-            <Route
-              path="/machines/:machineId"
-              element={<ProtectedRoute><MachineDashboard /></ProtectedRoute>}
-            />
-            <Route
-              path="/transactions"
-              element={<ProtectedRoute><TransactionsPage /></ProtectedRoute>}
-            />
-            <Route
-              path="/notifications"
-              element={<ProtectedRoute><NotificationsPage /></ProtectedRoute>}
-            />
+            <Route path="/logs" element={<ProtectedRoute><AdminLogs /></ProtectedRoute>} /> {/* +1 */}
 
             <Route path="*" element={<Navigate to="/machines" replace />} />
           </Routes>
