@@ -33,7 +33,20 @@ export async function getNotification(req, res, next) {
     next(err);
   }
 }
+// PATCH /api/notifications/:id/resolve
+export async function resolveNotif(req, res, next) {
+  try {
+    const updated = await notificationQueryService.resolveNotificationById(req.params.id);
 
+    if (!updated) {
+      return res.status(404).json({ success: false, message: 'Not found' });
+    }
+
+    res.json({ success: true, data: updated });
+  } catch (err) {
+    next(err);
+  }
+}
 // PATCH /api/admin/notifications/:id/read
 export async function markRead(req, res, next) {
   try {

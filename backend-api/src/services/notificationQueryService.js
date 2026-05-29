@@ -57,3 +57,9 @@ export async function markAllNotificationsRead({ type }) {
     data: { isRead: true },
   });
 }
+export async function resolveNotificationById(id) {
+  return prisma.notification.update({
+    where: { id: Number(id) },
+    data:  { resolvedAt: new Date() },
+  });
+}

@@ -8,7 +8,7 @@ import sseRouter from './machineStream.js';
 import notificationRoutes from './notificationRoutes.js';
 // นำเข้า Middleware ดักสิทธิ์สำหรับป้องกันฝั่ง Admin
 import { authenticateToken, requireAdmin } from '../middleware/authMiddleware.js';
-
+import productRoutes from './productRoutes.js';
 const router = Router();
 
 router.use(sseRouter);
@@ -19,7 +19,7 @@ router.use('/notifications',authenticateToken,requireAdmin, notificationRoutes);
 router.use('/machines', machineRoutes);
 router.use('/checkout', checkoutRoutes);
 router.use('/transactions', transactionRoutes);
-
+router.use('/products', productRoutes);
 // ดักสิทธิ์เฉพาะแอดมินเหมือนเดิม
 router.use('/admin', authenticateToken, requireAdmin, adminRoutes);
 

@@ -124,103 +124,90 @@ export async function getAdminMachineSlots(machineId) {
 }
 
 export async function updateMachineSlot(machineId, slotNumber, payload) {
+  // 1. ตรวจสอบเบื้องต้น
   if (!Number.isInteger(machineId) || machineId < 1) {
     throw createError('machineId must be a positive integer', 400, 'VALIDATION_ERROR');
   }
-
   if (!Number.isInteger(slotNumber) || slotNumber < MIN_SLOT || slotNumber > MAX_SLOT) {
     throw createError(`slotNumber must be between ${MIN_SLOT} and ${MAX_SLOT}`, 400, 'VALIDATION_ERROR');
   }
 
-  const { name, price, description, image_url, stock_quantity } = payload;
+  // รับค่า product_id เพิ่มเข้ามาจาก payload
+  const { product_id, name, price, description, image_url, stock_quantity } = payload;
 
-  if (!name?.trim()) {
-    throw createError('Product name is required', 400, 'VALIDATION_ERROR');
-  }
-
-  if (price === undefined || price === null || Number.isNaN(Number(price)) || Number(price) < 0) {
-    throw createError('Valid price is required', 400, 'VALIDATION_ERROR');
-  }
-
-  if (stock_quantity !== undefined && (!Number.isInteger(stock_quantity) || stock_quantity < 0)) {
-    throw createError('stock_quantity must be a non-negative integer', 400, 'VALIDATION_ERROR');
-  }
-
+  // ตรวจสอบเครื่อง
   const machine = await prisma.machine.findUnique({ where: { id: machineId } });
-  if (!machine) {
-    throw createError(`Machine with id ${machineId} not found`, 404, 'MACHINE_NOT_FOUND');
-  }
+  if (!machine) throw createError(`Machine with id ${machineId} not found`, 404, 'MACHINE_NOT_FOUND');
 
+  // ตรวจสอบ Slot เดิม
   const existingSlot = await prisma.slot.findUnique({
     where: { machineId_slotNumber: { machineId, slotNumber } },
     include: { product: true },
   });
-const oldPrice = existingSlot?.product ? Number(existingSlot.product.price) : null;
+  const oldPrice = existingSlot?.product ? Number(existingSlot.product.price) : null;
 
-  const productData = {
-    name: name.trim(),
-    price: Number(price),
-    description: description?.trim() || null,
-    imageUrl: image_url?.trim() || null,
-  };
-
-  const result = await prisma.$transaction(async (tx) => {
+  return await prisma.$transaction(async (tx) => {
     let product;
 
-    if (existingSlot?.productId) {
-      const sharedSlotCount = await tx.slot.count({
-        where: {
-          productId: existingSlot.productId,
-          OR: [
-            { machineId: { not: machineId } },
-            { slotNumber: { not: slotNumber } },
-          ],
+    // --- LOGIC การจัดการสินค้า ---
+    if (product_id) {
+      // กรณีที่ 1: มีการส่ง product_id มา (เลือกสินค้าเดิม)
+      // อัปเดตข้อมูลสินค้าถ้ามีการส่งค่าใหม่มา (ถ้าไม่ส่งมา ก็ใช้ค่าเดิมใน DB)
+      product = await tx.product.update({
+        where: { id: product_id },
+        data: {
+          name: name?.trim() || undefined,
+          price: price !== undefined ? Number(price) : undefined,
+          description: description?.trim(),
+          imageUrl: image_url?.trim(),
         },
       });
-
-      if (sharedSlotCount > 0) {
-        product = await tx.product.create({ data: productData });
-      } else {
-        product = await tx.product.update({
-          where: { id: existingSlot.productId },
-          data: productData,
-        });
-      }
     } else {
-      product = await tx.product.create({ data: productData });
+      // กรณีที่ 2: ไม่มี product_id (สร้างสินค้าใหม่)
+      // ต้องบังคับให้มี name และ price
+      if (!name?.trim() || price === undefined || Number(price) < 0) {
+        throw createError('Product name and valid price are required for new products', 400, 'VALIDATION_ERROR');
+      }
+      product = await tx.product.create({
+        data: {
+          name: name.trim(),
+          price: Number(price),
+          description: description?.trim() || null,
+          imageUrl: image_url?.trim() || null,
+        },
+      });
     }
 
+    // อัปเดต Slot
     const slot = await tx.slot.upsert({
       where: { machineId_slotNumber: { machineId, slotNumber } },
       update: {
         productId: product.id,
-        stockQuantity: stock_quantity ?? existingSlot?.stockQuantity ?? 0,
+        stockQuantity: stock_quantity !== undefined ? Number(stock_quantity) : (existingSlot?.stockQuantity ?? 0),
       },
       create: {
         machineId,
         slotNumber,
         productId: product.id,
-        stockQuantity: stock_quantity ?? 0,
+        stockQuantity: stock_quantity !== undefined ? Number(stock_quantity) : 0,
       },
       include: { product: true },
     });
 
-    return slot;
+    return {
+      id: slot.id,
+      slot_number: slot.slotNumber,
+      stock_quantity: slot.stockQuantity,
+      old_price: oldPrice,
+      product: {
+        id: slot.product.id,
+        name: slot.product.name,
+        price: Number(slot.product.price),
+        image_url: slot.product.imageUrl,
+        description: slot.product.description,
+      },
+    };
   });
-
-  return {
-    id: result.id,
-    slot_number: result.slotNumber,
-    stock_quantity: result.stockQuantity,
-     old_price: oldPrice, // ++ ส่งกลับไปให้ controller
-    product: {
-      id: result.product.id,
-      name: result.product.name,
-      price: Number(result.product.price),
-      image_url: result.product.imageUrl,
-      description: result.product.description,
-    },
-  };
 }
 
 export async function updateMachineStatus(machineId, newStatus) {

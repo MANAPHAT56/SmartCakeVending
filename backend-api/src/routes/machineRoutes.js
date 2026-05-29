@@ -6,4 +6,5 @@ const router = Router();
 
 router.get('/:machineId', getMachineById);          
 router.get('/:machineId/slots', getSlotsByMachineId);
+
 export default router;

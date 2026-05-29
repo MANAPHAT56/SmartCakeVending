@@ -9,12 +9,14 @@ import { NotifProvider } from './NotifContext';
 import GlobalNotification from './components/GlobalNotification';
 import AuthSystem from './components/Auth';
 import AdminLogs from './components/AdminLogs'; // +1
+import ProductDashboard from './components/productDashboard'; // +2
 export default function App() {
   return (
     <NotifProvider>
       <BrowserRouter>
         <AuthProvider>
           <Routes>
+             <Route path="/products" element={<ProtectedRoute><ProductDashboard /></ProtectedRoute>} /> {/* +2 */}
             <Route path="/login" element={<AuthSystem />} />
             <Route path="/" element={<Navigate to="/machines" replace />} />
             <Route path="/machines" element={<ProtectedRoute><AdminDashboard /></ProtectedRoute>} />

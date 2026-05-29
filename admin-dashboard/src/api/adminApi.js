@@ -264,3 +264,62 @@ export function fetchAdminLogs({ page = 1, limit = 50, action, machineId } = {})
 
   return apiFetch(`/api/admin/logs?${params.toString()}`);
 }
+// ─────────────────────────────────────────────
+// 7. Products
+// ─────────────────────────────────────────────
+
+/**
+ * GET /api/products
+ * @param {number} page 
+ * @param {number} limit 
+ * @param {string} search 
+ */
+export function fetchProducts(page = 1, limit = 9, search = '') {
+  const params = new URLSearchParams();
+  params.set('page', String(page));
+  params.set('limit', String(limit));
+  if (search) params.set('search', search);
+
+  return apiFetch(`/api/products?${params.toString()}`);
+}
+
+/**
+ * GET /api/products/:id
+ * @param {number | string} id 
+ */
+export function fetchProductById(id) {
+  return apiFetch(`/api/products/${id}`);
+}
+
+/**
+ * POST /api/products
+ * @param {Object} data - { name, price, description, imageUrl }
+ */
+export function createProduct(data) {
+  return apiFetch('/api/products', {
+    method: 'POST',
+    body: JSON.stringify(data),
+  });
+}
+
+/**
+ * PUT /api/products/:id
+ * @param {number | string} id 
+ * @param {Object} data - { name, price, description, imageUrl }
+ */
+export function updateProduct(id, data) {
+  return apiFetch(`/api/products/${id}`, {
+    method: 'PUT',
+    body: JSON.stringify(data),
+  });
+}
+
+/**
+ * DELETE /api/products/:id
+ * @param {number | string} id 
+ */
+export function deleteProduct(id) {
+  return apiFetch(`/api/products/${id}`, {
+    method: 'DELETE',
+  });
+}

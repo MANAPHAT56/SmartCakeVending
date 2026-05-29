@@ -1,6 +1,7 @@
+// Navbar.jsx
 import { NavLink } from 'react-router-dom';
 import { useEffect, useState } from 'react';
-import { fetchNotifications } from '../api/adminApi';
+import { fetchNotifications } from '../api/adminApi'; // เช็ค path ให้ตรงกับโปรเจกต์คุณด้วยนะครับ
 import { useAdminStream } from '../hooks/useAdminStream';
 
 const NAV_ITEMS = [
@@ -13,6 +14,18 @@ const NAV_ITEMS = [
       <svg className="nav-icon" fill="none" viewBox="0 0 24 24" stroke="currentColor">
         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
           d="M9 3H5a2 2 0 00-2 2v14a2 2 0 002 2h4m6-17h4a2 2 0 012 2v14a2 2 0 01-2 2h-4M9 3v18m6-18v18" />
+      </svg>
+    ),
+  },
+  {
+    to: '/products',
+    label: 'จัดการสินค้า',
+    shortLabel: 'สินค้า',
+    end: false,
+    icon: (
+      <svg className="nav-icon" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} 
+          d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4" />
       </svg>
     ),
   },
@@ -59,18 +72,27 @@ const NAV_ITEMS = [
 function useUnreadCount() {
   const [count, setCount] = useState(0);
 
+  // Initial fetch
   useEffect(() => {
     fetchNotifications({ unreadOnly: true })
       .then((data) => setCount(Array.isArray(data) ? data.length : 0))
       .catch(() => {});
   }, []);
 
+  // Custom event: same-tab instant feedback
+  useEffect(() => {
+    const handler = (e) => setCount((prev) => Math.max(0, prev - (e.detail?.count ?? 1)));
+    window.addEventListener('notif:read', handler);
+    return () => window.removeEventListener('notif:read', handler);
+  }, []);
+
+  // SSE: cross-admin sync
   useAdminStream((event) => {
     if (event.type === 'notification.updated') {
       setCount((prev) => {
-        if (!event.notification.isRead && !event.notification.resolvedAt) {
-          return prev + 1;
-        }
+        const { isRead, resolvedAt } = event.notification;
+        if (!isRead && !resolvedAt) return prev + 1;
+        if (isRead || resolvedAt) return Math.max(0, prev - 1);
         return prev;
       });
     }
@@ -100,7 +122,6 @@ export default function Navbar() {
           backdrop-filter: blur(8px);
           -webkit-backdrop-filter: blur(8px);
         }
-
         .navbar-inner {
           display: flex;
           align-items: center;
@@ -110,7 +131,6 @@ export default function Navbar() {
           margin: 0 auto;
           padding: 0 16px;
         }
-
         .navbar-brand {
           font-size: 14px;
           font-weight: 700;
@@ -119,21 +139,17 @@ export default function Navbar() {
           white-space: nowrap;
           flex-shrink: 0;
         }
-
         .navbar-brand span { color: #4f46e5; }
-
         .navbar-links {
           display: flex;
           align-items: center;
           gap: 4px;
         }
-
         .nav-icon {
           width: 16px;
           height: 16px;
           flex-shrink: 0;
         }
-
         .nav-link {
           position: relative;
           display: flex;
@@ -150,17 +166,8 @@ export default function Navbar() {
           touch-action: manipulation;
           -webkit-tap-highlight-color: transparent;
         }
-
-        .nav-link:hover {
-          background: #f1f5f9;
-          color: #1e293b;
-        }
-
-        .nav-link.active {
-          background: #eef2ff;
-          color: #4338ca;
-        }
-
+        .nav-link:hover { background: #f1f5f9; color: #1e293b; }
+        .nav-link.active { background: #eef2ff; color: #4338ca; }
         .nav-underline {
           position: absolute;
           bottom: 0;
@@ -170,7 +177,6 @@ export default function Navbar() {
           border-radius: 999px;
           background: #6366f1;
         }
-
         .badge {
           position: absolute;
           top: -4px;
@@ -201,15 +207,17 @@ export default function Navbar() {
           backdrop-filter: blur(12px);
           -webkit-backdrop-filter: blur(12px);
           border-top: 1px solid #e2e8f0;
+          
+          /* Safe Area สำหรับมือถือทุกทิศทาง */
           padding-bottom: env(safe-area-inset-bottom, 0px);
+          padding-left: env(safe-area-inset-left, 0px);
+          padding-right: env(safe-area-inset-right, 0px);
         }
-
         .bottom-nav-inner {
           display: flex;
           align-items: stretch;
           height: 56px;
         }
-
         .bottom-nav-item {
           flex: 1;
           display: flex;
@@ -226,17 +234,13 @@ export default function Navbar() {
           touch-action: manipulation;
           position: relative;
           padding: 6px 4px;
+          min-height: 48px; /* พื้นที่สัมผัสขั้นต่ำ */
         }
-
-        .bottom-nav-item.active {
-          color: #4f46e5;
-        }
-
+        .bottom-nav-item.active { color: #4f46e5; }
         .bottom-nav-item.active .bottom-nav-icon {
           background: #eef2ff;
           border-radius: 8px;
         }
-
         .bottom-nav-icon {
           position: relative;
           display: flex;
@@ -246,12 +250,7 @@ export default function Navbar() {
           height: 28px;
           transition: background 0.12s;
         }
-
-        .bottom-nav-icon svg {
-          width: 20px;
-          height: 20px;
-        }
-
+        .bottom-nav-icon svg { width: 20px; height: 20px; }
         .bottom-badge {
           position: absolute;
           top: -2px;
@@ -271,22 +270,40 @@ export default function Navbar() {
           border: 1.5px solid white;
         }
 
-        @media (max-width: 639px) {
+        /* ── Responsive Rules ── */
+        @media (max-width: 768px) {
           .navbar-links { display: none; }
           .bottom-nav { display: block; }
           body { padding-bottom: calc(56px + env(safe-area-inset-bottom, 0px)) !important; }
           .navbar-inner { height: 44px; }
         }
-
-        @media (min-width: 640px) and (max-width: 767px) {
+        
+        /* Tablet: โชว์ไอคอน + ข้อความสั้น */
+        @media (min-width: 769px) and (max-width: 900px) {
           .nav-link-label { display: none; }
           .nav-link-short { display: inline; }
           .nav-link { padding: 6px 10px; gap: 5px; font-size: 13px; }
         }
 
-        @media (min-width: 768px) {
+        /* Desktop: โชว์ข้อความเต็ม */
+        @media (min-width: 901px) {
           .nav-link-label { display: inline; }
           .nav-link-short { display: none; }
+        }
+
+        /* จอเล็กมาก (เช่น iPhone SE) */
+        @media (max-width: 380px) {
+          .navbar-inner { gap: 12px; }
+          .bottom-nav-item { font-size: 9px; }
+        }
+
+        /* จอมือถือแนวนอน (Landscape) - ซ่อน Bottom Nav ไปไว้ข้างบนแทน */
+        @media (max-height: 450px) and (max-width: 900px) {
+          .bottom-nav { display: none; }
+          .navbar-links { display: flex; }
+          body { padding-bottom: 0 !important; }
+          .nav-link-label { display: none; }
+          .nav-link-short { display: inline; }
         }
       `}</style>
 
@@ -296,7 +313,6 @@ export default function Navbar() {
           <span className="navbar-brand">
             Vending <span>Admin</span>
           </span>
-
           <div className="navbar-links">
             {NAV_ITEMS.map((item) => (
               <NavLink
@@ -317,10 +333,8 @@ export default function Navbar() {
                         )}
                       </span>
                     ) : item.icon}
-
                     <span className="nav-link-label">{item.label}</span>
                     <span className="nav-link-short">{item.shortLabel}</span>
-
                     {isActive && <span className="nav-underline" />}
                   </>
                 )}

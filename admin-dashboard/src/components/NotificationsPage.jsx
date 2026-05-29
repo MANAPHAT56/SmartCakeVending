@@ -1,3 +1,4 @@
+// NotificationsPage.jsx
 import { useEffect, useState, useCallback } from 'react';
 import {
   fetchNotifications,
@@ -23,6 +24,12 @@ const TYPE_META = {
   OUT_OF_STOCK: { icon: 'ti-package-off',    label: 'สินค้าหมด',   iconBg: '#FAEEDA', iconColor: '#854F0B', badgeBg: '#FAEEDA', badgeColor: '#854F0B', borderColor: '#BA7517' },
   ERROR:        { icon: 'ti-alert-triangle', label: 'ข้อผิดพลาด', iconBg: '#E6F1FB', iconColor: '#185FA5', badgeBg: '#E6F1FB', badgeColor: '#185FA5', borderColor: '#378ADD' },
 };
+
+// ─── Helper: dispatch window event เพื่อให้ Navbar ลด badge ทันที (same tab) ──
+
+function notifyRead(count = 1) {
+  window.dispatchEvent(new CustomEvent('notif:read', { detail: { count } }));
+}
 
 // ─── Sub-components ───────────────────────────────────────────────────────────
 
@@ -103,7 +110,7 @@ function NotifCard({ notif, onRead, onResolve }) {
                   <i className="ti ti-eye" aria-hidden="true" /> ทำเครื่องหมายว่าอ่าน
                 </button>
               )}
-              {notif.type == 'OUT_OF_STOCK' && (
+              {notif.type === 'OUT_OF_STOCK' && notif.isRead && (
                 <button
                   onClick={() => onResolve(notif.id)}
                   style={{ fontSize: 12, padding: '4px 10px', borderRadius: 'var(--border-radius-md)', border: '0.5px solid var(--color-border-secondary)', background: 'transparent', cursor: 'pointer', color: 'var(--color-text-secondary)', display: 'inline-flex', alignItems: 'center', gap: 4 }}
@@ -140,7 +147,6 @@ export default function NotificationsPage() {
     setLoading(true);
     setError(null);
     try {
-      // ✅ ใช้ fetchNotifications จาก adminApi โดยตรง
       const data = await fetchNotifications({
         type:            filters.type,
         unreadOnly:      filters.unreadOnly,
@@ -170,24 +176,25 @@ export default function NotificationsPage() {
         return [event.notification, ...prev];
       });
     }
-if (event.type === 'notification.resolved') {
-  setNotifications((prev) =>
-    prev.map((n) =>
-      n.id === event.notificationId   // ← เปลี่ยนจาก machineId+type มาเป็น id
-        ? { ...n, resolvedAt: new Date().toISOString() }
-        : n
-    )
-  );
-}
+    if (event.type === 'notification.resolved') {
+      setNotifications((prev) =>
+        prev.map((n) =>
+          n.id === event.notificationId
+            ? { ...n, resolvedAt: new Date().toISOString() }
+            : n
+        )
+      );
+    }
   });
 
   // ─── Actions ─────────────────────────────────────────────────────────────────
 
   async function handleRead(id) {
     try {
-      // ✅ ใช้ markNotificationRead จาก adminApi
       await markNotificationRead(id);
       setNotifications((prev) => prev.map((n) => n.id === id ? { ...n, isRead: true } : n));
+      // ✅ บอก Navbar ในแท็บเดียวกันให้ลด badge ทันที (ไม่ต้องรอ SSE)
+      notifyRead(1);
     } catch (err) {
       if (err.message !== 'SESSION_EXPIRED') alert(err.message);
     }
@@ -195,9 +202,12 @@ if (event.type === 'notification.resolved') {
 
   async function handleResolve(id) {
     try {
-      // ✅ ใช้ resolveNotification จาก adminApi
       await resolveNotification(id);
-      setNotifications((prev) => prev.map((n) => n.id === id ? { ...n, resolvedAt: new Date().toISOString(), isRead: true } : n));
+      setNotifications((prev) =>
+        prev.map((n) => n.id === id ? { ...n, resolvedAt: new Date().toISOString(), isRead: true } : n)
+      );
+      // ✅ resolve ก็ถือว่าหมดจาก unread ด้วย
+      notifyRead(1);
     } catch (err) {
       if (err.message !== 'SESSION_EXPIRED') alert(err.message);
     }
@@ -206,9 +216,11 @@ if (event.type === 'notification.resolved') {
   async function handleMarkAllRead() {
     setActionLoading(true);
     try {
-      // ✅ ใช้ markAllNotificationsRead จาก adminApi
       await markAllNotificationsRead(filters.type);
+      // ✅ นับจำนวนที่จะถูก mark ก่อน setState เพื่อส่งไป Navbar
+      const unreadCount = notifications.filter((n) => !n.isRead && !n.resolvedAt).length;
       setNotifications((prev) => prev.map((n) => (!n.resolvedAt ? { ...n, isRead: true } : n)));
+      notifyRead(unreadCount);
     } catch (err) {
       if (err.message !== 'SESSION_EXPIRED') alert(err.message);
     } finally {
@@ -265,7 +277,6 @@ if (event.type === 'notification.resolved') {
       </header>
 
       <main style={{ maxWidth: 900, margin: '0 auto', padding: '1.5rem' }}>
-
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))', gap: 10, marginBottom: '1.5rem' }}>
           <MetricCard label="ทั้งหมด"     icon="ti-bell"           value={metrics.total} />
           <MetricCard label="ยังไม่อ่าน"  icon="ti-circle-dot"     value={metrics.unread} valueColor="var(--color-text-warning)" />
@@ -344,7 +355,6 @@ if (event.type === 'notification.resolved') {
             </div>
           </>
         )}
-
       </main>
     </div>
   );
