@@ -32,10 +32,13 @@ enum MachineOperationalState {
   IDLE
   PAYMENT_PENDING
   DISPENSING
-  DOOR_OPEN
   ERROR
+  
+  // 🟢 ปรับปรุงหมวดหมู่การเปิดประตู
+  DOOR_OPEN             // สำหรับเคส "โดนงัด/เปิดโดยไม่ได้รับอนุญาต" (แจ้งเตือนภัย)
+  DOOR_OPEN_ADMIN       // แอดมินเป็นคนสั่งเปิดจากระบบ (ลง Log เงียบๆ)
+  DOOR_OPEN_CUSTOMER    // เปิดตามกระบวนการขายช่องรับสินค้า (ลง Log ปกติ)
 }
-
 enum Role {
   USER
   ADMIN
@@ -63,7 +66,7 @@ model Machine {
   slots         Slot[]
   transactions  Transaction[]
   notifications Notification[]
-
+  adminLogs     AdminLog[]      // 👈 เพิ่มบรรทัดนี้เพื่อผูกกับตารางประวัติ
   @@map("machines")
 }
 
@@ -126,7 +129,7 @@ model User {
   role      Role     @default(USER)
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt      @map("updated_at")
-
+  adminLogs AdminLog[] // 👈 เพิ่มบรรทัดนี้เพื่อผูกกับตารางประวัติ
   @@map("users")
 }
 
@@ -162,4 +165,20 @@ model NotificationItem {
 
   @@index([notificationId])
   @@map("notification_items")
+}
+model AdminLog {
+  id        Int      @id @default(autoincrement())
+  userId    Int      @map("user_id")
+  machineId Int      @map("machine_id")
+  action    String   @db.VarChar(100) // เช่น "OPEN_SLOT", "UPDATE_MACHINE_STATUS"
+  details   String?  @db.Text         // เก็บรายละเอียดเพิ่มเติมเป็น JSON String เช่น {"slotNumber": 5}
+  createdAt DateTime @default(now()) @map("created_at")
+
+  // Relations
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  machine Machine @relation(fields: [machineId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([machineId])
+  @@map("admin_logs")
 }

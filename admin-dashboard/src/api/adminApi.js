@@ -1,4 +1,3 @@
-// api/adminApi.js
 import { triggerGlobalLogout } from '../AuthContext';
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL ?? '';
@@ -52,7 +51,7 @@ export async function apiFetch(endpoint, options = {}) {
       'Pragma': 'no-cache',
       ...options.headers,
     },
-    cache: 'no-store',   // บอก browser fetch API ไม่ใช้ cache เลย
+    cache: 'no-store',
     credentials: 'include',
     ...options,
   });
@@ -120,9 +119,7 @@ export async function uploadFileToS3(file) {
 
   const uploadResponse = await fetch(presign.upload_url, {
     method: 'PUT',
-    headers: {
-      'Content-Type': file.type || 'application/octet-stream',
-    },
+    headers: { 'Content-Type': file.type || 'application/octet-stream' },
     body: file,
   });
 
@@ -140,23 +137,16 @@ export async function uploadFileToS3(file) {
 // 4. Transactions
 // ─────────────────────────────────────────────
 
-/**
- * ดึง transaction เดี่ยวตาม ID
- * GET /api/admin/transactions/:transactionId
- */
 export function getTransactionStatus(transactionId) {
   return apiFetch(`/api/transactions/${transactionId}`);
 }
 
 /**
- * ดึงรายการ transactions พร้อม pagination และ filters
- * GET /api/admin/transactions?page=1&limit=15&payment_status=...&...
- *
  * @param {number} page
  * @param {number} limit
  * @param {{
  *   paymentStatus?: string,
- *   machineId?: string,
+ *   machineId?: string | number,
  *   startDate?: string,
  *   endDate?: string,
  *   minAmount?: number,
@@ -173,14 +163,13 @@ export function getTransactions(page = 1, limit = 15, filters = {}) {
 
   if (filters.paymentStatus) params.set('payment_status', filters.paymentStatus);
 
-  // machineId ต้องเป็น Int — parse ก่อนส่ง, ถ้าไม่ใช่ตัวเลขให้ข้าม
   if (filters.machineId !== undefined && filters.machineId !== '') {
     const mid = Number.parseInt(filters.machineId, 10);
     if (!Number.isNaN(mid)) params.set('machine_id', String(mid));
   }
 
-  if (filters.startDate)  params.set('start_date',  filters.startDate);
-  if (filters.endDate)    params.set('end_date',     filters.endDate);
+  if (filters.startDate) params.set('start_date', filters.startDate);
+  if (filters.endDate)   params.set('end_date',   filters.endDate);
 
   if (filters.slotNumber !== undefined && filters.slotNumber !== '') {
     const slot = Number.parseInt(filters.slotNumber, 10);
@@ -198,4 +187,56 @@ export function getTransactions(page = 1, limit = 15, filters = {}) {
     params.set('max_amount', String(filters.maxAmount));
 
   return apiFetch(`/api/transactions?${params.toString()}`);
+}
+
+// ─────────────────────────────────────────────
+// 5. Notifications
+// ─────────────────────────────────────────────
+
+/**
+ * GET /api/admin/notifications
+ * @param {{
+ *   type?: 'OUT_OF_STOCK' | 'DOOR_OPEN' | 'ERROR',
+ *   unreadOnly?: boolean,
+ *   includeResolved?: boolean,
+ * }} filters
+ */
+export function fetchNotifications({ type, unreadOnly, includeResolved } = {}) {
+  const params = new URLSearchParams();
+  if (type && type !== 'ALL')  params.set('type', type);
+  if (unreadOnly)              params.set('unreadOnly', 'true');
+  if (includeResolved)         params.set('includeResolved', 'true');
+  return apiFetch(`/api/admin/notifications?${params.toString()}`);
+}
+
+/**
+ * GET /api/admin/notifications/:id
+ */
+export function fetchNotification(id) {
+  return apiFetch(`/api/admin/notifications/${id}`);
+}
+
+/**
+ * PATCH /api/admin/notifications/:id/read
+ */
+export function markNotificationRead(id) {
+  return apiFetch(`/api/admin/notifications/${id}/read`, { method: 'PATCH' });
+}
+
+/**
+ * PATCH /api/admin/notifications/read-all?type=...
+ * @param {string} [type] - ถ้าไม่ส่ง จะ mark ทุก type
+ */
+export function markAllNotificationsRead(type) {
+  const params = new URLSearchParams();
+  if (type && type !== 'ALL') params.set('type', type);
+  return apiFetch(`/api/admin/notifications/read-all?${params.toString()}`, { method: 'PATCH' });
+}
+
+/**
+ * PATCH /api/admin/notifications/:id/resolve
+ * (ใช้กับ DOOR_OPEN และ ERROR เท่านั้น — backend ควร call resolveNotification())
+ */
+export function resolveNotification(id) {
+  return apiFetch(`/api/admin/notifications/${id}/resolve`, { method: 'PATCH' });
 }

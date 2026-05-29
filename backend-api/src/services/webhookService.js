@@ -1,6 +1,6 @@
 import { prisma } from '../lib/prisma.js';
 import { logWebhookEvent } from './loggingService.js';
-import { publishOpenDoor } from './mqttService.js';
+import { publishOpenDoorByCustomer } from './mqttService.js';
 import { broadcastMachineStatus } from '../routes/machineStream.js'; // หรือ sseAdmin.js แล้วแต่ path
 import {
   buildPaymentUpdatedPayload,
@@ -136,7 +136,7 @@ if (!result.already_processed) {
     });
   }
   try {
-    const mqttResult = await publishOpenDoor(machineId, slotNumber);
+    const mqttResult = await publishOpenDoorByCustomer(machineId, slotNumber);
     result.mqtt = {
       published: true,
       topic: mqttResult.topic,

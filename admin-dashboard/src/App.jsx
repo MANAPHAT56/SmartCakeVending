@@ -1,7 +1,8 @@
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import AdminDashboard from './components/AdminDashboard';
 import MachineDashboard from './components/MachineDashboard';
-import TransactionsPage from './components/TransactionsPage'; // ← เพิ่ม
+import TransactionsPage from './components/TransactionsPage';
+import NotificationsPage from './components/NotificationsPage';
 import { AuthProvider } from './AuthContext';
 import { ProtectedRoute } from './ProtectedRoute';
 import { NotifProvider } from './NotifContext';
@@ -16,7 +17,6 @@ export default function App() {
           <Routes>
             <Route path="/login" element={<AuthSystem />} />
 
-            {/* redirect root → /machines */}
             <Route path="/" element={<Navigate to="/machines" replace />} />
 
             <Route
@@ -30,6 +30,10 @@ export default function App() {
             <Route
               path="/transactions"
               element={<ProtectedRoute><TransactionsPage /></ProtectedRoute>}
+            />
+            <Route
+              path="/notifications"
+              element={<ProtectedRoute><NotificationsPage /></ProtectedRoute>}
             />
 
             <Route path="*" element={<Navigate to="/machines" replace />} />

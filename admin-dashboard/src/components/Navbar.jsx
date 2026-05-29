@@ -1,11 +1,12 @@
-// Navbar.jsx — src/components/Navbar.jsx
 import { NavLink } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { fetchNotifications } from '../api/adminApi';
+import { useAdminStream } from '../hooks/useAdminStream';
 
 const NAV_ITEMS = [
   {
     to: '/machines',
     label: 'จัดการตู้',
-    // end: true → active เฉพาะ /machines (ไม่ติด /machines/:id)
     end: true,
     icon: (
       <svg className="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -25,9 +26,54 @@ const NAV_ITEMS = [
       </svg>
     ),
   },
+  {
+    to: '/notifications',
+    label: 'การแจ้งเตือน',
+    end: false,
+    icon: (
+      <svg className="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
+          d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6 6 0 10-12 0v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" />
+      </svg>
+    ),
+  },
 ];
 
+// ─── Unread badge (ดึงครั้งแรก + อัปเดตผ่าน SSE) ─────────────────────────────
+
+function useUnreadCount() {
+  const [count, setCount] = useState(0);
+
+  useEffect(() => {
+    fetchNotifications({ unreadOnly: true })
+      .then((data) => setCount(Array.isArray(data) ? data.length : 0))
+      .catch(() => {});
+  }, []);
+
+  useAdminStream((event) => {
+    if (event.type === 'notification.updated') {
+      setCount((prev) => {
+        // notification ใหม่ที่ยังไม่อ่าน
+        if (!event.notification.isRead && !event.notification.resolvedAt) {
+          return prev + 1;
+        }
+        return prev;
+      });
+    }
+    if (event.type === 'notification.resolved') {
+      // resolved แล้วหัก 1 (ถ้ายังนับอยู่)
+      setCount((prev) => Math.max(0, prev - 1));
+    }
+  });
+
+  return count;
+}
+
+// ─── Component ────────────────────────────────────────────────────────────────
+
 export default function Navbar() {
+  const unreadCount = useUnreadCount();
+
   return (
     <nav className="sticky top-0 z-30 border-b border-slate-200 bg-white/90 backdrop-blur-sm">
       <div className="mx-auto max-w-6xl px-4 sm:px-6 flex items-center gap-6 h-12">
@@ -54,8 +100,21 @@ export default function Navbar() {
             >
               {({ isActive }) => (
                 <>
-                  {item.icon}
+                  {/* icon — notifications ใส่ wrapper เพื่อแสดง badge dot */}
+                  {item.to === '/notifications' ? (
+                    <span className="relative shrink-0">
+                      {item.icon}
+                      {unreadCount > 0 && (
+                        <span className="absolute -top-1 -right-1 flex h-3.5 w-3.5 items-center justify-center rounded-full bg-red-500 text-white"
+                          style={{ fontSize: 8, fontWeight: 600, lineHeight: 1 }}>
+                          {unreadCount > 99 ? '99' : unreadCount}
+                        </span>
+                      )}
+                    </span>
+                  ) : item.icon}
+
                   {item.label}
+
                   {/* underline indicator */}
                   {isActive && (
                     <span className="absolute bottom-0 left-3 right-3 h-0.5 rounded-full bg-indigo-500" />

@@ -3,7 +3,11 @@ import { createError } from '../utils/errors.js';
 
 const MIN_SLOT = 1;
 const MAX_SLOT = 12;
-
+export async function logAdminAction({ userId, machineId, action, details }) {
+  return prisma.adminLog.create({
+    data: { userId, machineId, action, details },
+  });
+}
 export async function listProducts() {
   const products = await prisma.product.findMany({
     orderBy: { name: 'asc' },

@@ -34,7 +34,6 @@ export async function getAllTransactions(req, res, next) {
       minAmount:  req.query.min_amount !== undefined ? Number.parseFloat(req.query.min_amount) : undefined,
       maxAmount:  req.query.max_amount !== undefined ? Number.parseFloat(req.query.max_amount) : undefined,
     };
-console.log('Filters:', filters);
     // ตัด key ที่ NaN ออก ป้องกัน Prisma รับค่าขยะ
     for (const key of ['machineId', 'slotNumber', 'productId', 'minAmount', 'maxAmount']) {
       if (Number.isNaN(filters[key])) delete filters[key];

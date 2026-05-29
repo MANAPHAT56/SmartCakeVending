@@ -205,13 +205,34 @@ function attachClientListeners(mqttClient) {
     // ── Notification aggregation ──────────────────────────────
     try {
       if (operationalState === 'DOOR_OPEN') {
+        // เปิดโดยไม่ได้รับอนุญาต — แจ้งเตือนภัย
         await handleDoorOpen({ machineId: Number(machineId) });
+
+      } else if (operationalState === 'DOOR_OPEN_ADMIN') {
+        // admin สั่งเปิดจาก dashboard — log เงียบๆ (AdminLog บันทึกไว้แล้วตอน controller)
+        logMqttInfo(
+          'mqtt.door_open_admin',
+          'Door opened by admin command',
+          { machineId, adminId: payload.adminId ?? null },
+        );
+
+      } else if (operationalState === 'DOOR_OPEN_CUSTOMER') {
+        // เปิดตามกระบวนการขาย — ไม่ต้องแจ้งเตือน
+        logMqttInfo(
+          'mqtt.door_open_customer',
+          'Door opened for customer dispensing',
+          { machineId },
+        );
+
       } else if (operationalState === 'ERROR') {
         await handleMachineError({
           machineId:    Number(machineId),
           errorMessage: payload.errorMessage ?? null,
         });
+
       } else if (operationalState === 'IDLE') {
+        // resolve เฉพาะ DOOR_OPEN (งัด) และ ERROR เท่านั้น
+        // DOOR_OPEN_ADMIN / DOOR_OPEN_CUSTOMER ไม่มี notification ใน DB อยู่แล้ว
         await resolveNotification(Number(machineId), 'DOOR_OPEN');
         await resolveNotification(Number(machineId), 'ERROR');
       }
@@ -288,7 +309,9 @@ export function getCommandTopic(machineId) {
   return `vending/${machineId}/command`;
 }
 
-export async function publishOpenDoor(machineId, slotNumber) {
+// ─── shared internal helper ───────────────────────────────────────────────────
+
+async function _publishOpenDoor(machineId, slotNumber, extraPayload = {}, logMeta = {}) {
   const brokerUrl = getBrokerUrl();
 
   if (!brokerUrl) {
@@ -309,44 +332,58 @@ export async function publishOpenDoor(machineId, slotNumber) {
 
   const payload = JSON.stringify({
     action: 'open_door',
-    slot: slotNumber,
+    slot:   slotNumber,
+    ...extraPayload,
   });
 
   return new Promise((resolve, reject) => {
     client.publish(topic, payload, { qos: 1 }, (err) => {
       if (err) {
-        logMqttError(
-          'mqtt.publish_failed',
-          'Failed to publish open_door command',
-          {
-            topic,
-            machine_id: machineId,
-            slot_number: slotNumber,
-            payload,
-            message: err.message,
-          },
-        );
+        logMqttError('mqtt.publish_failed', 'Failed to publish open_door command', {
+          topic,
+          machine_id:  machineId,
+          slot_number: slotNumber,
+          payload,
+          message:     err.message,
+          ...logMeta,
+        });
         reject(err);
         return;
       }
 
-      logMqttInfo(
-        'mqtt.published',
-        'Published open_door command',
-        {
-          topic,
-          machine_id: machineId,
-          slot_number: slotNumber,
-          payload,
-        },
-      );
-
-      resolve({
+      logMqttInfo('mqtt.published', 'Published open_door command', {
         topic,
-        payload: JSON.parse(payload),
+        machine_id:  machineId,
+        slot_number: slotNumber,
+        payload,
+        ...logMeta,
       });
+
+      resolve({ topic, payload: JSON.parse(payload) });
     });
   });
+}
+
+// ─── Customer: เปิดหลังจ่ายเงินสำเร็จ ────────────────────────────────────────
+
+export async function publishOpenDoorByCustomer(machineId, slotNumber) {
+  return _publishOpenDoor(
+    machineId,
+    slotNumber,
+    { operationalState: 'DOOR_OPEN_CUSTOMER' },
+    { triggered_by: 'customer' },
+  );
+}
+
+// ─── Admin: เปิดจาก dashboard / สั่งเอง ──────────────────────────────────────
+
+export async function publishOpenDoorByAdmin(machineId, slotNumber, adminId) {
+  return _publishOpenDoor(
+    machineId,
+    slotNumber,
+    { operationalState: 'DOOR_OPEN_ADMIN', adminId },
+    { triggered_by: 'admin', admin_id: adminId },
+  );
 }
 
 export async function disconnectMqtt() {

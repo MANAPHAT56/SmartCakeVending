@@ -1,7 +1,7 @@
 import * as adminService from '../services/adminService.js';
 import { createPresignedUpload } from '../services/s3Service.js';
 import { success } from '../utils/apiResponse.js';
-import { publishOpenDoor } from '../services/mqttService.js';
+import { publishOpenDoorByAdmin } from '../services/mqttService.js';
 export async function listProducts(req, res, next) {
   try {
     const products = await adminService.listProducts();
@@ -76,8 +76,9 @@ export async function listMachines(req, res, next) {
 }
 export async function openSlot(req, res, next) {
   try {
-    const machineId = Number.parseInt(req.params.machineId, 10);
+    const machineId  = Number.parseInt(req.params.machineId, 10);
     const slotNumber = Number.parseInt(req.body.slot, 10);
+    const adminId    = req.user.id; // ← มาจาก JWT middleware
 
     if (Number.isNaN(machineId) || machineId < 1) {
       const err = new Error('Invalid machine id');
@@ -85,21 +86,26 @@ export async function openSlot(req, res, next) {
       throw err;
     }
 
-    if (
-      Number.isNaN(slotNumber) ||
-      slotNumber < 1 ||
-      slotNumber > 12
-    ) {
+    if (Number.isNaN(slotNumber) || slotNumber < 1 || slotNumber > 12) {
       const err = new Error('Invalid slot number');
       err.statusCode = 400;
       throw err;
     }
 
-    const result = await publishOpenDoor(machineId, slotNumber);
+    // ส่ง adminId เข้าไปด้วย
+    const result = await publishOpenDoorByAdmin(machineId, slotNumber, adminId);
+
+    // log ลง AdminLog
+    await adminService.logAdminAction({
+      userId:    adminId,
+      machineId,
+      action:    'OPEN_SLOT',
+      details:   JSON.stringify({ slotNumber }),
+    });
 
     return success(res, {
       message: 'Open door command published',
-      mqtt: result,
+      mqtt:    result,
     });
   } catch (err) {
     next(err);

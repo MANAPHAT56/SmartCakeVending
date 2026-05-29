@@ -5,7 +5,7 @@ import checkoutRoutes from './checkoutRoutes.js';
 import transactionRoutes from './transactionRoutes.js';
 import adminRoutes from './adminRoutes.js';
 import sseRouter from './machineStream.js';
-import notificationRoutes from './routes/notificationRoutes.js';
+import notificationRoutes from './notificationRoutes.js';
 // นำเข้า Middleware ดักสิทธิ์สำหรับป้องกันฝั่ง Admin
 import { authenticateToken, requireAdmin } from '../middleware/authMiddleware.js';
 

@@ -90,6 +90,8 @@ export async function handleOutOfStock({ machineId, slotNumber, productName }) {
 }
 
 // ─── DOOR_OPEN ─────────────────────────────────────────────
+// ใช้เฉพาะกรณี "ประตูถูกงัด / เปิดโดยไม่ได้รับอนุญาต"
+// DOOR_OPEN_ADMIN และ DOOR_OPEN_CUSTOMER ไม่ผ่านฟังก์ชันนี้
 
 export async function handleDoorOpen({ machineId }) {
   const machine = await prisma.machine.findUnique({
@@ -143,14 +145,16 @@ export async function handleMachineError({ machineId, errorMessage }) {
 }
 
 // ─── resolve (เมื่อ state กลับ IDLE) ──────────────────────
+// resolve เฉพาะ DOOR_OPEN (งัด) และ ERROR เท่านั้น
+// DOOR_OPEN_ADMIN / DOOR_OPEN_CUSTOMER ไม่มี notification ใน DB จึงไม่ต้อง resolve
 
 export async function resolveNotification(machineId, type) {
   await prisma.notification.updateMany({
     where: {
-      machineId: Number(machineId),
+      machineId:  Number(machineId),
       type,
       resolvedAt: null,
-      isRead: false,
+      isRead:     false,
     },
     data: { resolvedAt: new Date() },
   });
