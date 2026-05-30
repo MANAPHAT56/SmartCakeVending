@@ -3,17 +3,13 @@ import { createError } from '../utils/errors.js';
 
 const MIN_SLOT = 1;
 const MAX_SLOT = 12;
-export async function logAdminAction({ userId, machineId, action, details }) {
-  try {
-    return await prisma.adminLog.create({
-      data: { userId, machineId, action, details },
-    });
-  } catch (err) {
-    console.error('[AdminLog] Failed to write log:', err);
-  }
-}
-export async function listProducts() {
+
+
+// includeDeleted = false → หน้าปกติ (ไม่เอาสินค้าที่ลบ)
+// includeDeleted = true  → หน้าจัดการสินค้า (เอาทั้งหมด เพื่อ restore)
+export async function listProducts({ includeDeleted = false } = {}) {
   const products = await prisma.product.findMany({
+    where: includeDeleted ? undefined : { isDeleted: false },
     orderBy: { name: 'asc' },
   });
 
@@ -23,6 +19,8 @@ export async function listProducts() {
     price: Number(product.price),
     image_url: product.imageUrl,
     description: product.description,
+    is_deleted: product.isDeleted,
+    deleted_at: product.deletedAt,
   }));
 }
 
@@ -93,19 +91,22 @@ export async function getAdminMachineSlots(machineId) {
       };
     }
 
+    // ถ้าสินค้าใน slot ถูก soft delete → แสดงเป็น null (slot ว่าง)
+    const product = slot.product && !slot.product.isDeleted
+      ? {
+          id: slot.product.id,
+          name: slot.product.name,
+          price: Number(slot.product.price),
+          image_url: slot.product.imageUrl,
+          description: slot.product.description,
+        }
+      : null;
+
     return {
       id: slot.id,
       slot_number: slot.slotNumber,
       stock_quantity: slot.stockQuantity,
-      product: slot.product
-        ? {
-            id: slot.product.id,
-            name: slot.product.name,
-            price: Number(slot.product.price),
-            image_url: slot.product.imageUrl,
-            description: slot.product.description,
-          }
-        : null,
+      product,
     };
   });
 
@@ -124,7 +125,6 @@ export async function getAdminMachineSlots(machineId) {
 }
 
 export async function updateMachineSlot(machineId, slotNumber, payload) {
-  // 1. ตรวจสอบเบื้องต้น
   if (!Number.isInteger(machineId) || machineId < 1) {
     throw createError('machineId must be a positive integer', 400, 'VALIDATION_ERROR');
   }
@@ -132,14 +132,11 @@ export async function updateMachineSlot(machineId, slotNumber, payload) {
     throw createError(`slotNumber must be between ${MIN_SLOT} and ${MAX_SLOT}`, 400, 'VALIDATION_ERROR');
   }
 
-  // รับค่า product_id เพิ่มเข้ามาจาก payload
   const { product_id, name, price, description, image_url, stock_quantity } = payload;
 
-  // ตรวจสอบเครื่อง
   const machine = await prisma.machine.findUnique({ where: { id: machineId } });
   if (!machine) throw createError(`Machine with id ${machineId} not found`, 404, 'MACHINE_NOT_FOUND');
 
-  // ตรวจสอบ Slot เดิม
   const existingSlot = await prisma.slot.findUnique({
     where: { machineId_slotNumber: { machineId, slotNumber } },
     include: { product: true },
@@ -149,61 +146,63 @@ export async function updateMachineSlot(machineId, slotNumber, payload) {
   return await prisma.$transaction(async (tx) => {
     let product;
 
-    // --- LOGIC การจัดการสินค้า ---
     if (product_id) {
-      // กรณีที่ 1: มีการส่ง product_id มา (เลือกสินค้าเดิม)
-      // อัปเดตข้อมูลสินค้าถ้ามีการส่งค่าใหม่มา (ถ้าไม่ส่งมา ก็ใช้ค่าเดิมใน DB)
+      // ตรวจสอบว่าสินค้านี้ยังไม่ถูก soft delete
+      const existing = await tx.product.findFirst({
+        where: { id: product_id, isDeleted: false },
+      });
+      if (!existing) {
+        throw createError('สินค้านี้ถูกลบไปแล้ว ไม่สามารถเลือกใช้งานได้', 400, 'PRODUCT_DELETED');
+      }
+
       product = await tx.product.update({
         where: { id: product_id },
         data: {
-          name: name?.trim() || undefined,
-          price: price !== undefined ? Number(price) : undefined,
-          description: description?.trim(),
-          imageUrl: image_url?.trim(),
+          name:        name?.trim()        || undefined,
+          price:       price !== undefined  ? Number(price) : undefined,
+          description: description?.trim()  || undefined,
+          imageUrl:    image_url?.trim()    || undefined,
         },
       });
     } else {
-      // กรณีที่ 2: ไม่มี product_id (สร้างสินค้าใหม่)
-      // ต้องบังคับให้มี name และ price
       if (!name?.trim() || price === undefined || Number(price) < 0) {
         throw createError('Product name and valid price are required for new products', 400, 'VALIDATION_ERROR');
       }
       product = await tx.product.create({
         data: {
-          name: name.trim(),
-          price: Number(price),
+          name:        name.trim(),
+          price:       Number(price),
           description: description?.trim() || null,
-          imageUrl: image_url?.trim() || null,
+          imageUrl:    image_url?.trim()   || null,
         },
       });
     }
 
-    // อัปเดต Slot
     const slot = await tx.slot.upsert({
       where: { machineId_slotNumber: { machineId, slotNumber } },
       update: {
-        productId: product.id,
+        productId:     product.id,
         stockQuantity: stock_quantity !== undefined ? Number(stock_quantity) : (existingSlot?.stockQuantity ?? 0),
       },
       create: {
         machineId,
         slotNumber,
-        productId: product.id,
+        productId:     product.id,
         stockQuantity: stock_quantity !== undefined ? Number(stock_quantity) : 0,
       },
       include: { product: true },
     });
 
     return {
-      id: slot.id,
-      slot_number: slot.slotNumber,
+      id:             slot.id,
+      slot_number:    slot.slotNumber,
       stock_quantity: slot.stockQuantity,
-      old_price: oldPrice,
+      old_price:      oldPrice,
       product: {
-        id: slot.product.id,
-        name: slot.product.name,
-        price: Number(slot.product.price),
-        image_url: slot.product.imageUrl,
+        id:          slot.product.id,
+        name:        slot.product.name,
+        price:       Number(slot.product.price),
+        image_url:   slot.product.imageUrl,
         description: slot.product.description,
       },
     };
@@ -224,7 +223,6 @@ export async function updateMachineStatus(machineId, newStatus) {
 
   return updatedMachine;
 }
-// เดิม logAdminAction ไม่มี try/catch → แก้ให้ไม่พัง main flow
 
 export async function listAdminLogs({ page = 1, limit = 50, machineId, action } = {}) {
   const where = {

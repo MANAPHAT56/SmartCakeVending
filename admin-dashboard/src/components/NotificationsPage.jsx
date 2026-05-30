@@ -1,3 +1,4 @@
+
 // NotificationsPage.jsx
 import { useEffect, useState, useCallback } from 'react';
 import {
@@ -6,116 +7,424 @@ import {
   markAllNotificationsRead,
   resolveNotification,
 } from '../api/adminApi';
+
 import { useAdminStream } from '../hooks/useAdminStream';
 import Navbar from './Navbar';
 
-// ─── Helpers ──────────────────────────────────────────────────────────────────
+// ─────────────────────────────────────────────────────────────
+// Helpers
+// ─────────────────────────────────────────────────────────────
 
 function timeAgo(dateStr) {
   const d = Date.now() - new Date(dateStr).getTime();
-  if (d < 60000)    return 'เมื่อกี้';
-  if (d < 3600000)  return `${Math.floor(d / 60000)} นาทีที่แล้ว`;
+
+  if (d < 60000) return 'เมื่อกี้';
+  if (d < 3600000) return `${Math.floor(d / 60000)} นาทีที่แล้ว`;
   if (d < 86400000) return `${Math.floor(d / 3600000)} ชม. ที่แล้ว`;
+
   return `${Math.floor(d / 86400000)} วันที่แล้ว`;
 }
 
 const TYPE_META = {
-  DOOR_OPEN:    { icon: 'ti-door-exit',      label: 'ประตูเปิด',    iconBg: '#FCEBEB', iconColor: '#A32D2D', badgeBg: '#FCEBEB', badgeColor: '#A32D2D', borderColor: '#E24B4A' },
-  OUT_OF_STOCK: { icon: 'ti-package-off',    label: 'สินค้าหมด',   iconBg: '#FAEEDA', iconColor: '#854F0B', badgeBg: '#FAEEDA', badgeColor: '#854F0B', borderColor: '#BA7517' },
-  ERROR:        { icon: 'ti-alert-triangle', label: 'ข้อผิดพลาด', iconBg: '#E6F1FB', iconColor: '#185FA5', badgeBg: '#E6F1FB', badgeColor: '#185FA5', borderColor: '#378ADD' },
+  DOOR_OPEN: {
+    icon: 'ti-door-exit',
+    label: 'ประตูเปิด',
+    iconBg: '#FCEBEB',
+    iconColor: '#A32D2D',
+    badgeBg: '#FCEBEB',
+    badgeColor: '#A32D2D',
+    borderColor: '#E24B4A',
+  },
+
+  OUT_OF_STOCK: {
+    icon: 'ti-package-off',
+    label: 'สินค้าหมด',
+    iconBg: '#FAEEDA',
+    iconColor: '#854F0B',
+    badgeBg: '#FAEEDA',
+    badgeColor: '#854F0B',
+    borderColor: '#BA7517',
+  },
+
+  ERROR: {
+    icon: 'ti-alert-triangle',
+    label: 'ข้อผิดพลาด',
+    iconBg: '#E6F1FB',
+    iconColor: '#185FA5',
+    badgeBg: '#E6F1FB',
+    badgeColor: '#185FA5',
+    borderColor: '#378ADD',
+  },
 };
 
-// ─── Helper: dispatch window event เพื่อให้ Navbar ลด badge ทันที (same tab) ──
-
 function notifyRead(count = 1) {
-  window.dispatchEvent(new CustomEvent('notif:read', { detail: { count } }));
+  window.dispatchEvent(
+    new CustomEvent('notif:read', {
+      detail: { count },
+    }),
+  );
 }
 
-// ─── Sub-components ───────────────────────────────────────────────────────────
+const sectionCard = {
+  background: 'var(--color-background-primary)',
+  border: '1px solid var(--color-border-tertiary)',
+  borderRadius: 22,
+  padding: '1rem',
+  boxShadow: '0 2px 10px rgba(0,0,0,0.03)',
+};
+
+// ─────────────────────────────────────────────────────────────
+// Metric Card
+// ─────────────────────────────────────────────────────────────
 
 function MetricCard({ label, value, valueColor, icon }) {
   return (
-    <div style={{ background: 'var(--color-background-secondary)', borderRadius: 'var(--border-radius-md)', padding: '1rem' }}>
-      <p style={{ fontSize: 12, color: 'var(--color-text-secondary)', marginBottom: 6 }}>
-        <i className={`ti ${icon}`} aria-hidden="true" style={{ marginRight: 4 }} />{label}
-      </p>
-      <p style={{ fontSize: 22, fontWeight: 500, color: valueColor ?? 'var(--color-text-primary)' }}>{value}</p>
+    <div
+      style={{
+        background: 'var(--color-background-primary)',
+        border: '1px solid var(--color-border-tertiary)',
+        borderRadius: 20,
+        padding: '1rem',
+        minHeight: 100,
+        display: 'flex',
+        flexDirection: 'column',
+        justifyContent: 'space-between',
+        transition: 'all 0.15s ease',
+      }}
+    >
+      <div
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          gap: 8,
+          fontSize: 13,
+          color: 'var(--color-text-secondary)',
+        }}
+      >
+        <i
+          className={`ti ${icon}`}
+          style={{
+            fontSize: 18,
+          }}
+        />
+
+        {label}
+      </div>
+
+      <div
+        style={{
+          fontSize: 30,
+          fontWeight: 700,
+          color: valueColor ?? 'var(--color-text-primary)',
+        }}
+      >
+        {value}
+      </div>
     </div>
   );
 }
 
+// ─────────────────────────────────────────────────────────────
+// Notification Card
+// ─────────────────────────────────────────────────────────────
+
 function NotifCard({ notif, onRead, onResolve }) {
-  const meta       = TYPE_META[notif.type] ?? TYPE_META.ERROR;
+  const meta = TYPE_META[notif.type] ?? TYPE_META.ERROR;
+
   const isResolved = !!notif.resolvedAt;
-  const isUnread   = !notif.isRead && !isResolved;
+  const isUnread = !notif.isRead && !isResolved;
 
   return (
-    <div style={{
-      background: 'var(--color-background-primary)',
-      border: isUnread ? `1.5px solid ${meta.borderColor}` : '0.5px solid var(--color-border-tertiary)',
-      borderRadius: 'var(--border-radius-lg)',
-      padding: '1rem 1.25rem',
-      opacity: isResolved ? 0.55 : 1,
-      transition: 'border-color 0.12s',
-    }}>
-      <div style={{ display: 'flex', gap: 10, alignItems: 'flex-start' }}>
+    <div
+      style={{
+        background: 'var(--color-background-primary)',
+        border: isUnread
+          ? `1.5px solid ${meta.borderColor}`
+          : '1px solid var(--color-border-tertiary)',
+
+        borderRadius: 22,
+        padding: '1rem 1.2rem',
+
+        boxShadow: isUnread
+          ? `0 0 0 4px ${meta.borderColor}12`
+          : '0 1px 4px rgba(0,0,0,0.03)',
+
+        opacity: isResolved ? 0.55 : 1,
+
+        transition: 'all 0.15s ease',
+
+        transform: isUnread ? 'translateY(-1px)' : 'none',
+      }}
+    >
+      <div
+        style={{
+          display: 'flex',
+          gap: 12,
+          alignItems: 'flex-start',
+        }}
+      >
+        {/* unread dot */}
+
         {isUnread && (
-          <div style={{ width: 7, height: 7, borderRadius: '50%', background: '#639922', flexShrink: 0, marginTop: 6 }} />
+          <div
+            style={{
+              width: 8,
+              height: 8,
+              borderRadius: '50%',
+              background: '#5F9D1A',
+              marginTop: 7,
+              flexShrink: 0,
+            }}
+          />
         )}
-        <div style={{ width: 34, height: 34, borderRadius: 'var(--border-radius-md)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 16, flexShrink: 0, background: meta.iconBg, color: meta.iconColor }}>
-          <i className={`ti ${meta.icon}`} aria-hidden="true" />
+
+        {/* icon */}
+
+        <div
+          style={{
+            width: 42,
+            height: 42,
+            borderRadius: 14,
+            background: meta.iconBg,
+            color: meta.iconColor,
+
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+
+            flexShrink: 0,
+
+            fontSize: 18,
+          }}
+        >
+          <i className={`ti ${meta.icon}`} />
         </div>
-        <div style={{ flex: 1, minWidth: 0 }}>
-          <p style={{ fontSize: 14, fontWeight: 500, color: 'var(--color-text-primary)', margin: 0 }}>{notif.title}</p>
-          <p style={{ fontSize: 13, color: 'var(--color-text-secondary)', margin: '2px 0 0', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{notif.message}</p>
+
+        {/* content */}
+
+        <div
+          style={{
+            flex: 1,
+            minWidth: 0,
+          }}
+        >
+          {/* Header */}
+
+          <div
+            style={{
+              display: 'flex',
+              justifyContent: 'space-between',
+              gap: 12,
+              alignItems: 'flex-start',
+            }}
+          >
+            <div>
+              <div
+                style={{
+                  fontSize: 15,
+                  fontWeight: 600,
+                  color: 'var(--color-text-primary)',
+                }}
+              >
+                {notif.title}
+              </div>
+
+              <div
+                style={{
+                  fontSize: 13,
+                  color: 'var(--color-text-secondary)',
+                  marginTop: 4,
+                  lineHeight: 1.5,
+                }}
+              >
+                {notif.message}
+              </div>
+            </div>
+
+            <div
+              style={{
+                fontSize: 12,
+                color: 'var(--color-text-tertiary)',
+                whiteSpace: 'nowrap',
+              }}
+            >
+              {timeAgo(notif.createdAt)}
+            </div>
+          </div>
+
+          {/* Items */}
 
           {notif.items?.length > 0 && (
-            <div style={{ marginTop: 8, padding: '8px 10px', background: 'var(--color-background-secondary)', borderRadius: 'var(--border-radius-md)', fontSize: 12, color: 'var(--color-text-secondary)' }}>
+            <div
+              style={{
+                marginTop: 12,
+                background: 'var(--color-background-secondary)',
+                borderRadius: 16,
+                padding: '10px 12px',
+                border: '1px solid var(--color-border-tertiary)',
+              }}
+            >
               {notif.items.map((item, i) => (
-                <div key={i} style={{ padding: '2px 0' }}>
-                  <i className="ti ti-archive" aria-hidden="true" style={{ fontSize: 12, marginRight: 4 }} />
-                  ช่อง {item.slotNumber} — {item.productName}
+                <div
+                  key={i}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 6,
+                    padding: '4px 0',
+                    fontSize: 13,
+                    color: 'var(--color-text-secondary)',
+                  }}
+                >
+                  <i className="ti ti-archive" />
+
+                  <span>
+                    ช่อง {item.slotNumber} — {item.productName}
+                  </span>
                 </div>
               ))}
             </div>
           )}
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 8, flexWrap: 'wrap' }}>
-            <span style={{ fontSize: 11, fontWeight: 500, padding: '2px 8px', borderRadius: 999, background: meta.badgeBg, color: meta.badgeColor, display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-              <i className={`ti ${meta.icon}`} aria-hidden="true" style={{ fontSize: 11 }} />{meta.label}
+          {/* Badges */}
+
+          <div
+            style={{
+              display: 'flex',
+              gap: 8,
+              flexWrap: 'wrap',
+              alignItems: 'center',
+              marginTop: 12,
+            }}
+          >
+            <span
+              style={{
+                fontSize: 11,
+                fontWeight: 600,
+                padding: '4px 10px',
+                borderRadius: 999,
+
+                background: meta.badgeBg,
+                color: meta.badgeColor,
+
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 5,
+              }}
+            >
+              <i className={`ti ${meta.icon}`} />
+
+              {meta.label}
             </span>
-            <span style={{ fontSize: 11, fontWeight: 500, padding: '2px 8px', borderRadius: 999, background: isUnread ? '#EAF3DE' : 'var(--color-background-secondary)', color: isUnread ? '#3B6D11' : 'var(--color-text-tertiary)' }}>
+
+            <span
+              style={{
+                fontSize: 11,
+                fontWeight: 600,
+                padding: '4px 10px',
+                borderRadius: 999,
+
+                background: isUnread
+                  ? '#EAF3DE'
+                  : 'var(--color-background-secondary)',
+
+                color: isUnread
+                  ? '#3B6D11'
+                  : 'var(--color-text-secondary)',
+              }}
+            >
               {notif.isRead ? 'อ่านแล้ว' : 'ยังไม่อ่าน'}
             </span>
+
             {isResolved && (
-              <span style={{ fontSize: 11, fontWeight: 500, padding: '2px 8px', borderRadius: 999, background: 'var(--color-background-secondary)', color: 'var(--color-text-tertiary)', display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-                <i className="ti ti-circle-check" aria-hidden="true" style={{ fontSize: 11 }} />resolved
+              <span
+                style={{
+                  fontSize: 11,
+                  fontWeight: 600,
+                  padding: '4px 10px',
+                  borderRadius: 999,
+                  background: 'var(--color-background-secondary)',
+                  color: 'var(--color-text-secondary)',
+                }}
+              >
+                resolved
               </span>
             )}
+
             {notif.machine && (
-              <span style={{ fontSize: 12, color: 'var(--color-text-secondary)', display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-                <i className="ti ti-map-pin" aria-hidden="true" style={{ fontSize: 12 }} />{notif.machine.location}
+              <span
+                style={{
+                  fontSize: 12,
+                  color: 'var(--color-text-secondary)',
+
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 5,
+                }}
+              >
+                <i className="ti ti-map-pin" />
+
+                {notif.machine.location}
               </span>
             )}
-            <span style={{ fontSize: 12, color: 'var(--color-text-tertiary)', marginLeft: 'auto' }}>{timeAgo(notif.createdAt)}</span>
           </div>
 
+          {/* Actions */}
+
           {!isResolved && (
-            <div style={{ display: 'flex', gap: 6, marginTop: 10, paddingTop: 10, borderTop: '0.5px solid var(--color-border-tertiary)', flexWrap: 'wrap' }}>
+            <div
+              style={{
+                display: 'flex',
+                gap: 8,
+                marginTop: 14,
+                paddingTop: 12,
+                borderTop: '1px solid var(--color-border-tertiary)',
+                flexWrap: 'wrap',
+              }}
+            >
               {!notif.isRead && (
                 <button
                   onClick={() => onRead(notif.id)}
-                  style={{ fontSize: 12, padding: '4px 10px', borderRadius: 'var(--border-radius-md)', border: '0.5px solid var(--color-border-info)', background: 'transparent', cursor: 'pointer', color: 'var(--color-text-info)', display: 'inline-flex', alignItems: 'center', gap: 4 }}
+                  style={{
+                    fontSize: 12,
+                    padding: '7px 12px',
+                    borderRadius: 12,
+                    border: '1px solid var(--color-border-info)',
+                    background: 'transparent',
+                    color: 'var(--color-text-info)',
+                    cursor: 'pointer',
+
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 5,
+                  }}
                 >
-                  <i className="ti ti-eye" aria-hidden="true" /> ทำเครื่องหมายว่าอ่าน
+                  <i className="ti ti-eye" />
+
+                  ทำเครื่องหมายว่าอ่าน
                 </button>
               )}
+
               {notif.type === 'OUT_OF_STOCK' && notif.isRead && (
                 <button
                   onClick={() => onResolve(notif.id)}
-                  style={{ fontSize: 12, padding: '4px 10px', borderRadius: 'var(--border-radius-md)', border: '0.5px solid var(--color-border-secondary)', background: 'transparent', cursor: 'pointer', color: 'var(--color-text-secondary)', display: 'inline-flex', alignItems: 'center', gap: 4 }}
+                  style={{
+                    fontSize: 12,
+                    padding: '7px 12px',
+                    borderRadius: 12,
+                    border: '1px solid var(--color-border-secondary)',
+                    background: 'transparent',
+                    color: 'var(--color-text-secondary)',
+                    cursor: 'pointer',
+
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 5,
+                  }}
                 >
-                  <i className="ti ti-circle-check" aria-hidden="true" /> Resolved
+                  <i className="ti ti-circle-check" />
+
+                  Resolved
                 </button>
               )}
             </div>
@@ -126,235 +435,816 @@ function NotifCard({ notif, onRead, onResolve }) {
   );
 }
 
-// ─── Page ─────────────────────────────────────────────────────────────────────
+// ─────────────────────────────────────────────────────────────
+// Page
+// ─────────────────────────────────────────────────────────────
 
 export default function NotificationsPage() {
   const [notifications, setNotifications] = useState([]);
-  const [loading, setLoading]             = useState(true);
-  const [error, setError]                 = useState(null);
+  const [meta, setMeta] = useState(null);
+
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
+
+  const [page, setPage] = useState(1);
+
   const [actionLoading, setActionLoading] = useState(false);
 
   const [filters, setFilters] = useState({
-    type:            'ALL',
-    unreadOnly:      false,
+    type: 'ALL',
+    unreadOnly: false,
     includeResolved: false,
-    searchQuery:     '',
+    searchQuery: '',
   });
 
-  // ─── Fetch ───────────────────────────────────────────────────────────────────
+  function updateFilter(key, value) {
+    setFilters((p) => ({
+      ...p,
+      [key]: value,
+    }));
+
+    setPage(1);
+  }
+
+  // ─────────────────────────────────────────────────────────
 
   const load = useCallback(async () => {
     setLoading(true);
     setError(null);
+
     try {
-      const data = await fetchNotifications({
-        type:            filters.type,
-        unreadOnly:      filters.unreadOnly,
+      const currentType =
+        filters.type === 'ALL' ? '' : filters.type;
+
+      const res = await fetchNotifications({
+        type: currentType,
+        unreadOnly: filters.unreadOnly,
         includeResolved: filters.includeResolved,
+        searchQuery: filters.searchQuery,
+        page,
+        limit: 20,
       });
-      setNotifications(Array.isArray(data) ? data : []);
+
+      if (!res) {
+        setNotifications([]);
+        return;
+      }
+
+      if (Array.isArray(res)) {
+        setNotifications(res);
+        setMeta(null);
+      } else if (res && Array.isArray(res.data)) {
+        setNotifications(res.data);
+        setMeta(res.meta || null);
+      } else {
+        setNotifications([]);
+      }
     } catch (err) {
-      if (err.message !== 'SESSION_EXPIRED') setError(err.message);
+      if (err.message !== 'SESSION_EXPIRED') {
+        setError(err.message);
+      }
     } finally {
       setLoading(false);
     }
-  }, [filters.type, filters.unreadOnly, filters.includeResolved]);
+  }, [filters, page]);
 
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      load();
+    }, 300);
 
-  // ─── SSE live updates ────────────────────────────────────────────────────────
+    return () => clearTimeout(timer);
+  }, [load]);
+
+  // ─────────────────────────────────────────────────────────
+  // SSE
+  // ─────────────────────────────────────────────────────────
 
   useAdminStream((event) => {
     if (event.type === 'notification.updated') {
       setNotifications((prev) => {
-        const idx = prev.findIndex((n) => n.id === event.notification.id);
+        const idx = prev.findIndex(
+          (n) => n.id === event.notification.id,
+        );
+
         if (idx !== -1) {
           const updated = [...prev];
-          updated[idx] = { ...updated[idx], ...event.notification };
+
+          updated[idx] = {
+            ...updated[idx],
+            ...event.notification,
+          };
+
           return updated;
         }
+
         return [event.notification, ...prev];
       });
     }
+
     if (event.type === 'notification.resolved') {
       setNotifications((prev) =>
         prev.map((n) =>
           n.id === event.notificationId
-            ? { ...n, resolvedAt: new Date().toISOString() }
-            : n
-        )
+            ? {
+                ...n,
+                resolvedAt: new Date().toISOString(),
+              }
+            : n,
+        ),
       );
     }
   });
 
-  // ─── Actions ─────────────────────────────────────────────────────────────────
+  // ─────────────────────────────────────────────────────────
+  // Actions
+  // ─────────────────────────────────────────────────────────
 
   async function handleRead(id) {
     try {
       await markNotificationRead(id);
-      setNotifications((prev) => prev.map((n) => n.id === id ? { ...n, isRead: true } : n));
-      // ✅ บอก Navbar ในแท็บเดียวกันให้ลด badge ทันที (ไม่ต้องรอ SSE)
+
+      setNotifications((prev) =>
+        prev.map((n) =>
+          n.id === id
+            ? {
+                ...n,
+                isRead: true,
+              }
+            : n,
+        ),
+      );
+
       notifyRead(1);
     } catch (err) {
-      if (err.message !== 'SESSION_EXPIRED') alert(err.message);
+      if (err.message !== 'SESSION_EXPIRED') {
+        alert(err.message);
+      }
     }
   }
 
   async function handleResolve(id) {
     try {
       await resolveNotification(id);
+
       setNotifications((prev) =>
-        prev.map((n) => n.id === id ? { ...n, resolvedAt: new Date().toISOString(), isRead: true } : n)
+        prev.map((n) =>
+          n.id === id
+            ? {
+                ...n,
+                resolvedAt: new Date().toISOString(),
+                isRead: true,
+              }
+            : n,
+        ),
       );
-      // ✅ resolve ก็ถือว่าหมดจาก unread ด้วย
+
       notifyRead(1);
     } catch (err) {
-      if (err.message !== 'SESSION_EXPIRED') alert(err.message);
+      if (err.message !== 'SESSION_EXPIRED') {
+        alert(err.message);
+      }
     }
   }
 
   async function handleMarkAllRead() {
     setActionLoading(true);
+
     try {
       await markAllNotificationsRead(filters.type);
-      // ✅ นับจำนวนที่จะถูก mark ก่อน setState เพื่อส่งไป Navbar
-      const unreadCount = notifications.filter((n) => !n.isRead && !n.resolvedAt).length;
-      setNotifications((prev) => prev.map((n) => (!n.resolvedAt ? { ...n, isRead: true } : n)));
+
+      const unreadCount = notifications.filter(
+        (n) => !n.isRead && !n.resolvedAt,
+      ).length;
+
+      setNotifications((prev) =>
+        prev.map((n) =>
+          !n.resolvedAt
+            ? {
+                ...n,
+                isRead: true,
+              }
+            : n,
+        ),
+      );
+
       notifyRead(unreadCount);
     } catch (err) {
-      if (err.message !== 'SESSION_EXPIRED') alert(err.message);
+      if (err.message !== 'SESSION_EXPIRED') {
+        alert(err.message);
+      }
     } finally {
       setActionLoading(false);
     }
   }
 
-  // ─── Derived state ────────────────────────────────────────────────────────────
+  // ─────────────────────────────────────────────────────────
 
-  const filtered = notifications.filter((n) => {
-    if (filters.searchQuery.trim()) {
-      const q = filters.searchQuery.toLowerCase();
-      if (
-        !n.title?.toLowerCase().includes(q) &&
-        !n.message?.toLowerCase().includes(q) &&
-        !n.machine?.name?.toLowerCase().includes(q)
-      ) return false;
-    }
-    return true;
-  });
+  const active = notifications.filter((n) => !n.resolvedAt);
 
-  const active   = filtered.filter((n) => !n.resolvedAt);
-  const resolved = filtered.filter((n) =>  n.resolvedAt);
+  const resolved = notifications.filter(
+    (n) => n.resolvedAt,
+  );
 
   const metrics = {
-    total:  notifications.length,
-    unread: notifications.filter((n) => !n.isRead && !n.resolvedAt).length,
-    door:   notifications.filter((n) => n.type === 'DOOR_OPEN'    && !n.resolvedAt).length,
-    stock:  notifications.filter((n) => n.type === 'OUT_OF_STOCK' && !n.resolvedAt).length,
-    error:  notifications.filter((n) => n.type === 'ERROR'        && !n.resolvedAt).length,
+    total: meta?.total ?? 0,
+
+    unread: notifications.filter(
+      (n) => !n.isRead && !n.resolvedAt,
+    ).length,
+
+    door: notifications.filter(
+      (n) =>
+        n.type === 'DOOR_OPEN' &&
+        !n.resolvedAt,
+    ).length,
+
+    stock: notifications.filter(
+      (n) =>
+        n.type === 'OUT_OF_STOCK' &&
+        !n.resolvedAt,
+    ).length,
+
+    error: notifications.filter(
+      (n) =>
+        n.type === 'ERROR' &&
+        !n.resolvedAt,
+    ).length,
   };
 
-  // ─── Render ───────────────────────────────────────────────────────────────────
+  // ─────────────────────────────────────────────────────────
+  // Render
+  // ─────────────────────────────────────────────────────────
 
   return (
-    <div style={{ minHeight: '100vh', background: 'var(--color-background-tertiary)' }}>
+    <div
+      style={{
+        minHeight: '100vh',
+
+        background:
+          'linear-gradient(to bottom, var(--color-background-secondary), var(--color-background-tertiary))',
+      }}
+    >
       <Navbar />
 
-      <header style={{ borderBottom: '0.5px solid var(--color-border-tertiary)', background: 'var(--color-background-primary)', padding: '1rem 1.5rem' }}>
-        <div style={{ maxWidth: 900, margin: '0 auto', display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
+      {/* Header */}
+
+      <header
+        style={{
+          position: 'sticky',
+          top: 0,
+          zIndex: 20,
+
+          backdropFilter: 'blur(14px)',
+
+          background: 'rgba(255,255,255,0.82)',
+
+          borderBottom:
+            '1px solid var(--color-border-tertiary)',
+        }}
+      >
+        <div
+          style={{
+            maxWidth: 980,
+            margin: '0 auto',
+            padding: '1rem 1.5rem',
+
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            gap: 12,
+            flexWrap: 'wrap',
+          }}
+        >
           <div>
-            <h1 style={{ fontSize: 20, fontWeight: 500, margin: 0 }}>การแจ้งเตือน</h1>
-            <p style={{ fontSize: 13, color: 'var(--color-text-secondary)', marginTop: 3 }}>ติดตามสถานะตู้และสินค้าในระบบ</p>
+            <h1
+              style={{
+                fontSize: 24,
+                fontWeight: 700,
+                margin: 0,
+              }}
+            >
+              การแจ้งเตือน
+            </h1>
+
+            <p
+              style={{
+                fontSize: 13,
+                color: 'var(--color-text-secondary)',
+                marginTop: 4,
+              }}
+            >
+              ติดตามสถานะตู้และสินค้าในระบบ
+            </p>
           </div>
+
           <button
             onClick={handleMarkAllRead}
             disabled={actionLoading}
-            style={{ fontSize: 13, padding: '7px 14px', borderRadius: 'var(--border-radius-md)', border: '0.5px solid var(--color-border-secondary)', background: 'transparent', cursor: 'pointer', color: 'var(--color-text-primary)', display: 'inline-flex', alignItems: 'center', gap: 6 }}
+            style={{
+              fontSize: 13,
+              padding: '10px 14px',
+              borderRadius: 14,
+
+              border:
+                '1px solid var(--color-border-secondary)',
+
+              background:
+                'var(--color-background-primary)',
+
+              cursor: 'pointer',
+
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 6,
+            }}
           >
-            <i className="ti ti-checks" aria-hidden="true" />
-            {actionLoading ? 'กำลังดำเนินการ...' : 'อ่านทั้งหมด'}
+            <i className="ti ti-checks" />
+
+            {actionLoading
+              ? 'กำลังดำเนินการ...'
+              : 'อ่านทั้งหมด'}
           </button>
         </div>
       </header>
 
-      <main style={{ maxWidth: 900, margin: '0 auto', padding: '1.5rem' }}>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))', gap: 10, marginBottom: '1.5rem' }}>
-          <MetricCard label="ทั้งหมด"     icon="ti-bell"           value={metrics.total} />
-          <MetricCard label="ยังไม่อ่าน"  icon="ti-circle-dot"     value={metrics.unread} valueColor="var(--color-text-warning)" />
-          <MetricCard label="ประตูเปิด"   icon="ti-door-exit"      value={metrics.door}   valueColor="var(--color-text-danger)" />
-          <MetricCard label="สินค้าหมด"  icon="ti-package-off"    value={metrics.stock}  valueColor="var(--color-text-warning)" />
-          <MetricCard label="ข้อผิดพลาด" icon="ti-alert-triangle" value={metrics.error}  valueColor="var(--color-text-info)" />
+      {/* Main */}
+
+      <main
+        style={{
+          maxWidth: 980,
+          margin: '0 auto',
+          padding: '1.5rem',
+        }}
+      >
+        {/* Metrics */}
+
+        <div
+          style={{
+            display: 'grid',
+
+            gridTemplateColumns:
+              'repeat(auto-fit, minmax(150px, 1fr))',
+
+            gap: 12,
+
+            marginBottom: '1.5rem',
+          }}
+        >
+          <MetricCard
+            label="ทั้งหมด"
+            value={metrics.total}
+            icon="ti-bell"
+          />
+
+          <MetricCard
+            label="ยังไม่อ่าน"
+            value={metrics.unread}
+            icon="ti-circle-dot"
+            valueColor="var(--color-text-warning)"
+          />
+
+          <MetricCard
+            label="ประตูเปิด"
+            value={metrics.door}
+            icon="ti-door-exit"
+            valueColor="var(--color-text-danger)"
+          />
+
+          <MetricCard
+            label="สินค้าหมด"
+            value={metrics.stock}
+            icon="ti-package-off"
+            valueColor="var(--color-text-warning)"
+          />
+
+          <MetricCard
+            label="ข้อผิดพลาด"
+            value={metrics.error}
+            icon="ti-alert-triangle"
+            valueColor="var(--color-text-info)"
+          />
         </div>
 
-        <div style={{ display: 'flex', gap: 10, marginBottom: '1.25rem', flexWrap: 'wrap', alignItems: 'center' }}>
+        {/* Filters */}
+
+        <div
+          style={{
+            ...sectionCard,
+
+            display: 'flex',
+            gap: 12,
+            flexWrap: 'wrap',
+            alignItems: 'center',
+
+            marginBottom: '1.5rem',
+          }}
+        >
           <input
             type="text"
             placeholder="ค้นหาชื่อตู้ หรือ ข้อความ..."
             value={filters.searchQuery}
-            onChange={(e) => setFilters((p) => ({ ...p, searchQuery: e.target.value }))}
-            style={{ flex: 1, minWidth: 160 }}
+            onChange={(e) =>
+              updateFilter(
+                'searchQuery',
+                e.target.value,
+              )
+            }
+            style={{
+              flex: 1,
+              minWidth: 200,
+
+              padding: '10px 14px',
+
+              borderRadius: 14,
+
+              border:
+                '1px solid var(--color-border-tertiary)',
+
+              background:
+                'var(--color-background-secondary)',
+            }}
           />
-          <select value={filters.type} onChange={(e) => setFilters((p) => ({ ...p, type: e.target.value }))}>
-            <option value="ALL">ประเภท: ทั้งหมด</option>
-            <option value="DOOR_OPEN">ประตูเปิด</option>
-            <option value="OUT_OF_STOCK">สินค้าหมด</option>
-            <option value="ERROR">ข้อผิดพลาด</option>
+
+          <select
+            value={filters.type}
+            onChange={(e) =>
+              updateFilter('type', e.target.value)
+            }
+            style={{
+              padding: '10px 12px',
+              borderRadius: 14,
+            }}
+          >
+            <option value="ALL">
+              ประเภท: ทั้งหมด
+            </option>
+
+            <option value="DOOR_OPEN">
+              ประตูเปิด
+            </option>
+
+            <option value="OUT_OF_STOCK">
+              สินค้าหมด
+            </option>
+
+            <option value="ERROR">
+              ข้อผิดพลาด
+            </option>
           </select>
-          <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13, color: 'var(--color-text-secondary)', cursor: 'pointer' }}>
-            <input type="checkbox" checked={filters.unreadOnly} onChange={(e) => setFilters((p) => ({ ...p, unreadOnly: e.target.checked }))} />
+
+          <label
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: 6,
+
+              fontSize: 13,
+              color: 'var(--color-text-secondary)',
+            }}
+          >
+            <input
+              type="checkbox"
+              checked={filters.unreadOnly}
+              onChange={(e) =>
+                updateFilter(
+                  'unreadOnly',
+                  e.target.checked,
+                )
+              }
+            />
+
             ยังไม่อ่านเท่านั้น
           </label>
-          <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13, color: 'var(--color-text-secondary)', cursor: 'pointer' }}>
-            <input type="checkbox" checked={filters.includeResolved} onChange={(e) => setFilters((p) => ({ ...p, includeResolved: e.target.checked }))} />
+
+          <label
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: 6,
+
+              fontSize: 13,
+              color: 'var(--color-text-secondary)',
+            }}
+          >
+            <input
+              type="checkbox"
+              checked={filters.includeResolved}
+              onChange={(e) =>
+                updateFilter(
+                  'includeResolved',
+                  e.target.checked,
+                )
+              }
+            />
+
             รวม resolved
           </label>
-          <span style={{ fontSize: 12, color: 'var(--color-text-tertiary)' }}>{filtered.length} รายการ</span>
+
+          {meta && (
+            <span
+              style={{
+                fontSize: 12,
+                color: 'var(--color-text-tertiary)',
+              }}
+            >
+              พบ {meta.total} รายการ
+            </span>
+          )}
         </div>
 
+        {/* Loading */}
+
         {loading && (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+          <div
+            style={{
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 10,
+            }}
+          >
             {[...Array(4)].map((_, i) => (
-              <div key={i} style={{ height: 96, borderRadius: 'var(--border-radius-lg)', background: 'var(--color-background-secondary)', animation: 'pulse 1.5s ease-in-out infinite' }} />
+              <div
+                key={i}
+                style={{
+                  height: 120,
+
+                  borderRadius: 22,
+
+                  background:
+                    'var(--color-background-secondary)',
+
+                  animation:
+                    'pulse 1.5s ease-in-out infinite',
+                }}
+              />
             ))}
           </div>
         )}
 
+        {/* Error */}
+
         {!loading && error && (
-          <div style={{ borderRadius: 'var(--border-radius-md)', background: 'var(--color-background-danger)', border: '0.5px solid var(--color-border-danger)', padding: '12px 16px', fontSize: 13, color: 'var(--color-text-danger)', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-            <span><i className="ti ti-alert-circle" aria-hidden="true" style={{ marginRight: 6 }} />{error}</span>
-            <button onClick={load} style={{ fontSize: 12, padding: '4px 10px', borderRadius: 'var(--border-radius-md)', border: '0.5px solid var(--color-border-danger)', background: 'transparent', cursor: 'pointer', color: 'var(--color-text-danger)' }}>
-              <i className="ti ti-refresh" aria-hidden="true" /> ลองใหม่
-            </button>
+          <div
+            style={{
+              ...sectionCard,
+
+              border:
+                '1px solid var(--color-border-danger)',
+
+              background:
+                'var(--color-background-danger)',
+
+              color: 'var(--color-text-danger)',
+            }}
+          >
+            {error}
           </div>
         )}
 
-        {!loading && !error && filtered.length === 0 && (
-          <div style={{ textAlign: 'center', padding: '3rem 1rem', color: 'var(--color-text-secondary)', fontSize: 14 }}>
-            <i className="ti ti-bell-off" aria-hidden="true" style={{ fontSize: 28, display: 'block', marginBottom: 8 }} />
-            ไม่พบการแจ้งเตือนที่ตรงกัน
-          </div>
-        )}
+        {/* Empty */}
+
+        {!loading &&
+          !error &&
+          notifications.length === 0 && (
+            <div
+              style={{
+                ...sectionCard,
+
+                textAlign: 'center',
+
+                padding: '4rem 1rem',
+              }}
+            >
+              <i
+                className="ti ti-bell-off"
+                style={{
+                  fontSize: 36,
+                  marginBottom: 10,
+                  display: 'block',
+                }}
+              />
+
+              <div
+                style={{
+                  fontSize: 14,
+                  color:
+                    'var(--color-text-secondary)',
+                }}
+              >
+                ไม่พบการแจ้งเตือน
+              </div>
+            </div>
+          )}
+
+        {/* Active */}
 
         {!loading && !error && active.length > 0 && (
-          <>
-            <p style={{ fontSize: 12, color: 'var(--color-text-tertiary)', textTransform: 'uppercase', letterSpacing: '0.04em', marginBottom: 8 }}>
-              ยังไม่ได้แก้ไข ({active.length})
-            </p>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: '1.5rem' }}>
-              {active.map((n) => <NotifCard key={n.id} notif={n} onRead={handleRead} onResolve={handleResolve} />)}
+          <div style={{ marginBottom: '2rem' }}>
+            <div
+              style={{
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+
+                marginBottom: 12,
+              }}
+            >
+              <h2
+                style={{
+                  fontSize: 16,
+                  fontWeight: 700,
+                  margin: 0,
+                }}
+              >
+                ยังไม่ได้แก้ไข
+              </h2>
+
+              <span
+                style={{
+                  background: '#FCEBEB',
+                  color: '#A32D2D',
+
+                  padding: '4px 10px',
+
+                  borderRadius: 999,
+
+                  fontSize: 12,
+                  fontWeight: 700,
+                }}
+              >
+                {active.length}
+              </span>
             </div>
-          </>
+
+            <div
+              style={{
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 10,
+              }}
+            >
+              {active.map((n) => (
+                <NotifCard
+                  key={n.id}
+                  notif={n}
+                  onRead={handleRead}
+                  onResolve={handleResolve}
+                />
+              ))}
+            </div>
+          </div>
         )}
 
-        {!loading && !error && resolved.length > 0 && (
-          <>
-            <p style={{ fontSize: 12, color: 'var(--color-text-tertiary)', textTransform: 'uppercase', letterSpacing: '0.04em', marginBottom: 8 }}>
-              resolved แล้ว ({resolved.length})
-            </p>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-              {resolved.map((n) => <NotifCard key={n.id} notif={n} onRead={handleRead} onResolve={handleResolve} />)}
+        {/* Resolved */}
+
+        {!loading &&
+          !error &&
+          resolved.length > 0 && (
+            <div>
+              <div
+                style={{
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+
+                  marginBottom: 12,
+                }}
+              >
+                <h2
+                  style={{
+                    fontSize: 16,
+                    fontWeight: 700,
+                    margin: 0,
+                  }}
+                >
+                  resolved แล้ว
+                </h2>
+
+                <span
+                  style={{
+                    background:
+                      'var(--color-background-secondary)',
+
+                    color:
+                      'var(--color-text-secondary)',
+
+                    padding: '4px 10px',
+
+                    borderRadius: 999,
+
+                    fontSize: 12,
+                    fontWeight: 700,
+                  }}
+                >
+                  {resolved.length}
+                </span>
+              </div>
+
+              <div
+                style={{
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: 10,
+                }}
+              >
+                {resolved.map((n) => (
+                  <NotifCard
+                    key={n.id}
+                    notif={n}
+                    onRead={handleRead}
+                    onResolve={handleResolve}
+                  />
+                ))}
+              </div>
             </div>
-          </>
-        )}
+          )}
+
+        {/* Pagination */}
+
+        {!loading &&
+          meta &&
+          meta.totalPages > 1 && (
+            <div
+              style={{
+                ...sectionCard,
+
+                display: 'flex',
+                justifyContent: 'center',
+                alignItems: 'center',
+                gap: 14,
+
+                marginTop: '2rem',
+              }}
+            >
+              <button
+                onClick={() =>
+                  setPage((p) =>
+                    Math.max(1, p - 1),
+                  )
+                }
+                disabled={page === 1}
+                style={{
+                  padding: '8px 14px',
+
+                  borderRadius: 14,
+
+                  border:
+                    '1px solid var(--color-border-secondary)',
+
+                  background:
+                    'var(--color-background-primary)',
+
+                  cursor:
+                    page === 1
+                      ? 'not-allowed'
+                      : 'pointer',
+                }}
+              >
+                ก่อนหน้า
+              </button>
+
+              <span
+                style={{
+                  fontSize: 14,
+                  color:
+                    'var(--color-text-secondary)',
+                }}
+              >
+                หน้า {page} / {meta.totalPages}
+              </span>
+
+              <button
+                onClick={() =>
+                  setPage((p) =>
+                    Math.min(
+                      meta.totalPages,
+                      p + 1,
+                    ),
+                  )
+                }
+                disabled={page === meta.totalPages}
+                style={{
+                  padding: '8px 14px',
+
+                  borderRadius: 14,
+
+                  border:
+                    '1px solid var(--color-border-secondary)',
+
+                  background:
+                    'var(--color-background-primary)',
+
+                  cursor:
+                    page === meta.totalPages
+                      ? 'not-allowed'
+                      : 'pointer',
+                }}
+              >
+                ถัดไป
+              </button>
+            </div>
+          )}
       </main>
     </div>
   );

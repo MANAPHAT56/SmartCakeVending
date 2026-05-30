@@ -72,13 +72,26 @@ const NAV_ITEMS = [
 function useUnreadCount() {
   const [count, setCount] = useState(0);
 
-  // Initial fetch
-  useEffect(() => {
-    fetchNotifications({ unreadOnly: true })
-      .then((data) => setCount(Array.isArray(data) ? data.length : 0))
-      .catch(() => {});
-  }, []);
-
+// Initial fetch
+useEffect(() => {
+  fetchNotifications({ unreadOnly: true })
+    .then((res) => {
+      // 1. ถ้าระบบส่งกลับมาเป็น Array ตรงๆ (โค้ดเก่า)
+      if (Array.isArray(res)) {
+        setCount(res.length);
+      } 
+      // 2. ถ้าระบบส่งมาเป็นแบบ Pagination (โค้ดใหม่)
+      // ให้ใช้ res.meta.total เพื่อให้ได้จำนวนที่ยังไม่อ่าน "ทั้งหมด" (ไม่ใช่แค่ 20 รายการแรก)
+      else if (res && res.data) {
+        setCount(res.meta?.total ?? res.data.length ?? 0);
+      } 
+      // 3. ป้องกันบั๊กอื่นๆ
+      else {
+        setCount(0);
+      }
+    })
+    .catch(() => {});
+}, []);
   // Custom event: same-tab instant feedback
   useEffect(() => {
     const handler = (e) => setCount((prev) => Math.max(0, prev - (e.detail?.count ?? 1)));

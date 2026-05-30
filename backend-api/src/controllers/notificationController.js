@@ -3,15 +3,19 @@ import * as notificationQueryService from '../services/notificationQueryService.
 // GET /api/admin/notifications
 export async function listNotifications(req, res, next) {
   try {
-    const { type, unreadOnly, includeResolved } = req.query;
+    const { type, unreadOnly, includeResolved, searchQuery, page, limit } = req.query;
 
-    const notifications = await notificationQueryService.listNotifications({
+    const result = await notificationQueryService.listNotifications({
       type,
       unreadOnly,
       includeResolved,
+      searchQuery,
+      page,
+      limit
     });
 
-    res.json({ success: true, data: notifications });
+    // คืนค่ารูปแบบ { success: true, data: [...], meta: {...} }
+    res.json({ success: true, ...result });
   } catch (err) {
     next(err);
   }
@@ -33,6 +37,7 @@ export async function getNotification(req, res, next) {
     next(err);
   }
 }
+
 // PATCH /api/notifications/:id/resolve
 export async function resolveNotif(req, res, next) {
   try {
@@ -47,6 +52,7 @@ export async function resolveNotif(req, res, next) {
     next(err);
   }
 }
+
 // PATCH /api/admin/notifications/:id/read
 export async function markRead(req, res, next) {
   try {

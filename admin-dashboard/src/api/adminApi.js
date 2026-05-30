@@ -40,9 +40,14 @@ async function handleResponse(res, retryFn = null) {
     throw new Error(payload.message || payload.error?.message || payload.error || `Error ${res.status}`);
   }
 
+  // 💡 แก้ไขตรงนี้: ถ้า API ตอบกลับมาโดยมีตัวแปร meta อยู่ด้วย ให้ส่งกลับไปทั้งก้อน
+  if (payload.meta !== undefined) {
+    return payload; // จะได้ทั้ง { success, data, meta }
+  }
+
+  // ถ้าไม่มี meta ก็ดึงเฉพาะ data กลับไปตามเดิม (เพื่อไม่ให้กระทบระบบอื่น)
   return payload.data !== undefined ? payload.data : payload;
 }
-
 export async function apiFetch(endpoint, options = {}) {
   const fetchOnce = () => fetch(`${API_BASE}${endpoint}`, {
     headers: {
@@ -201,30 +206,25 @@ export function getTransactions(page = 1, limit = 15, filters = {}) {
  *   includeResolved?: boolean,
  * }} filters
  */
-export function fetchNotifications({ type, unreadOnly, includeResolved } = {}) {
+export function fetchNotifications({ type, unreadOnly, includeResolved, searchQuery, page = 1, limit = 20 } = {}) {
   const params = new URLSearchParams();
-  if (type && type !== 'ALL')  params.set('type', type);
-  if (unreadOnly)              params.set('unreadOnly', 'true');
-  if (includeResolved)         params.set('includeResolved', 'true');
+  params.set('page',  String(page));
+  params.set('limit', String(limit));
+  if (type && type !== 'ALL')  params.set('type',            type);
+  if (unreadOnly)              params.set('unreadOnly',       'true');
+  if (includeResolved)         params.set('includeResolved',  'true');
+  if (searchQuery?.trim())     params.set('search',           searchQuery.trim());
   return apiFetch(`/api/notifications?${params.toString()}`);
 }
-
-/**
- * GET /api/admin/notifications/:id
- */
 export function fetchNotification(id) {
   return apiFetch(`/api/notifications/${id}`);
 }
 
-/**
- * PATCH /api/admin/notifications/:id/read
- */
 export function markNotificationRead(id) {
   return apiFetch(`/api/notifications/${id}/read`, { method: 'PATCH' });
 }
 
 /**
- * PATCH /api/admin/notifications/read-all?type=...
  * @param {string} [type]
  */
 export function markAllNotificationsRead(type) {
@@ -233,9 +233,6 @@ export function markAllNotificationsRead(type) {
   return apiFetch(`/api/notifications/read-all?${params.toString()}`, { method: 'PATCH' });
 }
 
-/**
- * PATCH /api/admin/notifications/:id/resolve
- */
 export function resolveNotification(id) {
   return apiFetch(`/api/notifications/${id}/resolve`, { method: 'PATCH' });
 }
@@ -245,7 +242,6 @@ export function resolveNotification(id) {
 // ─────────────────────────────────────────────
 
 /**
- * GET /api/admin/logs
  * @param {{
  *   page?: number,
  *   limit?: number,
@@ -259,33 +255,35 @@ export function fetchAdminLogs({ page = 1, limit = 50, action, machineId } = {})
   params.set('page',  String(page));
   params.set('limit', String(limit));
 
-  if (action)    params.set('action',     action);
-  if (machineId) params.set('machineId',  String(machineId));
+  if (action)    params.set('action',    action);
+  if (machineId) params.set('machineId', String(machineId));
 
   return apiFetch(`/api/admin/logs?${params.toString()}`);
 }
+
 // ─────────────────────────────────────────────
 // 7. Products
 // ─────────────────────────────────────────────
 
 /**
  * GET /api/products
- * @param {number} page 
- * @param {number} limit 
- * @param {string} search 
+ * @param {number} page
+ * @param {number} limit
+ * @param {string} search
+ * @param {boolean} includeDeleted - true = ดึงสินค้าที่ถูกลบมาด้วย (สำหรับ restore)
  */
-export function fetchProducts(page = 1, limit = 9, search = '') {
+export function fetchProducts(page = 1, limit = 9, search = '', includeDeleted = false) {
   const params = new URLSearchParams();
-  params.set('page', String(page));
+  params.set('page',  String(page));
   params.set('limit', String(limit));
-  if (search) params.set('search', search);
+  if (search)          params.set('search',          search);
+  if (includeDeleted)  params.set('include_deleted',  'true');
 
   return apiFetch(`/api/products?${params.toString()}`);
 }
 
 /**
  * GET /api/products/:id
- * @param {number | string} id 
  */
 export function fetchProductById(id) {
   return apiFetch(`/api/products/${id}`);
@@ -293,7 +291,6 @@ export function fetchProductById(id) {
 
 /**
  * POST /api/products
- * @param {Object} data - { name, price, description, imageUrl }
  */
 export function createProduct(data) {
   return apiFetch('/api/products', {
@@ -304,8 +301,6 @@ export function createProduct(data) {
 
 /**
  * PUT /api/products/:id
- * @param {number | string} id 
- * @param {Object} data - { name, price, description, imageUrl }
  */
 export function updateProduct(id, data) {
   return apiFetch(`/api/products/${id}`, {
@@ -315,11 +310,19 @@ export function updateProduct(id, data) {
 }
 
 /**
- * DELETE /api/products/:id
- * @param {number | string} id 
+ * DELETE /api/products/:id  (soft delete)
  */
 export function deleteProduct(id) {
   return apiFetch(`/api/products/${id}`, {
     method: 'DELETE',
+  });
+}
+
+/**
+ * PATCH /api/products/:id/restore
+ */
+export function restoreProduct(id) {
+  return apiFetch(`/api/products/${id}/restore`, {
+    method: 'PATCH',
   });
 }

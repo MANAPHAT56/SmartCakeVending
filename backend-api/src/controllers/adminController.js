@@ -2,6 +2,11 @@ import * as adminService from '../services/adminService.js';
 import { createPresignedUpload } from '../services/s3Service.js';
 import { success } from '../utils/apiResponse.js';
 import { publishOpenDoorByAdmin } from '../services/mqttService.js';
+import {
+  logMachineStatusUpdated,
+  logSlotOpened,
+  logSlotUpdated,
+} from '../utils/audit-log.js';
 
 export async function listProducts(req, res, next) {
   try {
@@ -21,36 +26,48 @@ export async function getMachineSlots(req, res, next) {
     next(err);
   }
 }
-
 export async function updateSlot(req, res, next) {
   try {
-    const machineId = Number.parseInt(req.params.machineId, 10);
+    const machineId  = Number.parseInt(req.params.machineId, 10);
     const slotNumber = Number.parseInt(req.params.slotNumber, 10);
 
-    // ส่ง req.body ทั้งก้อนไปให้ service จัดการ (รวม product_id, name, price, ฯลฯ)
+    // ── before snapshot ──────────────────────────────────────────────────────
+    const snapshot   = await adminService.getAdminMachineSlots(machineId);
+    const beforeSlot = snapshot.slots.find((s) => s.slot_number === slotNumber);
+    const before = {
+      productId:     beforeSlot?.product?.id        ?? null,
+      productName:   beforeSlot?.product?.name      ?? null,
+      price:         beforeSlot?.product?.price     ?? null,
+      imageUrl:      beforeSlot?.product?.image_url ?? null,  // ← เพิ่ม
+      stockQuantity: beforeSlot?.stock_quantity     ?? null,
+    };
+
+    // ── update ───────────────────────────────────────────────────────────────
     const slot = await adminService.updateMachineSlot(machineId, slotNumber, req.body);
 
-    await adminService.logAdminAction({
+    // ── log ──────────────────────────────────────────────────────────────────
+    await logSlotUpdated({
       userId: req.user.id,
       machineId,
-      action: 'UPDATE_SLOT',
-      details: {
-        slotNumber,
-        productName: req.body.name || slot.product.name,
-        oldPrice: slot.old_price,
-        newPrice: req.body.price,
-        newStock: req.body.stock_quantity,
+      slotNumber,
+      before,
+      after: {
+        productId:     slot.product.id,
+        productName:   slot.product.name,
+        price:         slot.product.price,
+        imageUrl:      slot.product.image_url ?? null,  // ← เพิ่ม
+        stockQuantity: slot.stock_quantity,
       },
+      ipAddress: req.ip,
+      userAgent: req.headers['user-agent'],
     });
 
-    // ลบ old_price ออกก่อนส่งคืน client
     const { old_price, ...slotResponse } = slot;
     return success(res, { slot: slotResponse });
   } catch (err) {
     next(err);
   }
 }
-
 export async function createUploadPresign(req, res, next) {
   try {
     const { file_name: fileName, content_type: contentType } = req.body;
@@ -79,13 +96,19 @@ export async function updateMachineStatus(req, res, next) {
       throw err;
     }
 
+    // before snapshot ก่อน update
+    const machines = await adminService.listMachines();
+    const currentMachine = machines.machines.find((m) => m.id === machineId);
+
     const result = await adminService.updateMachineStatus(machineId, status);
 
-    await adminService.logAdminAction({
+    await logMachineStatusUpdated({
       userId: req.user.id,
       machineId,
-      action: 'UPDATE_MACHINE_STATUS',
-      details: { newStatus: status },
+      before: { status: currentMachine?.service_status ?? null },
+      after:  { status },
+      ipAddress: req.ip,
+      userAgent: req.headers['user-agent'],
     });
 
     return success(res, { message: 'Status updated successfully', machine: result });
@@ -123,11 +146,13 @@ export async function openSlot(req, res, next) {
 
     const result = await publishOpenDoorByAdmin(machineId, slotNumber, adminId);
 
-    await adminService.logAdminAction({
+    await logSlotOpened({
       userId: adminId,
       machineId,
-      action: 'OPEN_SLOT',
-      details: JSON.stringify({ slotNumber }),
+      slotNumber,
+      reason: 'ADMIN_MANUAL_OPEN',
+      ipAddress: req.ip,
+      userAgent: req.headers['user-agent'],
     });
 
     return success(res, {
@@ -143,10 +168,10 @@ export async function getAdminLogs(req, res, next) {
   try {
     const { page, limit, machineId, action } = req.query;
     const result = await adminService.listAdminLogs({
-      page: page ? Number(page) : 1,
-      limit: limit ? Number(limit) : 50,
+      page:      page      ? Number(page)      : 1,
+      limit:     limit     ? Number(limit)     : 50,
       machineId: machineId ? Number(machineId) : undefined,
-      action: action || undefined,
+      action:    action    || undefined,
     });
     return success(res, result);
   } catch (err) {

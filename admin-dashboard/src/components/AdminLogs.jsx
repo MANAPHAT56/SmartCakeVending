@@ -1,4 +1,3 @@
-// AdminLogs.jsx
 import { useEffect, useState, useCallback, useRef } from 'react';
 import { fetchAdminLogs, fetchMachines } from '../api/adminApi';
 import Navbar from './Navbar';
@@ -6,23 +5,45 @@ import Navbar from './Navbar';
 // ─── Constants ────────────────────────────────────────────────────────────────
 
 const ACTION_META = {
-  OPEN_SLOT: {
+  SLOT_OPENED: {
     label: 'เปิดช่องจ่าย',
     bg: 'bg-orange-50', text: 'text-orange-700', ring: 'ring-orange-200', dot: 'bg-orange-400',
   },
-  UPDATE_SLOT: {
+  SLOT_UPDATED: {
     label: 'แก้ไข Slot',
     bg: 'bg-indigo-50', text: 'text-indigo-700', ring: 'ring-indigo-200', dot: 'bg-indigo-400',
   },
-  UPDATE_MACHINE_STATUS: {
+  MACHINE_STATUS_UPDATED: {
     label: 'เปลี่ยนสถานะตู้',
     bg: 'bg-emerald-50', text: 'text-emerald-700', ring: 'ring-emerald-200', dot: 'bg-emerald-400',
+  },
+  PRODUCT_CREATED: {
+    label: 'เพิ่มสินค้า',
+    bg: 'bg-sky-50', text: 'text-sky-700', ring: 'ring-sky-200', dot: 'bg-sky-400',
+  },
+  PRODUCT_UPDATED: {
+    label: 'แก้ไขสินค้า',
+    bg: 'bg-violet-50', text: 'text-violet-700', ring: 'ring-violet-200', dot: 'bg-violet-400',
+  },
+  PRODUCT_DELETED: {
+    label: 'ลบสินค้า',
+    bg: 'bg-red-50', text: 'text-red-700', ring: 'ring-red-200', dot: 'bg-red-400',
+  },
+  PRODUCT_RESTORED: {
+    label: 'กู้คืนสินค้า',
+    bg: 'bg-teal-50', text: 'text-teal-700', ring: 'ring-teal-200', dot: 'bg-teal-400',
   },
 };
 
 const DEFAULT_META = {
   label: 'อื่นๆ',
   bg: 'bg-slate-100', text: 'text-slate-600', ring: 'ring-slate-200', dot: 'bg-slate-400',
+};
+
+const STATUS_LABEL = {
+  ACTIVE:      'เปิดใช้งาน',
+  INACTIVE:    'ปิดใช้งาน',
+  MAINTENANCE: 'ซ่อมบำรุง',
 };
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
@@ -33,6 +54,11 @@ function formatDate(iso) {
     day: '2-digit', month: 'short', year: '2-digit',
     hour: '2-digit', minute: '2-digit',
   });
+}
+
+function formatPrice(val) {
+  if (val === null || val === undefined) return null;
+  return `฿${Number(val).toLocaleString('th-TH', { minimumFractionDigits: 2 })}`;
 }
 
 function hasDetails(details) {
@@ -49,6 +75,48 @@ function DetailRow({ label, value, highlight }) {
       <span className={`text-sm font-mono text-right ${highlight ? 'text-indigo-700 font-semibold' : 'text-slate-700'}`}>
         {value}
       </span>
+    </div>
+  );
+}
+
+function ChangeRow({ label, change, format }) {
+  if (!change) return null;
+  const from = format ? format(change.from) : String(change.from ?? '—');
+  const to   = format ? format(change.to)   : String(change.to   ?? '—');
+  const changed = change.from !== change.to;
+  return (
+    <div className="flex items-start justify-between gap-4 py-2.5 border-b border-slate-100 last:border-0">
+      <span className="text-xs font-medium text-slate-500 shrink-0 w-28">{label}</span>
+      <span className="text-sm font-mono text-right flex flex-col items-end gap-0.5">
+        <span className="text-slate-400 line-through text-xs">{from}</span>
+        <span className={changed ? 'text-indigo-700 font-semibold' : 'text-slate-700'}>{to}</span>
+      </span>
+    </div>
+  );
+}
+
+// แสดงรูปภาพ from → to
+function ImageChangeRow({ label, change }) {
+  if (!change) return null;
+  const changed = change.from !== change.to;
+  return (
+    <div className="flex items-start justify-between gap-4 py-2.5 border-b border-slate-100 last:border-0">
+      <span className="text-xs font-medium text-slate-500 shrink-0 w-28">{label}</span>
+      <div className="flex flex-col items-end gap-1">
+        {change.from
+          ? <img src={change.from} alt="เดิม" className="h-10 w-10 rounded object-cover opacity-40 ring-1 ring-slate-200" />
+          : <span className="text-xs text-slate-400">—</span>
+        }
+        {changed && (
+          <>
+            <span className="text-xs text-slate-300">↓</span>
+            {change.to
+              ? <img src={change.to} alt="ใหม่" className="h-10 w-10 rounded object-cover ring-1 ring-indigo-300" />
+              : <span className="text-xs text-slate-400">—</span>
+            }
+          </>
+        )}
+      </div>
     </div>
   );
 }
@@ -72,44 +140,75 @@ function DetailModal({ log, onClose }) {
     if (!details) return <p className="text-sm text-slate-400 py-3">ไม่มีข้อมูลเพิ่มเติม</p>;
 
     switch (action) {
-      case 'OPEN_SLOT':
-        return <DetailRow label="Slot" value={`#${details.slotNumber}`} highlight />;
 
-      case 'UPDATE_SLOT': {
-        const priceChanged =
-          details.oldPrice !== undefined &&
-          details.oldPrice !== null &&
-          details.newPrice !== undefined &&
-          Number(details.oldPrice) !== Number(details.newPrice);
+      case 'SLOT_OPENED':
         return (
           <>
-            <DetailRow label="Slot" value={details.slotNumber !== undefined ? `#${details.slotNumber}` : null} />
-            <DetailRow label="สินค้า" value={details.productName ?? null} />
-            <DetailRow label="Stock ใหม่" value={details.newStock !== undefined ? `${details.newStock} ชิ้น` : null} highlight />
-            <DetailRow
-              label="ราคาเดิม"
-              value={
-                details.oldPrice !== null && details.oldPrice !== undefined
-                  ? `฿${Number(details.oldPrice).toLocaleString('th-TH', { minimumFractionDigits: 2 })}`
-                  : null
-              }
-            />
-            <DetailRow
-              label="ราคาใหม่"
-              value={
-                details.newPrice !== undefined
-                  ? `฿${Number(details.newPrice).toLocaleString('th-TH', { minimumFractionDigits: 2 })}`
-                  : null
-              }
-              highlight={priceChanged}
-            />
-            
+            <DetailRow label="Slot"       value={`#${details.slotNumber}`} highlight />
+            <DetailRow label="สาเหตุ"     value={details.reason} />
+            {details.commandId && <DetailRow label="Command ID" value={details.commandId} />}
+          </>
+        );
+
+     case 'SLOT_UPDATED': {
+  const c = details.changes ?? {};
+  return (
+    <>
+      <DetailRow label="Slot"       value={`#${details.slotNumber}`} />
+      <ChangeRow label="สินค้า"     change={c.productName} />
+      <ChangeRow label="Stock"      change={c.stockQuantity} format={v => v !== null && v !== undefined ? `${v} ชิ้น` : '—'} />
+      <ChangeRow label="ราคา"       change={c.price} format={formatPrice} />
+      <ImageChangeRow label="รูปภาพ" change={c.imageUrl} />  {/* ← เพิ่ม */}
+    </>
+  );
+}
+
+      case 'MACHINE_STATUS_UPDATED': {
+        const c = details.changes ?? {};
+        return (
+          <ChangeRow
+            label="สถานะ"
+            change={c.status}
+            format={v => STATUS_LABEL[v] ?? v ?? '—'}
+          />
+        );
+      }
+
+      case 'PRODUCT_CREATED':
+        return (
+          <>
+            <DetailRow label="ชื่อสินค้า"  value={details.name} highlight />
+            <DetailRow label="ราคา"        value={formatPrice(details.price)} />
+            {details.description && <DetailRow label="คำอธิบาย" value={details.description} />}
+            {details.imageUrl && (
+              <div className="flex items-start justify-between gap-4 py-2.5">
+                <span className="text-xs font-medium text-slate-500 shrink-0 w-28">รูปภาพ</span>
+                <img src={details.imageUrl} alt="สินค้า" className="h-14 w-14 rounded-lg object-cover ring-1 ring-slate-200" />
+              </div>
+            )}
+          </>
+        );
+
+      case 'PRODUCT_UPDATED': {
+        const c = details.changes ?? {};
+        return (
+          <>
+            <ChangeRow label="ชื่อสินค้า"  change={c.name} />
+            <ChangeRow label="ราคา"        change={c.price}       format={formatPrice} />
+            <ChangeRow label="คำอธิบาย"   change={c.description} />
+            <ImageChangeRow label="รูปภาพ" change={c.imageUrl} />
           </>
         );
       }
 
-      case 'UPDATE_MACHINE_STATUS':
-        return <DetailRow label="สถานะใหม่" value={details.newStatus} highlight />;
+      case 'PRODUCT_DELETED':
+      case 'PRODUCT_RESTORED':
+        return (
+          <>
+            <DetailRow label="ชื่อสินค้า" value={details.name} highlight />
+            <DetailRow label="ราคา"       value={formatPrice(details.price)} />
+          </>
+        );
 
       default:
         return (
@@ -212,10 +311,13 @@ function FilterBar({ filters, setFilters, machines }) {
         onChange={e => setFilters(p => ({ ...p, action: e.target.value, page: 1 }))}
       >
         <option value="">การกระทำ: ทั้งหมด</option>
-        {/* deduplicate labels */}
-        <option value="OPEN_SLOT">เปิดช่องจ่าย</option>
-        <option value="UPDATE_SLOT">แก้ไข Slot</option>
-        <option value="UPDATE_MACHINE_STATUS">เปลี่ยนสถานะตู้</option>
+        <option value="SLOT_OPENED">เปิดช่องจ่าย</option>
+        <option value="SLOT_UPDATED">แก้ไข Slot</option>
+        <option value="MACHINE_STATUS_UPDATED">เปลี่ยนสถานะตู้</option>
+        <option value="PRODUCT_CREATED">เพิ่มสินค้า</option>
+        <option value="PRODUCT_UPDATED">แก้ไขสินค้า</option>
+        <option value="PRODUCT_DELETED">ลบสินค้า</option>
+        <option value="PRODUCT_RESTORED">กู้คืนสินค้า</option>
       </select>
 
       <select
@@ -371,30 +473,21 @@ export default function AdminLogs() {
                     : logs.map(log => (
                       <tr key={log.id}
                         className="border-b border-slate-100 transition-colors hover:bg-slate-50/60 last:border-0">
-                        {/* เวลา */}
                         <td className="px-4 py-3 whitespace-nowrap text-xs text-slate-500 font-mono tabular-nums">
                           {formatDate(log.created_at)}
                         </td>
-
-                        {/* action */}
                         <td className="px-4 py-3 whitespace-nowrap">
                           <ActionBadge action={log.action} />
                         </td>
-
-                        {/* ตู้ */}
                         <td className="px-4 py-3 whitespace-nowrap">
                           {log.machine
                             ? <span className="text-slate-700 font-medium">{log.machine.name}</span>
                             : <span className="text-slate-400">—</span>
                           }
                         </td>
-
-                        {/* ผู้ดำเนินการ */}
                         <td className="px-4 py-3 whitespace-nowrap">
                           <span className="text-slate-600 text-xs">{log.user?.email ?? `#${log.user?.id ?? '—'}`}</span>
                         </td>
-
-                        {/* ปุ่มดูรายละเอียด */}
                         <td className="px-4 py-3 whitespace-nowrap text-right">
                           {hasDetails(log.details) && (
                             <button
@@ -424,7 +517,6 @@ export default function AdminLogs() {
         />
       </main>
 
-      {/* Modal */}
       {selectedLog && (
         <DetailModal log={selectedLog} onClose={() => setSelectedLog(null)} />
       )}

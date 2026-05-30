@@ -76,6 +76,11 @@ model Product {
   price       Decimal  @db.Decimal(10, 2)
   imageUrl    String?  @map("image_url") @db.VarChar(500)
   description String?  @db.Text
+  
+  // 👇 เพิ่มบรรทัดนี้
+  isDeleted   Boolean  @default(false) @map("is_deleted")
+  deletedAt   DateTime? @map("deleted_at")
+
   createdAt   DateTime @default(now()) @map("created_at")
   updatedAt   DateTime @updatedAt      @map("updated_at")
 
@@ -181,6 +186,9 @@ model AdminLog {
   action      AdminActionType
   details     Json?
 
+  targetType  String?         @map("target_type") @db.VarChar(50)  // 👈 เพิ่ม
+  targetId    Int?            @map("target_id")                     // 👈 เพิ่ม
+
   ipAddress   String?         @map("ip_address") @db.VarChar(45)
   userAgent   String?         @map("user_agent") @db.VarChar(500)
 
@@ -193,11 +201,18 @@ model AdminLog {
   @@index([machineId])
   @@index([action])
   @@index([createdAt])
-
+  @@index([targetType, targetId])
   @@map("admin_logs")
 }
+
 enum AdminActionType {
-  OPEN_SLOT
-  UPDATE_SLOT
-  UPDATE_MACHINE_STATUS
+  MACHINE_STATUS_UPDATED
+
+  SLOT_OPENED
+  SLOT_UPDATED
+
+  PRODUCT_CREATED
+  PRODUCT_UPDATED
+  PRODUCT_DELETED  
+  PRODUCT_RESTORED
 }
