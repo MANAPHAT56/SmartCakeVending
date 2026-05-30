@@ -1,114 +1,321 @@
-
-// ProductDashboard.jsx
-import { useEffect, useState } from 'react';
-
-import {
-  fetchProducts,
-  deleteProduct,
-  restoreProduct,
-} from '../api/adminApi';
-
+import { useEffect, useState, useRef } from 'react';
+import { fetchProducts, deleteProduct, restoreProduct, createProduct, updateProduct, uploadFileToS3 } from '../api/adminApi';
 import Navbar from './Navbar';
-import ProductCard from './ProductCard';
-import ProductModal from './ProductModal';
 
-const PAGE_SIZE = 9;
-
-export default function ProductDashboard() {
-  const [products, setProducts] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
-
-  const [search, setSearch] = useState('');
-  const [page, setPage] = useState(1);
-
-  const [meta, setMeta] = useState({
-    totalPages: 1,
-    total: 0,
-    limit: PAGE_SIZE,
+// ─── Edit / Create Modal ──────────────────────────────────────────────────────
+function ProductModal({ product, onClose, onSaved }) {
+  const isEdit = Boolean(product);
+  const [form, setForm] = useState({
+    name:        product?.name        ?? '',
+    price:       product?.price       ?? '',
+    description: product?.description ?? '',
+    image_url:   product?.image_url   ?? '',
   });
+  const [imageFile, setImageFile]   = useState(null);
+  const [preview,   setPreview]     = useState(product?.image_url ?? null);
+  const [saving,    setSaving]      = useState(false);
+  const [error,     setError]       = useState(null);
+  const fileRef = useRef();
 
+  const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }));
+
+  const handleFile = (e) => {
+    const f = e.target.files?.[0];
+    if (!f) return;
+    setImageFile(f);
+    setPreview(URL.createObjectURL(f));
+  };
+
+  const handleSubmit = async () => {
+    if (!form.name.trim()) return setError('กรุณากรอกชื่อสินค้า');
+    if (!form.price || isNaN(Number(form.price))) return setError('กรุณากรอกราคาที่ถูกต้อง');
+
+    try {
+      setSaving(true);
+      setError(null);
+
+      let imageUrl = form.image_url;
+      if (imageFile) {
+        imageUrl = await uploadFileToS3(imageFile);
+      }
+
+      const payload = {
+        name:        form.name.trim(),
+        price:       Number(form.price),
+        description: form.description.trim(),
+        image_url:   imageUrl,
+      };
+
+      if (isEdit) {
+        await updateProduct(product.id, payload);
+      } else {
+        await createProduct(payload);
+      }
+
+      onSaved();
+    } catch (err) {
+      setError(err.message || 'บันทึกไม่สำเร็จ');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+      {/* Backdrop */}
+      <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={onClose} />
+
+      {/* Panel */}
+      <div className="relative w-full max-w-lg rounded-2xl bg-white shadow-2xl">
+        {/* Header */}
+        <div className="flex items-center justify-between border-b border-slate-100 px-6 py-4">
+          <h2 className="text-base font-semibold text-slate-800">
+            {isEdit ? 'แก้ไขสินค้า' : 'เพิ่มสินค้าใหม่'}
+          </h2>
+          <button onClick={onClose} className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700 transition-colors">
+            <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+            </svg>
+          </button>
+        </div>
+
+        {/* Body */}
+        <div className="px-6 py-5 space-y-4 max-h-[70vh] overflow-y-auto">
+
+          {/* Image upload */}
+          <div>
+            <label className="mb-1.5 block text-xs font-medium text-slate-600">รูปภาพสินค้า</label>
+            <div
+              onClick={() => fileRef.current?.click()}
+              className="group relative flex h-36 cursor-pointer items-center justify-center overflow-hidden rounded-xl border-2 border-dashed border-slate-200 bg-slate-50 transition-colors hover:border-indigo-400 hover:bg-indigo-50"
+            >
+              {preview ? (
+                <>
+                  <img src={preview} alt="preview" className="h-full w-full object-contain p-2" />
+                  <div className="absolute inset-0 flex items-center justify-center bg-black/40 opacity-0 transition-opacity group-hover:opacity-100">
+                    <span className="text-xs font-medium text-white">เปลี่ยนรูป</span>
+                  </div>
+                </>
+              ) : (
+                <div className="flex flex-col items-center gap-2 text-slate-400">
+                  <svg className="h-8 w-8" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5}
+                      d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                  </svg>
+                  <span className="text-xs">คลิกเพื่ออัปโหลดรูปภาพ</span>
+                </div>
+              )}
+            </div>
+            <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={handleFile} />
+            <p className="mt-1 text-xs text-slate-400">หรือใส่ URL รูปภาพด้านล่าง</p>
+            <input
+              type="url"
+              placeholder="https://example.com/image.jpg"
+              value={form.image_url}
+              onChange={set('image_url')}
+              onBlur={(e) => { if (e.target.value && !imageFile) setPreview(e.target.value); }}
+              className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 placeholder:text-slate-300 focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+            />
+          </div>
+
+          {/* Name */}
+          <div>
+            <label className="mb-1.5 block text-xs font-medium text-slate-600">ชื่อสินค้า <span className="text-red-500">*</span></label>
+            <input
+              type="text"
+              placeholder="กรอกชื่อสินค้า"
+              value={form.name}
+              onChange={set('name')}
+              className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 placeholder:text-slate-300 focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+            />
+          </div>
+
+          {/* Price */}
+          <div>
+            <label className="mb-1.5 block text-xs font-medium text-slate-600">ราคา (฿) <span className="text-red-500">*</span></label>
+            <input
+              type="number"
+              placeholder="0.00"
+              value={form.price}
+              onChange={set('price')}
+              min={0}
+              step={0.01}
+              className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 placeholder:text-slate-300 focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+            />
+          </div>
+
+          {/* Description */}
+          <div>
+            <label className="mb-1.5 block text-xs font-medium text-slate-600">คำอธิบายสินค้า</label>
+            <textarea
+              placeholder="อธิบายสินค้าเพิ่มเติม..."
+              value={form.description}
+              onChange={set('description')}
+              rows={3}
+              className="w-full resize-none rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 placeholder:text-slate-300 focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+            />
+          </div>
+
+          {error && (
+            <p className="rounded-lg bg-red-50 px-3 py-2 text-xs text-red-600 border border-red-100">{error}</p>
+          )}
+        </div>
+
+        {/* Footer */}
+        <div className="flex items-center justify-end gap-2 border-t border-slate-100 px-6 py-4">
+          <button
+            onClick={onClose}
+            disabled={saving}
+            className="rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-600 hover:bg-slate-50 transition-colors disabled:opacity-50"
+          >
+            ยกเลิก
+          </button>
+          <button
+            onClick={handleSubmit}
+            disabled={saving}
+            className="flex items-center gap-2 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700 transition-colors disabled:opacity-60"
+          >
+            {saving && (
+              <svg className="h-4 w-4 animate-spin" fill="none" viewBox="0 0 24 24">
+                <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z" />
+              </svg>
+            )}
+            {saving ? 'กำลังบันทึก...' : isEdit ? 'บันทึกการแก้ไข' : 'สร้างสินค้า'}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ─── Product Card ─────────────────────────────────────────────────────────────
+function ProductCard({ product, onEdit, onDelete, onRestore }) {
+  return (
+    <div
+      className={`group flex flex-col rounded-xl border bg-white shadow-sm transition-all duration-200 hover:shadow-md hover:-translate-y-0.5 ${
+        product.is_deleted ? 'border-red-200 opacity-60' : 'border-slate-150'
+      }`}
+    >
+      {/* Image — fixed compact height */}
+      <div className="relative overflow-hidden rounded-t-xl bg-slate-50 h-40">
+        {product.image_url ? (
+          <img
+            src={product.image_url}
+            alt={product.name}
+            className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+          />
+        ) : (
+          <div className="flex h-full items-center justify-center">
+            <svg className="h-10 w-10 text-slate-200" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5}
+                d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
+            </svg>
+          </div>
+        )}
+        {product.is_deleted && (
+          <span className="absolute left-2 top-2 flex items-center gap-1 rounded-full bg-red-500 px-2 py-0.5 text-[10px] font-semibold text-white shadow">
+            ถูกลบ
+          </span>
+        )}
+      </div>
+
+      {/* Info */}
+      <div className="flex flex-1 flex-col p-3 gap-1">
+        <p className="text-sm font-semibold text-slate-800 line-clamp-1 leading-snug">{product.name}</p>
+        <p className="text-[11px] text-slate-400 line-clamp-2 leading-relaxed flex-1">
+          {product.description || 'ไม่มีคำอธิบาย'}
+        </p>
+
+        <div className="mt-2 flex items-center justify-between">
+          <span className="text-base font-bold text-indigo-600 tracking-tight">
+            ฿{Number(product.price).toLocaleString('th-TH', { minimumFractionDigits: 0 })}
+          </span>
+
+          <div className="flex gap-0.5">
+            {product.is_deleted ? (
+              <button
+                onClick={() => onRestore(product.id)}
+                className="flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-medium text-emerald-600 border border-emerald-200 hover:bg-emerald-50 transition-colors"
+              >
+                <svg className="h-3 w-3" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
+                    d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                </svg>
+                กู้คืน
+              </button>
+            ) : (
+              <>
+                <button
+                  onClick={() => onEdit(product)}
+                  className="rounded-md p-1.5 text-slate-400 hover:bg-indigo-50 hover:text-indigo-600 transition-colors"
+                  title="แก้ไข"
+                >
+                  <svg className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
+                      d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
+                  </svg>
+                </button>
+                <button
+                  onClick={() => onDelete(product.id)}
+                  className="rounded-md p-1.5 text-slate-400 hover:bg-red-50 hover:text-red-500 transition-colors"
+                  title="ลบ"
+                >
+                  <svg className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
+                      d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                  </svg>
+                </button>
+              </>
+            )}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ─── Main Dashboard ───────────────────────────────────────────────────────────
+export default function ProductDashboard() {
+  const [products,    setProducts]    = useState([]);
+  const [loading,     setLoading]     = useState(true);
+  const [error,       setError]       = useState(null);
+  const [search,      setSearch]      = useState('');
+  const [page,        setPage]        = useState(1);
+  const [meta,        setMeta]        = useState({ totalPages: 1, total: 0, limit: 12 });
   const [showDeleted, setShowDeleted] = useState(false);
+  const [modal,       setModal]       = useState(null); // null | 'create' | product-object
 
-  // null | 'create' | product-object
-  const [modal, setModal] = useState(null);
-
-  // ─────────────────────────────────────────────────────
-  // LOAD PRODUCTS
-  // ─────────────────────────────────────────────────────
-  const loadProducts = async (
-    currentPage,
-    searchQuery,
-    includeDeleted
-  ) => {
+  const loadProducts = async (currentPage, searchQuery, includeDeleted) => {
     try {
       setLoading(true);
       setError(null);
-
-      const result = await fetchProducts(
-        currentPage,
-        PAGE_SIZE,
-        searchQuery,
-        includeDeleted
-      );
-
-      /**
-       * Backend response:
-       * {
-       *   success: true,
-       *   data: {
-       *     data: [...],
-       *     meta: {...}
-       *   }
-       * }
-       */
-
-      const payload = result?.data || {};
-
-      setProducts(payload.data || []);
-
-      setMeta(
-        payload.meta || {
-          totalPages: 1,
-          total: 0,
-          limit: PAGE_SIZE,
-        }
-      );
+      const result = await fetchProducts(currentPage, 12, searchQuery, includeDeleted);
+      setProducts(result.data ?? []);
+      setMeta(result.meta ?? { totalPages: 1, total: 0, limit: 12 });
     } catch (err) {
-      setError(
-        err.message || 'เกิดข้อผิดพลาดในการโหลดข้อมูลสินค้า'
-      );
+      setError(err.message || 'เกิดข้อผิดพลาดในการโหลดข้อมูลสินค้า');
     } finally {
       setLoading(false);
     }
   };
 
-  // ─────────────────────────────────────────────────────
-  // DEBOUNCE SEARCH
-  // ─────────────────────────────────────────────────────
+  // โหลดเมื่อ page หรือ showDeleted เปลี่ยน
   useEffect(() => {
-    const debounce = setTimeout(() => {
-      loadProducts(page, search, showDeleted);
+    loadProducts(page, search, showDeleted);
+  }, [page, showDeleted]);
+
+  // ✅ Debounce search — หน่วง 500ms หลังพิมพ์เสร็จแล้วค้นหาอัตโนมัติ
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setPage(1);
+      loadProducts(1, search, showDeleted);
     }, 500);
-
-    return () => clearTimeout(debounce);
-  }, [page, search, showDeleted]);
-
-  // ─────────────────────────────────────────────────────
-  // HANDLERS
-  // ─────────────────────────────────────────────────────
-  const handleSearchChange = (e) => {
-    setSearch(e.target.value);
-    setPage(1);
-  };
+    return () => clearTimeout(timer);
+  }, [search]);
 
   const handleDelete = async (id) => {
-    const confirmed = window.confirm(
-      'ต้องการลบสินค้าชิ้นนี้ใช่หรือไม่?\n(ประวัติธุรกรรมจะยังคงอยู่ครบถ้วน)'
-    );
-
-    if (!confirmed) return;
-
+    if (!window.confirm('ต้องการลบสินค้าชิ้นนี้ใช่หรือไม่?\n(ประวัติธุรกรรมจะยังคงอยู่ครบถ้วน)')) return;
     try {
       await deleteProduct(id);
       loadProducts(page, search, showDeleted);
@@ -118,12 +325,7 @@ export default function ProductDashboard() {
   };
 
   const handleRestore = async (id) => {
-    const confirmed = window.confirm(
-      'ต้องการกู้คืนสินค้าชิ้นนี้ใช่หรือไม่?'
-    );
-
-    if (!confirmed) return;
-
+    if (!window.confirm('ต้องการกู้คืนสินค้าชิ้นนี้ใช่หรือไม่?')) return;
     try {
       await restoreProduct(id);
       loadProducts(page, search, showDeleted);
@@ -137,9 +339,6 @@ export default function ProductDashboard() {
     loadProducts(page, search, showDeleted);
   };
 
-  // ─────────────────────────────────────────────────────
-  // RENDER
-  // ─────────────────────────────────────────────────────
   return (
     <div className="min-h-screen bg-slate-50">
       <Navbar />
@@ -158,174 +357,102 @@ export default function ProductDashboard() {
         {/* Header */}
         <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <h1 className="text-xl font-bold text-slate-900">
-              คลังสินค้า
-            </h1>
-
-            <p className="mt-0.5 text-xs text-slate-400">
-              {meta.total > 0
-                ? `${meta.total} รายการ`
-                : 'จัดการสินค้าสำหรับตู้เวนดิ้ง'}
+            <h1 className="text-xl font-bold text-slate-900">คลังสินค้า</h1>
+            <p className="text-xs text-slate-400 mt-0.5">
+              {meta.total > 0 ? `${meta.total} รายการ` : 'จัดการสินค้าสำหรับตู้เวนดิ้ง'}
             </p>
           </div>
-
           <button
             onClick={() => setModal('create')}
-            className="inline-flex items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition-all hover:bg-indigo-700 active:scale-[0.98]"
+            className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-indigo-700 active:scale-[0.98] transition-all"
           >
-            <svg
-              className="h-4 w-4"
-              fill="none"
-              viewBox="0 0 24 24"
-              stroke="currentColor"
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth={2}
-                d="M12 4v16m8-8H4"
-              />
+            <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
             </svg>
-
             เพิ่มสินค้าใหม่
           </button>
         </div>
 
-        {/* Search + Filter */}
+        {/* Search + filter bar */}
         <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-center">
-
-          {/* Search */}
-          <div className="relative flex-1">
-            <input
-              type="text"
-              placeholder="ค้นหาชื่อสินค้า..."
-              value={search}
-              onChange={handleSearchChange}
-              className="w-full rounded-xl border border-slate-200 bg-white py-2 pl-10 pr-4 text-sm shadow-sm focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500"
-            />
-
-            <svg
-              className="absolute left-3 top-2.5 h-4 w-4 text-slate-400"
-              fill="none"
-              viewBox="0 0 24 24"
-              stroke="currentColor"
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth={2}
-                d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"
+          {/* ✅ เปลี่ยนจาก <form> เป็น <div> และเอาปุ่มค้นหาออก */}
+          <div className="flex flex-1">
+            <div className="relative flex-1">
+              <input
+                type="text"
+                placeholder="ค้นหาชื่อสินค้า..."
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                className="w-full rounded-xl border border-slate-200 bg-white py-2 pl-9 pr-4 text-sm shadow-sm focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500"
               />
-            </svg>
+              <svg className="absolute left-3 top-2.5 h-4 w-4 text-slate-350" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+              </svg>
+            </div>
           </div>
 
-          {/* Deleted toggle */}
           <button
-            onClick={() => {
-              setShowDeleted((v) => !v);
-              setPage(1);
-            }}
-            className={`flex items-center justify-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-medium transition-colors whitespace-nowrap ${
+            onClick={() => { setShowDeleted((v) => !v); setPage(1); }}
+            className={`flex items-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-medium transition-colors whitespace-nowrap ${
               showDeleted
                 ? 'border-red-300 bg-red-50 text-red-600 hover:bg-red-100'
                 : 'border-slate-200 bg-white text-slate-500 hover:bg-slate-50'
             }`}
           >
-            <svg
-              className="h-3.5 w-3.5"
-              fill="none"
-              viewBox="0 0 24 24"
-              stroke="currentColor"
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth={2}
-                d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"
-              />
+            <svg className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
+                d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
             </svg>
-
-            {showDeleted
-              ? 'ซ่อนสินค้าที่ลบแล้ว'
-              : 'แสดงสินค้าที่ลบแล้ว'}
+            {showDeleted ? 'ซ่อนสินค้าที่ลบแล้ว' : 'แสดงสินค้าที่ลบแล้ว'}
           </button>
         </div>
 
-        {/* Deleted Banner */}
+        {/* Deleted mode banner */}
         {showDeleted && (
           <div className="mb-4 flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-xs text-amber-700">
-            <svg
-              className="h-3.5 w-3.5 shrink-0"
-              fill="none"
-              viewBox="0 0 24 24"
-              stroke="currentColor"
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth={2}
-                d="M13 16h-1v-4h-1m1-4h.01M12 2a10 10 0 100 20A10 10 0 0012 2z"
-              />
+            <svg className="h-3.5 w-3.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
+                d="M13 16h-1v-4h-1m1-4h.01M12 2a10 10 0 100 20A10 10 0 0012 2z" />
             </svg>
-
-            กำลังแสดงสินค้าที่ถูกลบแล้วด้วย — กด "กู้คืน"
-            เพื่อนำสินค้ากลับมาใช้งาน
+            กำลังแสดงสินค้าที่ถูกลบแล้วด้วย — กด "กู้คืน" เพื่อนำสินค้ากลับมาใช้งาน
           </div>
         )}
 
-        {/* Loading */}
+        {/* Loading skeleton */}
         {loading && (
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5">
-            {[...Array(PAGE_SIZE)].map((_, i) => (
-              <div
-                key={i}
-                className="h-56 animate-pulse rounded-xl border border-slate-100 bg-white"
-              />
+          <div className="grid gap-3 grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-4 xl:grid-cols-5">
+            {[...Array(8)].map((_, i) => (
+              <div key={i} className="h-56 animate-pulse rounded-xl bg-white border border-slate-100" />
             ))}
           </div>
         )}
 
         {/* Error */}
         {error && !loading && (
-          <div className="rounded-xl border border-red-100 bg-red-50 p-4 text-sm text-red-700">
-            {error}
-          </div>
+          <div className="rounded-xl bg-red-50 p-4 text-sm text-red-700 border border-red-100">{error}</div>
         )}
 
-        {/* Empty */}
+        {/* Empty state */}
         {!loading && !error && products.length === 0 && (
           <div className="flex flex-col items-center justify-center gap-3 rounded-2xl border border-dashed border-slate-200 bg-white py-20 text-center">
-            <svg
-              className="h-12 w-12 text-slate-200"
-              fill="none"
-              viewBox="0 0 24 24"
-              stroke="currentColor"
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth={1}
-                d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"
-              />
+            <svg className="h-12 w-12 text-slate-200" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1}
+                d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4" />
             </svg>
-
-            <p className="text-sm text-slate-400">
-              ไม่พบรายการสินค้า
-            </p>
-
+            <p className="text-sm text-slate-400">ไม่พบรายการสินค้า</p>
             <button
               onClick={() => setModal('create')}
-              className="rounded-lg bg-indigo-600 px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-indigo-700"
+              className="rounded-lg bg-indigo-600 px-4 py-2 text-xs font-semibold text-white hover:bg-indigo-700 transition-colors"
             >
               เพิ่มสินค้าแรก
             </button>
           </div>
         )}
 
-        {/* Product Grid */}
+        {/* Product grid — 2 col mobile, 3 col sm, 4 col md+, 5 col xl */}
         {!loading && !error && products.length > 0 && (
           <>
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5">
+            <div className="grid gap-3 grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5">
               {products.map((product) => (
                 <ProductCard
                   key={product.id}
@@ -342,26 +469,18 @@ export default function ProductDashboard() {
               <div className="mt-8 flex items-center justify-center gap-2">
                 <button
                   disabled={page === 1}
-                  onClick={() =>
-                    setPage((p) => Math.max(1, p - 1))
-                  }
-                  className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-sm font-medium text-slate-600 transition-colors hover:bg-slate-50 disabled:opacity-40"
+                  onClick={() => setPage((p) => Math.max(1, p - 1))}
+                  className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-sm font-medium text-slate-600 hover:bg-slate-50 disabled:opacity-40 transition-colors"
                 >
                   ← ก่อนหน้า
                 </button>
-
-                <span className="px-2 text-xs text-slate-500">
+                <span className="text-xs text-slate-500 px-2">
                   {page} / {meta.totalPages}
                 </span>
-
                 <button
                   disabled={page === meta.totalPages}
-                  onClick={() =>
-                    setPage((p) =>
-                      Math.min(meta.totalPages, p + 1)
-                    )
-                  }
-                  className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-sm font-medium text-slate-600 transition-colors hover:bg-slate-50 disabled:opacity-40"
+                  onClick={() => setPage((p) => Math.min(meta.totalPages, p + 1))}
+                  className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-sm font-medium text-slate-600 hover:bg-slate-50 disabled:opacity-40 transition-colors"
                 >
                   ถัดไป →
                 </button>
