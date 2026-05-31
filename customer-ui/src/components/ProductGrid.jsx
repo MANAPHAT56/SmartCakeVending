@@ -1,8 +1,3 @@
-/**
- * ProductGrid.jsx
- * ไม่มี <style> ในนี้แล้ว — CSS ทั้งหมดอยู่ใน App.jsx
- * ใช้ class ที่ define ใน App.jsx เท่านั้น
- */
 import ProductCard from './ProductCard';
 
 export default function ProductGrid({ slots, onSelectSlot }) {
