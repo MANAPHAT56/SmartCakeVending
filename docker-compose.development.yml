@@ -91,7 +91,7 @@ services:
       - "${CUSTOMER_PORT:-5175}:5173"
     volumes:
       - ./customer-ui:/app
-      - customer_dev_node_modules:/app/node_modules
+      - customer_dev_node_modules1:/app/node_modules
     depends_on:
       - backend
   admin-dashboard:
@@ -118,7 +118,7 @@ services:
     container_name: vending-dev-nginx
     restart: unless-stopped
     ports:
-      - "${GATEWAY_PORT:-8080}:80"
+      - "${GATEWAY_PORT:-80}:80"
     volumes:
       - ./docker/nginx/development/default.conf:/etc/nginx/conf.d/default.conf:ro
     depends_on:
@@ -146,4 +146,4 @@ volumes:
   backend_dev_node_modules:
   kiosk_dev_node_modules:
   admin_dev_node_modules:
-  customer_dev_node_modules:
+  customer_dev_node_modules1:

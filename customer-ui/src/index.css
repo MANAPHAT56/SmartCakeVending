@@ -7,22 +7,23 @@
 }
 
 html {
-  /* ไม่ lock height แล้ว — ให้ browser จัดการ scroll เอง */
   width: 100%;
   height: 100%;
   background: #0f0320;
+  /* กัน horizontal scroll ที่ระดับ root */
+  overflow-x: hidden;
 }
 
 body {
   width: 100%;
   min-height: 100dvh;
   margin: 0;
-  /* ไม่ overflow:hidden — ให้ scroll ได้ตามธรรมชาติ */
   background: #0f0320;
   touch-action: manipulation;
   user-select: none;
   -webkit-user-select: none;
-  /* Scrollbar styling */
+  /* กัน horizontal scroll */
+  overflow-x: hidden;
   scrollbar-width: thin;
   scrollbar-color: rgba(255,130,200,0.25) transparent;
 }
@@ -34,5 +35,5 @@ body::-webkit-scrollbar-thumb  { background: rgba(255,130,200,0.25); border-radi
 #root {
   width: 100%;
   min-height: 100dvh;
-  /* ไม่ overflow:hidden เหมือนเดิม */
+  overflow-x: hidden;
 }
