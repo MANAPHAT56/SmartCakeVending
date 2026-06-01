@@ -1,26 +1,30 @@
 import { useEffect, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { X, RefreshCw, Loader2, Check } from "lucide-react";
-import type { Product } from "@/data/products";
+import type { CheckoutResult, KioskProduct } from "@/types/kiosk";
 
-export type PayState = "waiting" | "success" | "dispensing" | "complete";
+export type PayState = "idle" | "loading" | "waiting" | "failed" | "success" | "dispensing" | "complete";
 
 type Props = {
-  product: Product | null;
+  product: KioskProduct | null;
   state: PayState;
+  checkout: CheckoutResult | null;
+  checkoutError: string | null;
+  connectionError: string | null;
   onClose: () => void;
   onCancel: () => void;
   onRefresh: () => void;
-  onSimulatePaid: () => void;
 };
 
 export function QrPaymentModal({
   product,
   state,
+  checkout,
+  checkoutError,
+  connectionError,
   onClose,
   onCancel,
   onRefresh,
-  onSimulatePaid,
 }: Props) {
   const [seconds, setSeconds] = useState(300);
 
@@ -42,16 +46,12 @@ export function QrPaymentModal({
 
   const mm = String(Math.floor(seconds / 60)).padStart(2, "0");
   const ss = String(seconds % 60).padStart(2, "0");
-
-  // Generate a QR placeholder via public API
-  const qrData = product
-    ? encodeURIComponent(`cakebin://pay?pid=${product.id}&amt=${product.price}`)
-    : "";
-  const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=350x350&margin=10&data=${qrData}&color=FF5C93&bgcolor=FFFFFF`;
+  const qrUrl = checkout?.promptpay?.image_url_png ?? checkout?.promptpay?.image_url_svg ?? null;
+  const errorMessage = checkoutError ?? connectionError;
 
   return (
     <AnimatePresence>
-      {product && (
+      {product && state !== "idle" && (
         <motion.div
           className="fixed inset-0 z-[60] flex items-center justify-center backdrop-blur-lg"
           style={{ background: "color-mix(in oklab, var(--accent) 35%, transparent)" }}
@@ -74,7 +74,6 @@ export function QrPaymentModal({
               <X size={28} strokeWidth={2.5} />
             </button>
 
-            {/* Left: product summary */}
             <div className="flex flex-col gap-4 bg-gradient-soft p-7">
               <div className="overflow-hidden rounded-3xl bg-card shadow-[var(--shadow-card)]">
                 <img
@@ -84,10 +83,9 @@ export function QrPaymentModal({
                 />
               </div>
               <div>
-                <p className="text-xs font-bold uppercase tracking-widest text-accent">
-                  Your order
-                </p>
+                <p className="text-xs font-bold uppercase tracking-widest text-accent">Your order</p>
                 <h3 className="mt-1 font-display text-2xl text-foreground">{product.name}</h3>
+                <p className="mt-1 text-sm text-muted-foreground">Slot #{product.slotNumber}</p>
                 <div className="mt-2 flex items-baseline justify-between">
                   <span className="text-sm font-medium text-muted-foreground">Total</span>
                   <span className="text-3xl font-bold text-accent">฿{product.price}</span>
@@ -95,10 +93,9 @@ export function QrPaymentModal({
               </div>
             </div>
 
-            {/* Right: state area */}
             <div className="flex flex-col items-center justify-center p-7 text-center">
               <AnimatePresence mode="wait">
-                {state === "waiting" && (
+                {(state === "loading" || state === "waiting") && (
                   <motion.div
                     key="waiting"
                     initial={{ opacity: 0, y: 10 }}
@@ -107,20 +104,22 @@ export function QrPaymentModal({
                     className="flex w-full flex-col items-center"
                   >
                     <p className="font-display text-xl text-foreground">
-                      กรุณาสแกน QR เพื่อชำระเงิน
+                      {state === "loading" ? "กำลังสร้าง QR ชำระเงิน…" : "กรุณาสแกน QR เพื่อชำระเงิน"}
                     </p>
-                    <p className="mt-1 text-sm text-muted-foreground">
-                      Scan with your bank app
-                    </p>
+                    <p className="mt-1 text-sm text-muted-foreground">Scan with your bank app</p>
 
-                    <div className="relative mt-5 rounded-3xl bg-card p-4 shadow-[var(--shadow-glow)]">
-                      <img
-                        src={qrUrl}
-                        alt="QR code"
-                        width={350}
-                        height={350}
-                        className="h-[300px] w-[300px] rounded-2xl"
-                      />
+                    <div className="relative mt-5 flex h-[300px] w-[300px] items-center justify-center rounded-3xl bg-card p-4 shadow-[var(--shadow-glow)]">
+                      {state === "loading" || !qrUrl ? (
+                        <Loader2 size={48} className="animate-spin text-accent" />
+                      ) : (
+                        <img
+                          src={qrUrl}
+                          alt="PromptPay QR code"
+                          width={300}
+                          height={300}
+                          className="h-[300px] w-[300px] rounded-2xl"
+                        />
+                      )}
                       <motion.span
                         className="absolute -right-2 -top-2 flex h-9 w-9 items-center justify-center rounded-full bg-accent text-lg"
                         animate={{ rotate: [0, 12, -12, 0] }}
@@ -130,22 +129,46 @@ export function QrPaymentModal({
                       </motion.span>
                     </div>
 
-                    <div className="mt-4 flex items-center gap-2 rounded-full bg-blush px-4 py-2">
-                      <Loader2 size={16} className="animate-spin text-accent" />
-                      <span className="text-sm font-semibold text-foreground">
-                        Waiting for payment · {mm}:{ss}
-                      </span>
-                    </div>
+                    {state === "waiting" && (
+                      <div className="mt-4 flex items-center gap-2 rounded-full bg-blush px-4 py-2">
+                        <Loader2 size={16} className="animate-spin text-accent" />
+                        <span className="text-sm font-semibold text-foreground">
+                          Waiting for payment · {mm}:{ss}
+                        </span>
+                      </div>
+                    )}
 
                     <div className="mt-5 flex gap-3">
-                      <ActionButton onClick={onRefresh} icon={<RefreshCw size={18} />}>
+                      <ActionButton
+                        onClick={onRefresh}
+                        icon={<RefreshCw size={18} />}
+                        disabled={state === "loading"}
+                      >
                         Refresh QR
                       </ActionButton>
                       <ActionButton onClick={onCancel} variant="ghost">
                         Cancel
                       </ActionButton>
-                      <ActionButton onClick={onSimulatePaid} variant="primary">
-                        Simulate paid
+                    </div>
+                  </motion.div>
+                )}
+
+                {state === "failed" && (
+                  <motion.div
+                    key="failed"
+                    initial={{ opacity: 0, y: 10 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: -10 }}
+                    className="flex w-full flex-col items-center gap-4"
+                  >
+                    <p className="font-display text-xl text-destructive">ชำระเงินไม่สำเร็จ</p>
+                    <p className="max-w-sm text-sm text-muted-foreground">{errorMessage}</p>
+                    <div className="flex gap-3">
+                      <ActionButton onClick={onRefresh} icon={<RefreshCw size={18} />}>
+                        ลองใหม่
+                      </ActionButton>
+                      <ActionButton onClick={onCancel} variant="ghost">
+                        Cancel
                       </ActionButton>
                     </div>
                   </motion.div>
@@ -167,12 +190,8 @@ export function QrPaymentModal({
                     >
                       <Check size={64} strokeWidth={3} />
                     </motion.div>
-                    <h3 className="mt-6 font-display text-3xl text-foreground">
-                      ชำระเงินสำเร็จ
-                    </h3>
-                    <p className="mt-2 text-base font-medium text-muted-foreground">
-                      กำลังจ่ายสินค้า
-                    </p>
+                    <h3 className="mt-6 font-display text-3xl text-foreground">ชำระเงินสำเร็จ</h3>
+                    <p className="mt-2 text-base font-medium text-muted-foreground">กำลังจ่ายสินค้า</p>
                   </motion.div>
                 )}
 
@@ -191,9 +210,7 @@ export function QrPaymentModal({
                     >
                       🧸
                     </motion.div>
-                    <h3 className="mt-6 font-display text-2xl text-foreground">
-                      กรุณารอรับสินค้า
-                    </h3>
+                    <h3 className="mt-6 font-display text-2xl text-foreground">กรุณารอรับสินค้า</h3>
                     <div className="mt-5 h-2.5 w-72 overflow-hidden rounded-full bg-secondary">
                       <motion.div
                         className="h-full rounded-full bg-gradient-primary"
@@ -202,7 +219,9 @@ export function QrPaymentModal({
                         transition={{ duration: 2.5, ease: "easeInOut" }}
                       />
                     </div>
-                    <p className="mt-3 text-sm text-muted-foreground">Dispensing your cake…</p>
+                    <p className="mt-3 text-sm text-muted-foreground">
+                      Dispensing from slot #{product.slotNumber}…
+                    </p>
                   </motion.div>
                 )}
 
@@ -222,11 +241,9 @@ export function QrPaymentModal({
                       🎂
                     </motion.div>
                     <h3 className="mt-6 font-display text-2xl text-foreground">
-                      รับสินค้าได้ที่ช่องรับสินค้า
+                      รับสินค้าได้ที่ช่อง #{product.slotNumber}
                     </h3>
-                    <p className="mt-2 text-base text-muted-foreground">
-                      Thank you · Enjoy your cake!
-                    </p>
+                    <p className="mt-2 text-base text-muted-foreground">Thank you · Enjoy your cake!</p>
                   </motion.div>
                 )}
               </AnimatePresence>
@@ -243,11 +260,13 @@ function ActionButton({
   onClick,
   icon,
   variant = "default",
+  disabled = false,
 }: {
   children: React.ReactNode;
   onClick: () => void;
   icon?: React.ReactNode;
   variant?: "default" | "ghost" | "primary";
+  disabled?: boolean;
 }) {
   const styles =
     variant === "primary"
@@ -257,9 +276,10 @@ function ActionButton({
         : "bg-card text-foreground shadow-[var(--shadow-soft)]";
   return (
     <motion.button
-      whileTap={{ scale: 0.95 }}
+      whileTap={{ scale: disabled ? 1 : 0.95 }}
       onClick={onClick}
-      className={`flex h-14 items-center justify-center gap-2 rounded-2xl px-5 text-sm font-bold transition ${styles}`}
+      disabled={disabled}
+      className={`flex h-14 items-center justify-center gap-2 rounded-2xl px-5 text-sm font-bold transition disabled:opacity-50 ${styles}`}
     >
       {icon}
       {children}

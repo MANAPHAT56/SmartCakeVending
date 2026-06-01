@@ -1,9 +1,15 @@
 import { motion } from "framer-motion";
 import { Clock, Sparkles } from "lucide-react";
 
-export function HeroBanner() {
+export function HeroBanner({
+  machineName,
+  isOnline,
+}: {
+  machineName?: string;
+  isOnline?: boolean;
+}) {
   return (
-    <header className="relative flex h-[20vh] min-h-[140px] items-center justify-between px-8 py-4">
+    <header className="relative flex shrink-0 items-center justify-between px-8 pb-1 pt-2">
       {/* Logo + mascot */}
       <div className="flex items-center gap-4">
         <motion.div
@@ -30,6 +36,7 @@ export function HeroBanner() {
             Cake <span className="text-accent">Bin</span>
           </h1>
           <p className="mt-1 text-sm font-medium text-muted-foreground">
+            {machineName ? `${machineName} · ` : ""}
             Fresh Cake Anytime, Anywhere
           </p>
         </div>
@@ -53,7 +60,9 @@ export function HeroBanner() {
           className="flex items-center gap-2 rounded-full bg-gradient-primary px-4 py-2 text-primary-foreground shadow-[var(--shadow-soft)]"
         >
           <Clock size={16} />
-          <span className="text-sm font-bold">Available 24 Hours</span>
+          <span className="text-sm font-bold">
+            {isOnline === false ? "Machine offline" : "Available 24 Hours"}
+          </span>
         </motion.div>
       </div>
     </header>

@@ -1,12 +1,13 @@
 import { useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { X, ShoppingBag, Leaf, Snowflake, Clock } from "lucide-react";
-import type { Product } from "@/data/products";
+import { X, ShoppingBag, Clock, AlignLeft } from "lucide-react";
+import type { KioskProduct } from "@/types/kiosk";
+import { ProductImage } from "./ProductImage";
 
 type Props = {
-  product: Product | null;
+  product: KioskProduct | null;
   onClose: () => void;
-  onBuy: (p: Product) => void;
+  onBuy: (p: KioskProduct) => void;
 };
 
 export function ProductDetailModal({ product, onClose, onBuy }: Props) {
@@ -44,21 +45,13 @@ export function ProductDetailModal({ product, onClose, onBuy }: Props) {
               <X size={28} strokeWidth={2.5} />
             </button>
 
-            {/* Left: image */}
-            <div className="relative overflow-hidden bg-secondary">
-              <img
-                src={product.imageUrl}
-                alt={product.name}
-                className="h-full w-full object-cover"
-              />
-              {product.tag && (
-                <span className="absolute left-5 top-5 rounded-full bg-accent px-4 py-1.5 text-sm font-bold text-accent-foreground shadow-lg">
-                  {product.tag}
-                </span>
-              )}
+            <div className="relative min-h-0 overflow-hidden">
+              <ProductImage src={product.imageUrl} alt={product.name} className="h-full min-h-[280px] w-full" />
+              <span className="absolute left-5 top-5 z-10 rounded-full bg-accent px-4 py-1.5 text-sm font-bold text-accent-foreground shadow-lg">
+                Slot #{product.slotNumber}
+              </span>
             </div>
 
-            {/* Right: info */}
             <div className="flex min-h-0 flex-col gap-4 p-7">
               <div className="min-h-0 flex-1 overflow-y-auto pr-2 scrollbar-hide">
                 <p className="text-sm font-semibold uppercase tracking-wider text-accent">
@@ -70,19 +63,37 @@ export function ProductDetailModal({ product, onClose, onBuy }: Props) {
                   <span className="text-sm font-medium text-muted-foreground">per piece</span>
                 </div>
 
-                <p className="mt-4 text-[15px] leading-relaxed text-foreground/80">
-                  {product.description}
-                </p>
+                <div className="mt-5 rounded-2xl bg-blush/50 p-4">
+                  <div className="flex items-center gap-2">
+                    <AlignLeft size={18} className="text-accent" />
+                    <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                      Description
+                    </p>
+                  </div>
+                  <p className="mt-2 text-[15px] leading-relaxed text-foreground/85">
+                    {product.description || "ไม่มีรายละเอียดเพิ่มเติมสำหรับสินค้านี้"}
+                  </p>
+                </div>
 
                 <div className="mt-5 grid grid-cols-1 gap-2.5">
-                  <InfoRow icon={<Leaf size={18} />} label="Ingredients" value={product.ingredients} />
-                  <InfoRow icon={<Snowflake size={18} />} label="Storage" value={product.storage} />
-                  <InfoRow icon={<Clock size={18} />} label="Freshness" value={product.freshness} />
+                  <InfoRow
+                    icon={<Clock size={18} />}
+                    label="Stock"
+                    value={
+                      product.available
+                        ? `${product.stockQuantity} available in slot ${product.slotNumber}`
+                        : "Out of stock"
+                    }
+                  />
                 </div>
 
                 <div className="mt-4 inline-flex items-center gap-2 rounded-full bg-success/15 px-3 py-1.5">
-                  <span className="h-2 w-2 rounded-full bg-success" />
-                  <span className="text-sm font-semibold text-success">
+                  <span
+                    className={`h-2 w-2 rounded-full ${product.available ? "bg-success" : "bg-destructive"}`}
+                  />
+                  <span
+                    className={`text-sm font-semibold ${product.available ? "text-success" : "text-destructive"}`}
+                  >
                     {product.available ? "Available now" : "Sold out"}
                   </span>
                 </div>
@@ -92,7 +103,7 @@ export function ProductDetailModal({ product, onClose, onBuy }: Props) {
                 whileTap={{ scale: 0.97 }}
                 disabled={!product.available}
                 onClick={() => onBuy(product)}
-                className="flex h-[72px] w-full items-center justify-center gap-3 rounded-2xl bg-gradient-primary text-lg font-bold text-primary-foreground shadow-[var(--shadow-glow)] transition disabled:opacity-50"
+                className="flex h-[72px] w-full shrink-0 items-center justify-center gap-3 rounded-2xl bg-gradient-primary text-lg font-bold text-primary-foreground shadow-[var(--shadow-glow)] transition disabled:opacity-50"
               >
                 <ShoppingBag size={24} />
                 ซื้อสินค้า · Buy ฿{product.price}

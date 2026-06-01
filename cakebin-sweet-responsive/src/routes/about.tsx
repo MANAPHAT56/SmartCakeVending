@@ -8,20 +8,23 @@ import mascot from "@/assets/mascot.png";
 export const Route = createFileRoute("/about")({
   head: () => ({
     meta: [
-      { title: "Our Story — Cake Bin" },
-      { name: "description", content: "From a single pink kiosk to a city full of Cake Bins. Meet the team baking fresh cake for Bangkok 24/7." },
-      { property: "og:title", content: "Our Story — Cake Bin" },
-      { property: "og:description", content: "From a single pink kiosk to a city full of Cake Bins." },
+      { title: "เรื่องราวของเรา — Cake Bin" },
+      {
+        name: "description",
+        content: "จากตู้สีชมพูตู้เดียว สู่เครือข่าย Cake Bin ทั่วกรุงเทพฯ เบเกอรีสดใหม่ 24 ชม.",
+      },
+      { property: "og:title", content: "เรื่องราวของเรา — Cake Bin" },
+      { property: "og:description", content: "จากตู้สีชมพูตู้เดียว สู่เครือข่าย Cake Bin" },
     ],
   }),
   component: AboutPage,
 });
 
 const values = [
-  { icon: Heart, title: "Made with love", body: "Every cake is hand-finished by our pastry team — never machine-piped." },
-  { icon: Cookie, title: "Always fresh", body: "Restocked daily before sunrise. Nothing stays in a Bin past 24 hours." },
-  { icon: Sparkles, title: "Kawaii at heart", body: "Sweetness should feel like a hug. Our brand follows that rule." },
-  { icon: Award, title: "Premium ingredients", body: "Hokkaido cream, Uji matcha, Alphonso mango. We don't cut corners." },
+  { icon: Heart, title: "ทำด้วยใจ", body: "เค้กทุกชิ้นตกแต่งด้วยมือโดยทีมเบเกอรี ไม่ใช่สายพาน" },
+  { icon: Cookie, title: "สดเสมอ", body: "เติมสต็อกทุกเช้าก่อนพระอาทิตย์ขึ้น ไม่ค้างในตู้เกิน 24 ชม." },
+  { icon: Sparkles, title: "คาวาอิในใจ", body: "ความหวานควรรู้สึกเหมือนกอด — แบรนด์ของเรายึดแบบนี้" },
+  { icon: Award, title: "วัตถุดิบพรีเมียม", body: "ครีมฮอกไกโด มัทฉะอุจิ มะม่วงอัลฟองโซ เราไม่ลดคุณภาพ" },
 ];
 
 function AboutPage() {
@@ -32,7 +35,7 @@ function AboutPage() {
         <div className="mx-auto max-w-5xl text-center">
           <motion.img
             src={mascot}
-            alt="Cake Bin mascot"
+            alt="มาสคอต Cake Bin"
             width={240}
             height={240}
             className="mx-auto size-40 sm:size-56"
@@ -40,11 +43,11 @@ function AboutPage() {
             transition={{ duration: 4, repeat: Infinity }}
           />
           <h1 className="mt-6 font-display font-bold text-4xl sm:text-5xl lg:text-6xl text-balance">
-            A little bin of joy for every craving.
+            ตู้เล็กๆ สำหรับทุกความอยากหวาน
           </h1>
           <p className="mt-5 text-foreground/70 text-lg max-w-2xl mx-auto">
-            We believe pastry shouldn't keep banker's hours. So we built the cutest little vending
-            kiosk and stocked it with the prettiest cakes in town.
+            เราเชื่อว่าขนมไม่ควรมีเวลาปิด — เลยสร้างตู้เวนดิ้งที่น่ารักที่สุด
+            และเติมเค้กสวยที่สุดในเมือง
           </p>
         </div>
 
@@ -68,9 +71,11 @@ function AboutPage() {
         </div>
 
         <div className="mx-auto max-w-3xl mt-20 bg-gradient-pink rounded-3xl p-10 text-center text-primary-foreground shadow-bubble">
-          <h2 className="font-display font-bold text-3xl sm:text-4xl">Come say hi 🍓</h2>
-          <p className="mt-3 max-w-xl mx-auto">Find your nearest Cake Bin and meet our mascot in real life.</p>
-          <Link to="/locations" className="bubble-btn-soft mt-6">Find a Bin</Link>
+          <h2 className="font-display font-bold text-3xl sm:text-4xl">มาทักทายกัน 🍓</h2>
+          <p className="mt-3 max-w-xl mx-auto">หาตู้ Cake Bin ใกล้บ้าน แล้วพบมาสคอตของเราตัวจริง</p>
+          <Link to="/locations" className="bubble-btn-soft mt-6">
+            ค้นหาตู้
+          </Link>
         </div>
       </section>
       <SiteFooter />

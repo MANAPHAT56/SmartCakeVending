@@ -13,6 +13,7 @@ import { Route as LocationsRouteImport } from './routes/locations'
 import { Route as AboutRouteImport } from './routes/about'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as CakesIndexRouteImport } from './routes/cakes.index'
+import { Route as LocationsMachineIdRouteImport } from './routes/locations.$machineId'
 import { Route as CakesIdRouteImport } from './routes/cakes.$id'
 
 const LocationsRoute = LocationsRouteImport.update({
@@ -35,6 +36,11 @@ const CakesIndexRoute = CakesIndexRouteImport.update({
   path: '/cakes/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const LocationsMachineIdRoute = LocationsMachineIdRouteImport.update({
+  id: '/$machineId',
+  path: '/$machineId',
+  getParentRoute: () => LocationsRoute,
+} as any)
 const CakesIdRoute = CakesIdRouteImport.update({
   id: '/cakes/$id',
   path: '/cakes/$id',
@@ -44,37 +50,59 @@ const CakesIdRoute = CakesIdRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/about': typeof AboutRoute
-  '/locations': typeof LocationsRoute
+  '/locations': typeof LocationsRouteWithChildren
   '/cakes/$id': typeof CakesIdRoute
+  '/locations/$machineId': typeof LocationsMachineIdRoute
   '/cakes/': typeof CakesIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/about': typeof AboutRoute
-  '/locations': typeof LocationsRoute
+  '/locations': typeof LocationsRouteWithChildren
   '/cakes/$id': typeof CakesIdRoute
+  '/locations/$machineId': typeof LocationsMachineIdRoute
   '/cakes': typeof CakesIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/about': typeof AboutRoute
-  '/locations': typeof LocationsRoute
+  '/locations': typeof LocationsRouteWithChildren
   '/cakes/$id': typeof CakesIdRoute
+  '/locations/$machineId': typeof LocationsMachineIdRoute
   '/cakes/': typeof CakesIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/about' | '/locations' | '/cakes/$id' | '/cakes/'
+  fullPaths:
+    | '/'
+    | '/about'
+    | '/locations'
+    | '/cakes/$id'
+    | '/locations/$machineId'
+    | '/cakes/'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/about' | '/locations' | '/cakes/$id' | '/cakes'
-  id: '__root__' | '/' | '/about' | '/locations' | '/cakes/$id' | '/cakes/'
+  to:
+    | '/'
+    | '/about'
+    | '/locations'
+    | '/cakes/$id'
+    | '/locations/$machineId'
+    | '/cakes'
+  id:
+    | '__root__'
+    | '/'
+    | '/about'
+    | '/locations'
+    | '/cakes/$id'
+    | '/locations/$machineId'
+    | '/cakes/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AboutRoute: typeof AboutRoute
-  LocationsRoute: typeof LocationsRoute
+  LocationsRoute: typeof LocationsRouteWithChildren
   CakesIdRoute: typeof CakesIdRoute
   CakesIndexRoute: typeof CakesIndexRoute
 }
@@ -109,6 +137,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof CakesIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/locations/$machineId': {
+      id: '/locations/$machineId'
+      path: '/$machineId'
+      fullPath: '/locations/$machineId'
+      preLoaderRoute: typeof LocationsMachineIdRouteImport
+      parentRoute: typeof LocationsRoute
+    }
     '/cakes/$id': {
       id: '/cakes/$id'
       path: '/cakes/$id'
@@ -119,10 +154,22 @@ declare module '@tanstack/react-router' {
   }
 }
 
+interface LocationsRouteChildren {
+  LocationsMachineIdRoute: typeof LocationsMachineIdRoute
+}
+
+const LocationsRouteChildren: LocationsRouteChildren = {
+  LocationsMachineIdRoute: LocationsMachineIdRoute,
+}
+
+const LocationsRouteWithChildren = LocationsRoute._addFileChildren(
+  LocationsRouteChildren,
+)
+
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AboutRoute: AboutRoute,
-  LocationsRoute: LocationsRoute,
+  LocationsRoute: LocationsRouteWithChildren,
   CakesIdRoute: CakesIdRoute,
   CakesIndexRoute: CakesIndexRoute,
 }

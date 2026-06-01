@@ -1,41 +1,59 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { motion } from "framer-motion";
-import { ArrowRight, Sparkles, MapPin, Clock, Heart, ShieldCheck, ChevronDown } from "lucide-react";
+import { ArrowRight, Sparkles, MapPin, Clock, Heart, ShieldCheck, ChevronDown, Loader2 } from "lucide-react";
 import { SiteHeader } from "@/components/SiteHeader";
 import { SiteFooter } from "@/components/SiteFooter";
 import { CakeCard } from "@/components/CakeCard";
-import { cakes } from "@/data/cakes";
+import { MachineCard } from "@/components/MachineCard";
+import { useProducts } from "@/hooks/useProducts";
+import { useMachines } from "@/hooks/useMachines";
 import mascot from "@/assets/mascot.png";
 import sticker from "@/assets/sticker-strawberry.png";
 
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "Cake Bin — Fresh Cake Anytime, Anywhere" },
-      { name: "description", content: "Kawaii premium dessert vending. Strawberry, chocolate, matcha and more — open 24/7 at a Cake Bin near you." },
-      { property: "og:title", content: "Cake Bin — Fresh Cake Anytime, Anywhere" },
-      { property: "og:description", content: "Kawaii premium dessert vending. Strawberry, chocolate, matcha and more — open 24/7." },
+      { title: "Cake Bin — เค้กสดใหม่ ตลอด 24 ชม." },
+      {
+        name: "description",
+        content: "ตู้เวนดิ้งเค้กพรีเมียมสไตล์คาวาอิ สต็อกอัปเดตจากระบบจริง เปิด 24 ชั่วโมง",
+      },
+      { property: "og:title", content: "Cake Bin — เค้กสดใหม่ ตลอด 24 ชม." },
+      { property: "og:description", content: "ตู้เวนดิ้งเค้กพรีเมียม สต็อกอัปเดตแบบเรียลไทม์" },
     ],
   }),
   component: HomePage,
 });
 
 const faqs = [
-  { q: "How fresh are the cakes?", a: "Every cake is hand-finished in our central kitchen and restocked daily — no cake stays in a Bin for more than 24 hours." },
-  { q: "How do I pay at a Cake Bin?", a: "Just tap your favorite, scan the QR code with any bank app, and the door pops open. No app, no account." },
-  { q: "Do you do custom orders?", a: "Yes! Birthday and event cakes can be pre-ordered via DM. Pick up at any Bin within 48 hours." },
-  { q: "Are your ingredients allergen-friendly?", a: "Each product page lists ingredients and allergens. We bake in a shared kitchen — please check before ordering." },
+  {
+    q: "เค้กสดแค่ไหน?",
+    a: "เบเกอรีของเราอบและเติมท็อปปิ้งทุกเช้า แล้วเติมสต็อกในตู้ก่อนเมืองตื่น — ไม่มีเค้กค้างในตู้เกิน 24 ชั่วโมง",
+  },
+  {
+    q: "ชำระเงินที่ตู้อย่างไร?",
+    a: "แตะเลือกเค้ก สแกน QR ด้วยแอปธนาคาร ประตูจะเปิดให้รับสินค้า ไม่ต้องสมัครสมาชิก",
+  },
+  {
+    q: "สั่งเค้กพิเศษได้ไหม?",
+    a: "เค้กวันเกิดและงานอีเวนต์สั่งล่วงหน้าได้ทาง DM รับที่ตู้ภายใน 48 ชม.",
+  },
+  {
+    q: "มีข้อมูลสารก่อภูมิแพ้ไหม?",
+    a: "แต่ละสินค้ามีรายละเอียดและส่วนผสมในหน้าสินค้า เราอบในครัวเดียวกัน กรุณาตรวจสอบก่อนสั่ง",
+  },
 ];
 
 function HomePage() {
-  const bestsellers = cakes.filter((c) => c.bestseller);
+  const { cakes, loading } = useProducts();
+  const { machines, loading: machinesLoading } = useMachines();
   const featured = cakes.slice(0, 8);
+  const highlight = cakes.slice(0, 4);
 
   return (
     <>
       <SiteHeader />
 
-      {/* HERO */}
       <section className="relative overflow-hidden bg-gradient-hero">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-10 pt-10 sm:pt-16 lg:pt-24 pb-16 sm:pb-24 grid lg:grid-cols-2 gap-10 lg:gap-16 items-center">
           <div className="text-center lg:text-left order-2 lg:order-1">
@@ -44,7 +62,7 @@ function HomePage() {
               animate={{ opacity: 1, y: 0 }}
               className="sticker-chip mx-auto lg:mx-0"
             >
-              <Sparkles className="size-3.5" /> Fresh daily • Open 24/7
+              <Sparkles className="size-3.5" /> สดใหม่ทุกวัน · เปิด 24 ชม.
             </motion.div>
             <motion.h1
               initial={{ opacity: 0, y: 18 }}
@@ -52,10 +70,9 @@ function HomePage() {
               transition={{ delay: 0.05 }}
               className="mt-5 font-display font-bold text-4xl sm:text-5xl lg:text-6xl xl:text-7xl leading-[1.05] text-balance"
             >
-              Fresh Cake
+              เค้กสด
               <br />
-              <span className="bg-gradient-pink bg-clip-text text-transparent">Anytime,</span>{" "}
-              Anywhere.
+              <span className="bg-gradient-pink bg-clip-text text-transparent">ทุกที่</span> ทุกเวลา
             </motion.h1>
             <motion.p
               initial={{ opacity: 0, y: 18 }}
@@ -63,8 +80,10 @@ function HomePage() {
               transition={{ delay: 0.1 }}
               className="mt-5 text-base sm:text-lg text-foreground/70 max-w-xl mx-auto lg:mx-0"
             >
-              The cutest little dessert kiosk in town — premium handmade cakes from our pastry chefs,
-              delivered to your nearest Cake Bin every morning.
+              ตู้เวนดิ้งที่น่ารักที่สุดในเมือง — เค้กพรีเมียมจากเชฟขนมของเรา
+              {machines.length > 0
+                ? ` มี ${machines.length} จุดตั้งตู้ — เช็กสต็อกก่อนไปซื้อได้`
+                : " อัปเดตเมนูและสต็อกจากระบบจริง"}
             </motion.p>
             <motion.div
               initial={{ opacity: 0, y: 18 }}
@@ -73,18 +92,18 @@ function HomePage() {
               className="mt-8 flex flex-col sm:flex-row gap-3 sm:gap-4 justify-center lg:justify-start"
             >
               <Link to="/cakes" className="bubble-btn">
-                Browse Cakes <ArrowRight className="size-4" />
+                ดูเมนูเค้ก <ArrowRight className="size-4" />
               </Link>
               <a href="#promotions" className="bubble-btn-soft">
-                See Promotions
+                โปรโมชัน
               </a>
             </motion.div>
 
             <div className="mt-10 grid grid-cols-3 gap-4 max-w-md mx-auto lg:mx-0">
               {[
-                { icon: Heart, label: "Hand-baked" },
-                { icon: Clock, label: "Daily fresh" },
-                { icon: ShieldCheck, label: "100% real" },
+                { icon: Heart, label: "อบด้วยมือ" },
+                { icon: Clock, label: "สดทุกวัน" },
+                { icon: ShieldCheck, label: "วัตถุดิบจริง" },
               ].map(({ icon: Icon, label }) => (
                 <div key={label} className="text-center">
                   <div className="mx-auto size-12 rounded-2xl bg-card shadow-card grid place-items-center text-accent">
@@ -121,7 +140,7 @@ function HomePage() {
               <div className="absolute inset-0 -z-10 blur-3xl rounded-full bg-primary/40 scale-90" aria-hidden />
               <motion.img
                 src={mascot}
-                alt="Cake Bin mascot bear"
+                alt="มาสคอตหมี Cake Bin"
                 width={520}
                 height={520}
                 fetchPriority="high"
@@ -134,23 +153,27 @@ function HomePage() {
         </div>
       </section>
 
-      {/* BESTSELLERS */}
-      <Section
-        eyebrow="Most loved"
-        title="Bestsellers"
-        subtitle="Cakes our customers keep coming back for."
-      >
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4 sm:gap-6">
-          {bestsellers.map((c, i) => <CakeCard key={c.id} cake={c} index={i} />)}
-        </div>
+      <Section eyebrow="เมนู" title="เค้กแนะนำ" subtitle="เลือกดูรายละเอียด แล้วซื้อได้ที่หน้าตู้">
+        {loading && cakes.length === 0 ? (
+          <div className="flex justify-center py-12">
+            <Loader2 className="size-10 animate-spin text-accent" />
+          </div>
+        ) : highlight.length > 0 ? (
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4 sm:gap-6">
+            {highlight.map((c, i) => (
+              <CakeCard key={c.id} cake={c} index={i} />
+            ))}
+          </div>
+        ) : (
+          <p className="text-center text-foreground/60 py-8">ยังไม่มีสินค้าในระบบ</p>
+        )}
       </Section>
 
-      {/* PROMOTIONS */}
       <section id="promotions" className="px-4 sm:px-6 lg:px-10 mt-20">
         <div className="mx-auto max-w-7xl grid md:grid-cols-2 gap-6">
           {[
-            { title: "Pink Hour", body: "Every day 3–5pm: 20% off all minis at any Cake Bin.", tag: "Daily" },
-            { title: "Bestie Box", body: "Grab 2 signature slices, save ฿40 — share or don't 🤫", tag: "Limited" },
+            { title: "ชั่วโมงสีชมพู", body: "ทุกวัน 15:00–17:00 ลด 20% เมนูมินิที่ตู้ทุกแห่ง", tag: "รายวัน" },
+            { title: "กล่องเพื่อนรัก", body: "ซื้อเค้กซิกเนเจอร์ 2 ชิ้น ลด ฿40 — แบ่งกันหรือกินคนเดียวก็ได้", tag: "จำกัด" },
           ].map((p, i) => (
             <motion.div
               key={p.title}
@@ -163,43 +186,52 @@ function HomePage() {
               <span className="sticker-chip !bg-card/95 !text-accent">{p.tag}</span>
               <h3 className="mt-4 font-display font-bold text-2xl sm:text-3xl">{p.title}</h3>
               <p className="mt-2 text-primary-foreground/90 max-w-sm">{p.body}</p>
-              <Link to="/cakes" className="mt-5 inline-flex items-center gap-1 font-bold underline-offset-4 hover:underline">
-                Shop now <ArrowRight className="size-4" />
+              <Link
+                to="/cakes"
+                className="mt-5 inline-flex items-center gap-1 font-bold underline-offset-4 hover:underline"
+              >
+                สั่งเลย <ArrowRight className="size-4" />
               </Link>
-              <div className="absolute -right-6 -bottom-6 size-40 rounded-full bg-white/15" />
-              <div className="absolute -right-16 -bottom-16 size-56 rounded-full bg-white/10" />
             </motion.div>
           ))}
         </div>
       </section>
 
-      {/* FEATURED CATALOG */}
       <Section
-        eyebrow="The menu"
-        title="Featured Cakes"
-        subtitle="Eight little jewels from the Cake Bin pastry kitchen."
-        action={<Link to="/cakes" className="bubble-btn-soft text-sm">See all →</Link>}
+        eyebrow="เมนู"
+        title="เค้กแนะนำ"
+        subtitle="คัดจากสต็อกในตู้วันนี้"
+        action={
+          <Link to="/cakes" className="bubble-btn-soft text-sm">
+            ดูทั้งหมด →
+          </Link>
+        }
       >
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4 sm:gap-6">
-          {featured.map((c, i) => <CakeCard key={c.id} cake={c} index={i} />)}
-        </div>
+        {loading && cakes.length === 0 ? (
+          <div className="flex justify-center py-12">
+            <Loader2 className="size-10 animate-spin text-accent" />
+          </div>
+        ) : featured.length > 0 ? (
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4 sm:gap-6">
+            {featured.map((c, i) => (
+              <CakeCard key={c.id} cake={c} index={i} />
+            ))}
+          </div>
+        ) : (
+          <p className="text-center text-foreground/60 py-8">ยังไม่มีสินค้าในตู้ กรุณาลองใหม่ภายหลัง</p>
+        )}
       </Section>
 
-      {/* BRAND STORY */}
-      <Section eyebrow="Our story" title="A little bin of joy">
+      <Section eyebrow="เรื่องราว" title="ตู้เล็กๆ แห่งความสุข">
         <div className="grid lg:grid-cols-2 gap-10 items-center">
           <div className="space-y-4 text-foreground/75 text-base sm:text-lg leading-relaxed">
             <p>
-              Cake Bin started as a single pink kiosk on a Bangkok side street — a sleepy
-              corner that needed a little sweetness at 2 a.m.
+              Cake Bin เริ่มจากตู้สีชมพูตู้เดียวในซอยกรุงเทพฯ — มุมที่ต้องการความหวานตอนตีสอง
             </p>
             <p>
-              Today, our pastry team bakes every cake by hand each morning and quietly restocks
-              every Bin before the city wakes up. Same recipes. Same fluffy sponge. Just easier to find.
+              วันนี้ทีมเบเกอรีของเราอบเค้กทุกเช้าและเติมสต็อกในตู้ก่อนเมืองตื่น สูตรเดิม เนื้อนุ่มเดิม แค่หาเจอง่ายขึ้น
             </p>
-            <p className="font-display text-accent font-bold text-xl">
-              Open 24/7. Always fresh. Always pink. 🍓
-            </p>
+            <p className="font-display text-accent font-bold text-xl">เปิด 24 ชม. สดเสมอ สีชมพูเสมอ 🍓</p>
           </div>
           <div className="relative">
             <motion.img
@@ -215,37 +247,35 @@ function HomePage() {
         </div>
       </Section>
 
-      {/* LOCATIONS */}
-      <Section eyebrow="Find a Bin" title="Open 24/7, all year round" subtitle="More pink corners every month.">
-        <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
-          {[
-            { name: "Siam Square Bin", area: "Bangkok", note: "Inside Siam Sq Soi 7" },
-            { name: "Thonglor Bin", area: "Bangkok", note: "Ground floor, Thonglor 10" },
-            { name: "Asoke Bin", area: "Bangkok", note: "BTS Asoke exit 2" },
-            { name: "Chatuchak Bin", area: "Bangkok", note: "Section 3, near gate 1" },
-            { name: "Ari Bin", area: "Bangkok", note: "Phaholyothin Soi 7" },
-            { name: "Ekkamai Bin", area: "Bangkok", note: "Ekkamai 21 community mall" },
-          ].map((l) => (
-            <motion.div
-              key={l.name}
-              whileHover={{ y: -4 }}
-              className="bg-card rounded-3xl p-5 border-2 border-secondary/50 shadow-card flex items-start gap-3"
-            >
-              <div className="size-11 rounded-2xl bg-secondary text-accent grid place-items-center shrink-0">
-                <MapPin className="size-5" />
-              </div>
-              <div className="min-w-0">
-                <p className="font-display font-bold">{l.name}</p>
-                <p className="text-sm text-foreground/60">{l.area}</p>
-                <p className="text-xs text-foreground/50 mt-1">{l.note}</p>
-              </div>
-            </motion.div>
-          ))}
-        </div>
+      <Section
+        eyebrow="ค้นหาตู้"
+        title="เปิด 24 ชม. ตลอดปี"
+        subtitle="เลือกตู้แล้วดูสต็อกก่อนออกจากบ้าน"
+        action={
+          <Link to="/locations" className="bubble-btn-soft text-sm hidden sm:inline-flex">
+            ดูทั้งหมด →
+          </Link>
+        }
+      >
+        {machinesLoading ? (
+          <div className="flex justify-center py-10">
+            <Loader2 className="size-10 animate-spin text-accent" />
+          </div>
+        ) : machines.length > 0 ? (
+          <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-5">
+            {machines.slice(0, 3).map((m, i) => (
+              <MachineCard key={m.id} machine={m} index={i} />
+            ))}
+          </div>
+        ) : (
+          <p className="text-center text-foreground/60 py-6">ยังไม่มีตู้ในระบบ</p>
+        )}
+        <Link to="/locations" className="bubble-btn mt-8 inline-flex sm:hidden justify-center w-full max-w-xs mx-auto">
+          ดูจุดตั้งตู้ทั้งหมด
+        </Link>
       </Section>
 
-      {/* FAQ */}
-      <Section id="faq" eyebrow="Sweet questions" title="FAQ">
+      <Section id="faq" eyebrow="คำถาม" title="คำถามที่พบบ่อย">
         <div className="max-w-3xl mx-auto space-y-3">
           {faqs.map((f, i) => (
             <details
@@ -269,7 +299,12 @@ function HomePage() {
 }
 
 function Section({
-  id, eyebrow, title, subtitle, action, children,
+  id,
+  eyebrow,
+  title,
+  subtitle,
+  action,
+  children,
 }: {
   id?: string;
   eyebrow?: string;
@@ -283,7 +318,9 @@ function Section({
       <div className="mx-auto max-w-7xl">
         <div className="flex items-end justify-between gap-4 mb-8 sm:mb-10">
           <div>
-            {eyebrow && <p className="text-accent font-bold text-sm uppercase tracking-wider">{eyebrow}</p>}
+            {eyebrow && (
+              <p className="text-accent font-bold text-sm uppercase tracking-wider">{eyebrow}</p>
+            )}
             <h2 className="mt-1 font-display font-bold text-3xl sm:text-4xl lg:text-5xl text-balance">{title}</h2>
             {subtitle && <p className="mt-2 text-foreground/70 max-w-xl">{subtitle}</p>}
           </div>

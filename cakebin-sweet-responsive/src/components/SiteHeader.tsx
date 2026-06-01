@@ -5,10 +5,10 @@ import { useState } from "react";
 import mascot from "@/assets/mascot.png";
 
 const links = [
-  { to: "/", label: "Home" },
-  { to: "/cakes", label: "Cakes" },
-  { to: "/locations", label: "Find a Bin" },
-  { to: "/about", label: "Our Story" },
+  { to: "/", label: "หน้าแรก" },
+  { to: "/cakes", label: "เค้กทั้งหมด" },
+  { to: "/locations", label: "ค้นหาตู้" },
+  { to: "/about", label: "เรื่องราวของเรา" },
 ] as const;
 
 export function SiteHeader() {
@@ -19,7 +19,7 @@ export function SiteHeader() {
         <Link to="/" className="flex items-center gap-2 group">
           <motion.img
             src={mascot}
-            alt="Cake Bin mascot"
+            alt="มาสคอต Cake Bin"
             width={48}
             height={48}
             className="size-10 sm:size-12 drop-shadow-[0_4px_10px_rgba(255,92,147,0.35)]"
@@ -44,11 +44,13 @@ export function SiteHeader() {
         </nav>
 
         <div className="hidden md:flex">
-          <Link to="/cakes" className="bubble-btn !py-2.5 !px-5 text-sm">Order Now</Link>
+          <Link to="/cakes" className="bubble-btn !py-2.5 !px-5 text-sm">
+            สั่งเลย
+          </Link>
         </div>
 
         <button
-          aria-label="Toggle menu"
+          aria-label="เปิดเมนู"
           className="md:hidden size-11 grid place-items-center rounded-full bg-secondary text-accent"
           onClick={() => setOpen((v) => !v)}
         >
@@ -74,7 +76,7 @@ export function SiteHeader() {
               </Link>
             ))}
             <Link to="/cakes" onClick={() => setOpen(false)} className="bubble-btn justify-center mt-2">
-              Order Now
+              สั่งเลย
             </Link>
           </div>
         </motion.div>
