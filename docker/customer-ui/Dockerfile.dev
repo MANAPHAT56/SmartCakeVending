@@ -2,10 +2,12 @@ FROM node:22-alpine
 
 WORKDIR /app
 
-COPY customer-ui/package.json customer-ui/package-lock.json* ./
-RUN npm ci
+# ดึงไฟล์เพื่อติดตั้งเซ็ตติ้งพิมพ์คำสั่งก่อน
+COPY cakebin-sweet-responsive/package.json cakebin-sweet-responsive/package-lock.json* ./
+RUN npm install
 
-COPY customer-ui ./
+# ก๊อปปี้ไฟล์ทั้งหมดเข้าไปเป็นโครงตั้งต้นให้คอนเทนเนอร์รู้จักพิกัด
+COPY  cakebin-sweet-responsive/ ./
 
 EXPOSE 5173
 

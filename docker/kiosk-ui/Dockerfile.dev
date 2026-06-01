@@ -2,10 +2,12 @@ FROM node:22-alpine
 
 WORKDIR /app
 
-COPY kiosk-ui/package.json kiosk-ui/package-lock.json* ./
-RUN npm ci
+# ดึงไฟล์เพื่อติดตั้งเซ็ตติ้งพิมพ์คำสั่งก่อน
+COPY sweet-moment-kiosk/package.json sweet-moment-kiosk/package-lock.json* ./
+RUN npm install
 
-COPY kiosk-ui ./
+# ก๊อปปี้ไฟล์ทั้งหมดเข้าไปเป็นโครงตั้งต้นให้คอนเทนเนอร์รู้จักพิกัด
+COPY  sweet-moment-kiosk/ ./
 
 EXPOSE 5173
 

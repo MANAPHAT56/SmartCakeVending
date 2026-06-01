@@ -1,21 +1,4 @@
-/**
- * ProductGrid.jsx
- *
- * Breakpoints:
- *  - มือถือ portrait  (≤599px)   → 2 คอลัมน์, scroll ได้
- *  - 5×7" / landscape (600–999px) → 2 คอลัมน์, scroll ได้
- *  - Tablet           (1000–1199px)→ 3 คอลัมน์
- *  - Kiosk 1080×1920              → 3 คอลัมน์, 4 rows เต็มหน้าจอ
- *
- * Pagination:
- *  - ถ้า slots > 6 และจอ ≤ 999px → แสดง 6 ต่อหน้า + ปุ่ม prev/next
- *  - kiosk / desktop              → แสดงทั้งหมด (grid เลื่อนได้อยู่แล้ว)
- *
- * แก้ 480×800 portrait:
- *  - grid-auto-rows ใช้ minmax(180px, 38vw) แทน minmax(0,1fr)
- *    เพื่อให้ card มีความสูงที่ชัดเจนและ info bar ไม่ถูกตัด
- *  - gap min 8px → 10px
- */
+
 import { useState } from 'react';
 import ProductCard from './ProductCard';
 

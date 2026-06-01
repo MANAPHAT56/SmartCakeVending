@@ -74,8 +74,8 @@ services:
     ports:
       - "${KIOSK_PORT:-5173}:5173"
     volumes:
-      - ./kiosk-ui:/app
-      - kiosk_dev_node_modules:/app/node_modules
+      - ./sweet-moment-kiosk:/app
+      - kiosk_dev_node_modules6:/app/node_modules
     depends_on:
       - backend
   customer-ui:
@@ -90,7 +90,7 @@ services:
     ports:
       - "${CUSTOMER_PORT:-5175}:5173"
     volumes:
-      - ./customer-ui:/app
+      - ./cakebin-sweet-responsive:/app
       - customer_dev_node_modules1:/app/node_modules
     depends_on:
       - backend
@@ -144,6 +144,6 @@ volumes:
   mysql_dev_data:
   mosquitto_dev_data:
   backend_dev_node_modules:
-  kiosk_dev_node_modules:
+  kiosk_dev_node_modules6:
   admin_dev_node_modules:
   customer_dev_node_modules1:
