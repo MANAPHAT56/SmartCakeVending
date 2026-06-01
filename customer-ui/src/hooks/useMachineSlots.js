@@ -4,9 +4,9 @@ import { fetchMachineSlots } from '../api/client';
 const REFRESH_MS = Number.parseInt(import.meta.env.VITE_REFRESH_MS ?? '30000', 10);
 
 export function useMachineSlots(machineId) {
-  const [data, setData] = useState(null);
+  const [data,    setData]    = useState(null);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
+  const [error,   setError]   = useState(null);
 
   const load = useCallback(async () => {
     try {
