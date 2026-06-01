@@ -91,7 +91,7 @@ services:
       - "${CUSTOMER_PORT:-5175}:5173"
     volumes:
       - ./cakebin-sweet-responsive:/app
-      - customer_dev_node_modules1:/app/node_modules
+      - customer_dev_node_modules2:/app/node_modules
     depends_on:
       - backend
   admin-dashboard:
@@ -146,4 +146,4 @@ volumes:
   backend_dev_node_modules:
   kiosk_dev_node_modules6:
   admin_dev_node_modules:
-  customer_dev_node_modules1:
+  customer_dev_node_modules2:
