@@ -1,6 +1,6 @@
 import { useEffect, useState, useRef } from 'react';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { fetchProducts, deleteProduct, restoreProduct, createProduct, updateProduct, uploadFileToS3 } from '../api/adminApi';
+import Navbar from './Navbar';
 
 // ─── Edit / Create Modal ──────────────────────────────────────────────────────
 function formatMoney(value) {
@@ -306,80 +306,75 @@ function ProductCard({ product, onEdit, onDelete, onRestore }) {
 
 // ─── Main Dashboard ───────────────────────────────────────────────────────────
 export default function ProductDashboard() {
-  const queryClient = useQueryClient();
-  const [search, setSearch] = useState('');
-  const [debouncedSearch, setDebouncedSearch] = useState('');
-  const [page, setPage] = useState(1);
+  const [products,    setProducts]    = useState([]);
+  const [loading,     setLoading]     = useState(true);
+  const [error,       setError]       = useState(null);
+  const [search,      setSearch]      = useState('');
+  const [page,        setPage]        = useState(1);
+  const [meta,        setMeta]        = useState({ totalPages: 1, total: 0, limit: 12 });
   const [showDeleted, setShowDeleted] = useState(false);
   const [sortBy, setSortBy] = useState('created_at');
   const [sortOrder, setSortOrder] = useState('desc');
-  const [modal, setModal] = useState(null); // null | 'create' | product-object
-  const [actionError, setActionError] = useState(null);
+  const [modal,       setModal]       = useState(null); // null | 'create' | product-object
+
+  const loadProducts = async (currentPage, searchQuery, includeDeleted, sort, order) => {
+    try {
+      setLoading(true);
+      setError(null);
+      const result = await fetchProducts(currentPage, 12, searchQuery, includeDeleted, {
+        sortBy: sort,
+        sortOrder: order,
+      });
+      setProducts(result.data ?? []);
+      setMeta(result.meta ?? { totalPages: 1, total: 0, limit: 12 });
+    } catch (err) {
+      setError(err.message || 'เกิดข้อผิดพลาดในการโหลดข้อมูลสินค้า');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // โหลดเมื่อ page หรือ showDeleted เปลี่ยน
+  useEffect(() => {
+    loadProducts(page, search, showDeleted, sortBy, sortOrder);
+  }, [page, showDeleted, sortBy, sortOrder]);
 
   useEffect(() => {
-    const timer = setTimeout(() => setDebouncedSearch(search), 500);
+    const timer = setTimeout(() => {
+      setPage(1);
+      loadProducts(1, search, showDeleted, sortBy, sortOrder);
+    }, 500);
     return () => clearTimeout(timer);
   }, [search]);
-
-  const queryKey = [
-    'products',
-    page,
-    debouncedSearch,
-    showDeleted,
-    sortBy,
-    sortOrder,
-  ];
-
-  const {
-    data,
-    error: queryError,
-    isLoading,
-    isFetching,
-  } = useQuery(
-    queryKey,
-    () => fetchProducts(page, 12, debouncedSearch, showDeleted, {
-      sortBy,
-      sortOrder,
-    }),
-    {
-      keepPreviousData: true,
-      staleTime: 1000 * 60,
-      retry: 1,
-    },
-  );
-
-  const products = data?.data ?? [];
-  const meta = data?.meta ?? { totalPages: 1, total: 0, limit: 12 };
 
   const handleDelete = async (id) => {
     if (!window.confirm('ต้องการลบสินค้าชิ้นนี้ใช่หรือไม่?\n(ประวัติธุรกรรมจะยังคงอยู่ครบถ้วน)')) return;
     try {
-      setActionError(null);
       await deleteProduct(id);
-      await queryClient.invalidateQueries({ queryKey: ['products'] });
+      loadProducts(page, search, showDeleted, sortBy, sortOrder);
     } catch (err) {
-      setActionError(err.message);
+      alert('ลบสินค้าไม่สำเร็จ: ' + err.message);
     }
   };
 
   const handleRestore = async (id) => {
     if (!window.confirm('ต้องการกู้คืนสินค้าชิ้นนี้ใช่หรือไม่?')) return;
     try {
-      setActionError(null);
       await restoreProduct(id);
-      await queryClient.invalidateQueries({ queryKey: ['products'] });
+      loadProducts(page, search, showDeleted, sortBy, sortOrder);
     } catch (err) {
-      setActionError(err.message);
+      alert('กู้คืนสินค้าไม่สำเร็จ: ' + err.message);
     }
   };
 
-  const handleModalSaved = async () => {
+  const handleModalSaved = () => {
     setModal(null);
-    await queryClient.invalidateQueries({ queryKey: ['products'] });
+    loadProducts(page, search, showDeleted, sortBy, sortOrder);
   };
 
   return (
     <div className="min-h-screen cb-page-bg">
+      <Navbar />
 
       {/* Modal */}
       {modal !== null && (
@@ -474,12 +469,8 @@ export default function ProductDashboard() {
           </div>
         )}
 
-        {isFetching && !isLoading && (
-          <div className="mb-4 rounded-xl bg-cb-bg-soft px-4 py-2 text-xs text-cb-ink-soft">กำลังอัปเดตรายการ...</div>
-        )}
-
         {/* Loading skeleton */}
-        {isLoading && (
+        {loading && (
           <div className="grid gap-3 grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-4 xl:grid-cols-5">
             {[...Array(8)].map((_, i) => (
               <div key={i} className="h-56 animate-pulse rounded-xl bg-white border border-cb-secondary/40" />
@@ -488,12 +479,12 @@ export default function ProductDashboard() {
         )}
 
         {/* Error */}
-        {(queryError || actionError) && !isLoading && (
-          <div className="rounded-xl bg-red-50 p-4 text-sm text-red-700 border border-red-100">{queryError?.message ?? actionError}</div>
+        {error && !loading && (
+          <div className="rounded-xl bg-red-50 p-4 text-sm text-red-700 border border-red-100">{error}</div>
         )}
 
         {/* Empty state */}
-        {!isLoading && !queryError && products.length === 0 && (
+        {!loading && !error && products.length === 0 && (
           <div className="flex flex-col items-center justify-center gap-3 rounded-2xl border border-dashed border-cb-secondary/60 bg-white/85 backdrop-blur py-20 text-center">
             <svg className="h-12 w-12 text-slate-200" fill="none" viewBox="0 0 24 24" stroke="currentColor">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1}
@@ -510,7 +501,7 @@ export default function ProductDashboard() {
         )}
 
         {/* Product grid — 2 col mobile, 3 col sm, 4 col md+, 5 col xl */}
-        {!isLoading && !queryError && products.length > 0 && (
+        {!loading && !error && products.length > 0 && (
           <>
             <div className="grid gap-3 grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5">
               {products.map((product) => (

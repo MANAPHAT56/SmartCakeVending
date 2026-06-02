@@ -1,9 +1,9 @@
-import { useEffect, useState } from 'react';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useCallback, useEffect, useState } from 'react';
 import { Plus, Search } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { deleteMachine, fetchMachines, restoreMachine } from '../api/adminApi';
 import { useAdminStream } from '../hooks/useAdminStream';
+import Navbar from '../components/Navbar';
 import MachineCard from '../components/machines/MachineCard';
 import { sseMachineKey } from '../utils/machineRef';
 
@@ -19,45 +19,40 @@ const DEFAULT_FILTERS = {
 
 export default function MachineListPage() {
   const navigate = useNavigate();
-  const queryClient = useQueryClient();
   const [filters, setFilters] = useState(DEFAULT_FILTERS);
   const [page, setPage] = useState(1);
   const [limit, setLimit] = useState(12);
+  const [machines, setMachines] = useState([]);
+  const [pagination, setPagination] = useState({ page: 1, limit: 12, total: 0, totalPages: 1 });
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
   const [liveStatus, setLiveStatus] = useState({});
 
-  const { data, error, isLoading, isFetching } = useQuery(
-    [
-      'machines',
-      page,
-      limit,
-      filters.search,
-      filters.province,
-      filters.status,
-      filters.connectionStatus,
-      filters.sortBy,
-      filters.sortOrder,
-      filters.include_deleted,
-    ],
-    () => fetchMachines({
-      page,
-      limit,
-      search: filters.search,
-      province: filters.province,
-      status: filters.status,
-      connectionStatus: filters.connectionStatus,
-      sortBy: filters.sortBy,
-      sortOrder: filters.sortOrder,
-      include_deleted: filters.include_deleted ? 'true' : '',
-    }),
-    {
-      keepPreviousData: true,
-      staleTime: 1000 * 60,
-      retry: 1,
-    },
-  );
+  const load = useCallback(async () => {
+    try {
+      setLoading(true);
+      setError(null);
+      const result = await fetchMachines({
+        page,
+        limit,
+        search: filters.search,
+        province: filters.province,
+        status: filters.status,
+        connectionStatus: filters.connectionStatus,
+        sortBy: filters.sortBy,
+        sortOrder: filters.sortOrder,
+        include_deleted: filters.include_deleted ? 'true' : '',
+      });
+      setMachines(result.data ?? result.machines ?? []);
+      setPagination(result.pagination ?? { page, limit, total: 0, totalPages: 1 });
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setLoading(false);
+    }
+  }, [filters, page, limit]);
 
-  const machines = data?.data ?? data?.machines ?? [];
-  const pagination = data?.pagination ?? { page, limit, total: 0, totalPages: 1 };
+  useEffect(() => { load(); }, [load]);
 
   useAdminStream((event) => {
     const key = sseMachineKey(event);
@@ -82,16 +77,17 @@ export default function MachineListPage() {
   async function handleDelete(machine) {
     if (!confirm(`Delete ${machine.name}?`)) return;
     await deleteMachine(machine.machine_uuid);
-    await queryClient.invalidateQueries({ queryKey: ['machines'] });
+    await load();
   }
 
   async function handleRestore(machine) {
     await restoreMachine(machine.machine_uuid);
-    await queryClient.invalidateQueries({ queryKey: ['machines'] });
+    await load();
   }
 
   return (
     <div className="min-h-screen cb-page-bg">
+      <Navbar />
       <header className="border-b border-cb-secondary/60 bg-white/85 px-4 py-5 backdrop-blur sm:px-6">
         <div className="mx-auto flex max-w-7xl flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <div>
@@ -146,10 +142,9 @@ export default function MachineListPage() {
 
       <main className="mx-auto max-w-7xl p-4 pb-24 sm:p-6 sm:pb-24">
         {error && <div className="rounded-lg bg-red-50 p-4 text-sm text-red-700 ring-1 ring-red-200">{error}</div>}
-        {isFetching && !isLoading && <p className="mb-4 text-xs text-cb-ink-soft">กำลังอัปเดตรายการ...</p>}
-        {isLoading && <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{Array.from({ length: 6 }).map((_, i) => <div key={i} className="h-64 animate-pulse rounded-lg bg-cb-secondary" />)}</div>}
-        {!isLoading && !error && machines.length === 0 && <div className="rounded-lg border border-cb-secondary bg-white p-8 text-center text-cb-ink-soft">No machines found.</div>}
-        {!isLoading && !error && machines.length > 0 && (
+        {loading && <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{Array.from({ length: 6 }).map((_, i) => <div key={i} className="h-64 animate-pulse rounded-lg bg-cb-secondary" />)}</div>}
+        {!loading && !error && machines.length === 0 && <div className="rounded-lg border border-cb-secondary bg-white p-8 text-center text-cb-ink-soft">No machines found.</div>}
+        {!loading && !error && machines.length > 0 && (
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {machines.map((machine) => (
               <MachineCard

@@ -3,6 +3,7 @@
 // สมมติว่า path ของ router คือ /transactions
 
 import { useEffect, useState, useCallback, useMemo } from 'react';
+import Navbar from '../components/Navbar';
 import { getTransactions } from '../api/adminApi';
 
 // ---- Helpers ------------------------------------------------------------
@@ -365,6 +366,7 @@ export default function TransactionsPage() {
 
   return (
     <div className="min-h-screen cb-page-bg">
+      <Navbar />
 
       {/* Header */}
       <header className="border-b border-cb-secondary/60 bg-white/85 backdrop-blur px-4 py-4 sm:px-6 sm:py-5">

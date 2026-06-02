@@ -1,5 +1,6 @@
 import { useEffect, useState, useCallback, useRef } from 'react';
 import { fetchAdminLogs, fetchMachines } from '../api/adminApi';
+import Navbar from './Navbar';
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
@@ -418,6 +419,7 @@ export default function AdminLogs() {
 
   return (
     <div className="min-h-screen cb-page-bg">
+      <Navbar />
 
       {/* Header */}
       <header className="border-b border-cb-secondary/60 bg-white/85 backdrop-blur px-4 py-4 sm:px-6 sm:py-5">
