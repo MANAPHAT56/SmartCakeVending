@@ -4,7 +4,7 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { fetchMachineSlots, openSlotApi, updateMachineStatusApi } from '../api/adminApi';
 import { useMachineStream } from '../hooks/useMachineStream';
 import SlotEditForm from './SlotEditForm';
-import Navbar from '../components/Navbar'; // ← เพิ่ม
+import Navbar from '../components/Navbar';
 
 // ---- Helpers ------------------------------------------------------------
 
@@ -70,28 +70,26 @@ export default function MachineDashboard({ embedded = false }) {
     setOpeningSlot(false);
   }, [selectedSlotNumber]);
 
- useMachineStream(machineUuid, (event) => {
-  if (event.type === 'machine_status' || event.type === 'connection_status') {
-    if (event.connectionStatus) setLiveConnection(event.connectionStatus);
-    if (event.operationalState)  setLiveOperational(event.operationalState);
-  }
+  useMachineStream(machineUuid, (event) => {
+    if (event.type === 'machine_status' || event.type === 'connection_status') {
+      if (event.connectionStatus) setLiveConnection(event.connectionStatus);
+      if (event.operationalState)  setLiveOperational(event.operationalState);
+    }
 
-  // ── เพิ่มตรงนี้ ──
-  if (event.type === 'stock_update') {
-    setData((prev) => {
-      if (!prev) return prev;
-      return {
-        ...prev,
-        slots: prev.slots.map((s) =>
-          s.slot_number === event.slotNumber
-            ? { ...s, stock_quantity: event.stock }
-            : s
-        ),
-      };
-    });
-  }
-  // ─────────────────
-});
+    if (event.type === 'stock_update') {
+      setData((prev) => {
+        if (!prev) return prev;
+        return {
+          ...prev,
+          slots: prev.slots.map((s) =>
+            s.slot_number === event.slotNumber
+              ? { ...s, stock_quantity: event.stock }
+              : s
+          ),
+        };
+      });
+    }
+  });
 
   const handleToggleStatusClick = () => setShowStatusModal(true);
 
@@ -134,9 +132,9 @@ export default function MachineDashboard({ embedded = false }) {
 
   return (
     <div className={embedded ? "" : "min-h-screen cb-page-bg"}>
-      {/* ← Navbar เพิ่มตรงนี้ */}
       {!embedded && <Navbar />}
 
+      {/* Header สำหรับหน้าปกติ (ไม่แสดงเมื่อ embedded) */}
       {!embedded && <header className="border-b border-cb-secondary/60 bg-white/85 backdrop-blur px-6 py-5">
         <button
           type="button"
@@ -200,7 +198,7 @@ export default function MachineDashboard({ embedded = false }) {
                 : 'cb-btn cb-btn-primary hover:bg-indigo-700'
             }`}
           >
-            {managingSlots ? 'ปิดการจัดการ' : '🛒 จัดการสินค้า'}
+            {managingSlots ? '🔒 ปิดการจัดการ' : '🛒 จัดการสินค้า'}
           </button>
         </div>
       </header>}
@@ -213,43 +211,59 @@ export default function MachineDashboard({ embedded = false }) {
           </h2>
           <div className="grid grid-cols-3 gap-2">
             {Array.from({ length: 12 }, (_, i) => i + 1).map((num) => {
-  const slot = data?.slots?.find((s) => s.slot_number === num);
-  const isRegistered = Boolean(slot?.product);
-  const hasStock     = isRegistered && (slot?.stock_quantity ?? 0) > 0;
-  return (
-    <button
-      key={num}
-      type="button"
-      onClick={() => setSelectedSlotNumber(num)}
-      className={`rounded-lg border px-2 py-3 text-sm font-semibold ${
-        selectedSlotNumber === num
-          ? 'border-indigo-500 bg-indigo-50 text-cb-primary-deep'
-          : 'border-slate-200 text-cb-ink hover:bg-cb-bg-soft'
-      }`}
-    >
-      {num}
-      {/* บรรทัด 1: ลงทะเบียน */}
-      <span className={`mt-1 block text-xs font-normal ${
-        isRegistered ? 'text-emerald-600' : 'text-cb-ink-faint'
-      }`}>
-        {isRegistered ? 'ลงทะเบียนแล้ว' : 'ยังไม่ลงทะเบียน'}
-      </span>
-      {/* บรรทัด 2: สต็อก (แสดงเฉพาะช่องที่ลงทะเบียนแล้ว) */}
-      {isRegistered && (
-        <span className={`block text-xs font-normal ${
-          hasStock ? 'text-blue-600' : 'text-red-400'
-        }`}>
-          {hasStock ? 'มีสต็อก' : 'หมดสต็อก'}
-        </span>
-      )}
-    </button>
-  );
-})}
+              const slot = data?.slots?.find((s) => s.slot_number === num);
+              const isRegistered = Boolean(slot?.product);
+              const hasStock     = isRegistered && (slot?.stock_quantity ?? 0) > 0;
+              return (
+                <button
+                  key={num}
+                  type="button"
+                  onClick={() => setSelectedSlotNumber(num)}
+                  className={`rounded-lg border px-2 py-3 text-sm font-semibold ${
+                    selectedSlotNumber === num
+                      ? 'border-indigo-500 bg-indigo-50 text-cb-primary-deep'
+                      : 'border-slate-200 text-cb-ink hover:bg-cb-bg-soft'
+                  }`}
+                >
+                  {num}
+                  <span className={`mt-1 block text-xs font-normal ${
+                    isRegistered ? 'text-emerald-600' : 'text-cb-ink-faint'
+                  }`}>
+                    {isRegistered ? 'ลงทะเบียนแล้ว' : 'ยังไม่ลงทะเบียน'}
+                  </span>
+                  {isRegistered && (
+                    <span className={`block text-xs font-normal ${
+                      hasStock ? 'text-blue-600' : 'text-red-400'
+                    }`}>
+                      {hasStock ? 'มีสต็อก' : 'หมดสต็อก'}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
           </div>
         </aside>
 
         {/* Main content */}
-        <section>
+        <section className="space-y-4">
+          
+          {/* ส่วนนี้จะแสดงปุ่มจัดการสินค้า เมื่อแสดงผลแบบฝังในแท็บ */}
+          {embedded && !loading && !error && (
+            <div className="flex justify-end mb-2">
+              <button
+                type="button"
+                onClick={() => setManagingSlots((v) => !v)}
+                className={`rounded-lg px-4 py-2 text-sm font-semibold transition whitespace-nowrap ${
+                  managingSlots
+                    ? 'bg-cb-secondary text-cb-ink'
+                    : 'cb-btn cb-btn-primary hover:bg-indigo-700'
+                }`}
+              >
+                {managingSlots ? '🔒 ปิดการจัดการสต็อก' : '🛒 จัดการสินค้าในช่องนี้'}
+              </button>
+            </div>
+          )}
+
           {loading && <p className="text-cb-ink-soft">กำลังโหลด...</p>}
           {error && (
             <div className="rounded-lg bg-red-50 p-4 text-red-700">
@@ -355,6 +369,7 @@ export default function MachineDashboard({ embedded = false }) {
         </section>
       </main>
 
+      {/* Modal สถานะตู้ */}
       {showStatusModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 backdrop-blur-sm">
           <div className="w-full max-w-sm overflow-hidden rounded-2xl bg-white shadow-2xl">
