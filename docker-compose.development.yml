@@ -128,7 +128,7 @@ services:
       - "${ADMIN_PORT:-5174}:5174"
     volumes:
       - ./admin-dashboard:/app
-      - admin_dev_node_modules2:/app/node_modules
+      - admin_dev_node_modules1:/app/node_modules
     depends_on:
       - backend
 
@@ -165,5 +165,5 @@ volumes:
   mosquitto_dev_data:
   backend_dev_node_modules:
   kiosk_dev_node_modules7:
-  admin_dev_node_modules2:
+  admin_dev_node_modules1:
   customer_dev_node_modules3:
