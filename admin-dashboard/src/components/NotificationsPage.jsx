@@ -9,7 +9,6 @@ import {
 } from '../api/adminApi';
 
 import { useAdminStream } from '../hooks/useAdminStream';
-import Navbar from './Navbar';
 
 // ─────────────────────────────────────────────────────────────
 // Helpers
@@ -685,7 +684,6 @@ export default function NotificationsPage() {
           'linear-gradient(to bottom, var(--color-background-secondary), var(--color-background-tertiary))',
       }}
     >
-      <Navbar />
 
       {/* Header */}
 

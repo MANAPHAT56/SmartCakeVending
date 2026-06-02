@@ -3,7 +3,6 @@ import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { fetchMachines } from '../api/adminApi';
 import { useAdminStream } from '../hooks/useAdminStream';
-import Navbar from './Navbar';
 import { machinePath, sseMachineKey } from '../utils/machineRef';
 
 // ---- Helpers ------------------------------------------------------------
@@ -281,7 +280,6 @@ export default function AdminDashboard() {
 
   return (
     <div className="min-h-screen cb-page-bg">
-      <Navbar />
 
       {/* Header */}
       <header className="border-b border-cb-secondary/60 bg-white/85 backdrop-blur px-4 py-4 sm:px-6 sm:py-5">

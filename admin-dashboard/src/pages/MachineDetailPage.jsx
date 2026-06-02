@@ -1,9 +1,9 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Edit } from 'lucide-react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { fetchAdminLogs, fetchMachine } from '../api/adminApi';
 import { useMachineStream } from '../hooks/useMachineStream';
-import Navbar from '../components/Navbar';
 import MachineDashboard from '../components/MachineDashBoard';
 
 const TABS = ['Overview', 'Slots', 'Telemetry', 'Sales', 'Logs'];
@@ -40,36 +40,43 @@ function FieldGrid({ items }) {
 export default function MachineDetailPage() {
   const { machineUuid } = useParams();
   const navigate = useNavigate();
-  const [machine, setMachine] = useState(null);
+  const queryClient = useQueryClient();
   const [activeTab, setActiveTab] = useState('Overview');
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
-  const [logs, setLogs] = useState([]);
 
-  const load = useCallback(async () => {
-    try {
-      setLoading(true);
-      setError(null);
-      setMachine(await fetchMachine(machineUuid, { includeDeleted: true }));
-    } catch (err) {
-      setError(err.message);
-    } finally {
-      setLoading(false);
-    }
-  }, [machineUuid]);
+  const {
+    data: machine,
+    error,
+    isLoading,
+  } = useQuery(
+    ['machine', machineUuid],
+    () => fetchMachine(machineUuid, { includeDeleted: true }),
+    {
+      keepPreviousData: true,
+      staleTime: 1000 * 60,
+      retry: 1,
+    },
+  );
 
-  useEffect(() => { load(); }, [load]);
+  const {
+    data: logData,
+    isLoading: logsLoading,
+  } = useQuery(
+    ['machineLogs', machineUuid],
+    () => fetchAdminLogs({ machineUuid, limit: 20 }),
+    {
+      enabled: activeTab === 'Logs',
+      keepPreviousData: true,
+      staleTime: 1000 * 60,
+      retry: 1,
+    },
+  );
 
-  useEffect(() => {
-    if (activeTab !== 'Logs') return;
-    fetchAdminLogs({ machineUuid, limit: 20 })
-      .then((result) => setLogs(result.logs ?? []))
-      .catch(() => setLogs([]));
-  }, [activeTab, machineUuid]);
+  const logs = logData?.logs ?? [];
 
   useMachineStream(machineUuid, (event) => {
     if (event.type !== 'machine_status' && event.type !== 'connection_status') return;
-    setMachine((prev) => {
+
+    queryClient.setQueryData(['machine', machineUuid], (prev) => {
       if (!prev) return prev;
       return {
         ...prev,
@@ -117,7 +124,6 @@ export default function MachineDetailPage() {
 
   return (
     <div className="min-h-screen cb-page-bg">
-      <Navbar />
       <header className="border-b border-cb-secondary/60 bg-white/85 px-4 py-5 backdrop-blur sm:px-6">
         <div className="mx-auto flex max-w-7xl flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <div>
@@ -133,9 +139,9 @@ export default function MachineDetailPage() {
       </header>
 
       <main className="mx-auto max-w-7xl p-4 pb-24 sm:p-6 sm:pb-24">
-        {error && <div className="rounded-lg bg-red-50 p-4 text-sm text-red-700 ring-1 ring-red-200">{error}</div>}
-        {loading && <div className="h-72 animate-pulse rounded-lg bg-cb-secondary" />}
-        {!loading && machine && (
+        {error && <div className="rounded-lg bg-red-50 p-4 text-sm text-red-700 ring-1 ring-red-200">{error.message ?? 'เกิดข้อผิดพลาด'}</div>}
+        {isLoading && <div className="h-72 animate-pulse rounded-lg bg-cb-secondary" />}
+        {!isLoading && machine && (
           <>
             <div className="mb-5 flex gap-2 overflow-x-auto border-b border-cb-secondary">
               {TABS.map((tab) => (
