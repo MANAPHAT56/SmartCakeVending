@@ -61,6 +61,20 @@ model Machine {
   connectionStatus MachineConnectionStatus @default(OFFLINE) @map("connection_status")
   operationalState MachineOperationalState @default(IDLE)    @map("operational_state")
   lastSeenAt       DateTime?               @map("last_seen_at")
+  salesCount       Int                     @default(0)       @map("sales_count")
+  totalRevenue     Decimal                 @default(0)       @map("total_revenue") @db.Decimal(12, 2)
+  lastTransactionAt DateTime?              @map("last_transaction_at")
+  firmwareVersion  String?                 @map("firmware_version") @db.VarChar(100)
+  hardwareVersion  String?                 @map("hardware_version") @db.VarChar(100)
+  restartCount     Int                     @default(0)       @map("restart_count")
+  rssi             Int?
+  freeHeap         Int?                    @map("free_heap")
+  uptimeSeconds    Int?                    @map("uptime_seconds")
+  carrier          String?                 @db.VarChar(100)
+  signalType       String?                 @map("signal_type") @db.VarChar(50)
+  latitude         Decimal?                @db.Decimal(10, 7)
+  longitude        Decimal?                @db.Decimal(10, 7)
+  province         String?                 @db.VarChar(100)
   createdAt        DateTime                @default(now())   @map("created_at")
   updatedAt        DateTime                @updatedAt        @map("updated_at")
 
@@ -68,6 +82,9 @@ model Machine {
   transactions  Transaction[]
   notifications Notification[]
   adminLogs     AdminLog[]      // 👈 เพิ่มบรรทัดนี้เพื่อผูกกับตารางประวัติ
+  @@index([salesCount])
+  @@index([totalRevenue])
+  @@index([lastTransactionAt])
   @@map("machines")
 }
 

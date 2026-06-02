@@ -6,6 +6,7 @@ import { authenticateToken, requireAdmin } from '../middleware/authMiddleware.js
 const router = express.Router();
 
 router.get('/', productController.getAll);
+router.get('/best-sellers', productController.getBestSellers);
 router.get('/:id', productController.getById);
 router.post('/', authenticateToken, requireAdmin, productController.create);
 router.put('/:id', authenticateToken, requireAdmin, productController.update);

@@ -1,11 +1,18 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
-import { Search, Loader2, RefreshCw } from "lucide-react";
+import { ChevronLeft, ChevronRight, Loader2, RefreshCw, Search } from "lucide-react";
 import { SiteHeader } from "@/components/SiteHeader";
 import { SiteFooter } from "@/components/SiteFooter";
 import { CakeCard } from "@/components/CakeCard";
 import { useProducts } from "@/hooks/useProducts";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 
 export const Route = createFileRoute("/cakes/")({
   head: () => ({
@@ -22,21 +29,56 @@ export const Route = createFileRoute("/cakes/")({
   component: CakesPage,
 });
 
+const PAGE_SIZE = 10;
+
+const sortOptions = {
+  newest: { sortBy: "created_at", sortOrder: "desc" as const, label: "ใหม่สุด" },
+  best: { sortBy: "sales_count", sortOrder: "desc" as const, label: "ขายดีสุด" },
+  price_asc: { sortBy: "price", sortOrder: "asc" as const, label: "ราคาต่ำ -> สูง" },
+  price_desc: { sortBy: "price", sortOrder: "desc" as const, label: "ราคาสูง -> ต่ำ" },
+};
+
+type SortKey = keyof typeof sortOptions;
+
+function getVisiblePages(currentPage: number, totalPages: number) {
+  const maxButtons = 5;
+  const pageCount = Math.min(totalPages, maxButtons);
+  const start = Math.min(
+    Math.max(currentPage - Math.floor(maxButtons / 2), 1),
+    Math.max(totalPages - maxButtons + 1, 1),
+  );
+
+  return Array.from({ length: pageCount }, (_, index) => start + index);
+}
+
 function CakesPage() {
   const [q, setQ] = useState("");
   const [search, setSearch] = useState("");
-  const { cakes, loading, error, reload } = useProducts(search);
+  const [page, setPage] = useState(1);
+  const [sortKey, setSortKey] = useState<SortKey>("newest");
+  const sort = sortOptions[sortKey];
+  const { cakes, meta, loading, error, reload } = useProducts({
+    page,
+    limit: PAGE_SIZE,
+    search,
+    sortBy: sort.sortBy,
+    sortOrder: sort.sortOrder,
+  });
+  const total = meta?.total ?? 0;
+  const totalPages = Math.max(meta?.totalPages ?? 1, 1);
+  const firstItem = total === 0 ? 0 : (page - 1) * PAGE_SIZE + 1;
+  const lastItem = Math.min(page * PAGE_SIZE, total);
+  const pageNumbers = getVisiblePages(page, totalPages);
 
-  const filtered = useMemo(() => {
-    if (!q.trim()) return cakes;
-    const term = q.toLowerCase();
-    return cakes.filter(
-      (c) =>
-        c.name.toLowerCase().includes(term) ||
-        c.tagline.toLowerCase().includes(term) ||
-        c.description.toLowerCase().includes(term),
-    );
-  }, [cakes, q]);
+  useEffect(() => {
+    if (meta?.totalPages && page > meta.totalPages) {
+      setPage(meta.totalPages);
+    }
+  }, [meta?.totalPages, page]);
+
+  const goToPage = (nextPage: number) => {
+    setPage(Math.min(Math.max(nextPage, 1), totalPages));
+  };
 
   return (
     <>
@@ -65,6 +107,7 @@ function CakesPage() {
             onSubmit={(e) => {
               e.preventDefault();
               setSearch(q.trim());
+              setPage(1);
             }}
           >
             <label className="relative block">
@@ -79,6 +122,35 @@ function CakesPage() {
             </label>
           </form>
 
+          <div className="mt-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+            <p className="text-sm font-medium text-foreground/60">
+              {total > 0
+                ? `แสดง ${firstItem}-${lastItem} จาก ${total} รายการ`
+                : "ยังไม่มีสินค้าให้แสดง"}
+            </p>
+            <div className="flex items-center gap-3">
+              <span className="text-sm font-bold text-foreground/60">เรียงตาม</span>
+              <Select
+                value={sortKey}
+                onValueChange={(value) => {
+                  setSortKey(value as SortKey);
+                  setPage(1);
+                }}
+              >
+                <SelectTrigger className="h-11 w-[180px] rounded-full border-2 border-secondary bg-card font-bold">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {Object.entries(sortOptions).map(([key, option]) => (
+                    <SelectItem key={key} value={key}>
+                      {option.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+
           {loading && cakes.length === 0 ? (
             <div className="mt-16 flex flex-col items-center gap-3 text-foreground/60">
               <Loader2 className="size-10 animate-spin text-accent" />
@@ -87,12 +159,50 @@ function CakesPage() {
           ) : (
             <>
               <div className="mt-8 sm:mt-10 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4 sm:gap-6">
-                {filtered.map((c, i) => (
+                {cakes.map((c, i) => (
                   <CakeCard key={c.id} cake={c} index={i} />
                 ))}
               </div>
-              {filtered.length === 0 && !loading && (
+              {cakes.length === 0 && !loading && (
                 <p className="text-center text-foreground/60 mt-16">ไม่พบเค้กที่ค้นหา ลองคำอื่นดูนะ 🍓</p>
+              )}
+              {totalPages > 1 && (
+                <nav className="mt-10 flex flex-wrap items-center justify-center gap-2" aria-label="Product pagination">
+                  <button
+                    type="button"
+                    onClick={() => goToPage(page - 1)}
+                    disabled={page <= 1 || loading}
+                    className="inline-flex size-10 items-center justify-center rounded-full border-2 border-secondary bg-card text-foreground transition hover:border-primary disabled:cursor-not-allowed disabled:opacity-40"
+                    aria-label="Previous page"
+                  >
+                    <ChevronLeft className="size-4" />
+                  </button>
+                  {pageNumbers.map((pageNumber) => (
+                    <button
+                      key={pageNumber}
+                      type="button"
+                      onClick={() => goToPage(pageNumber)}
+                      disabled={loading}
+                      className={
+                        pageNumber === page
+                          ? "inline-flex size-10 items-center justify-center rounded-full bg-primary font-bold text-primary-foreground shadow-bubble disabled:opacity-70"
+                          : "inline-flex size-10 items-center justify-center rounded-full border-2 border-secondary bg-card font-bold text-foreground transition hover:border-primary disabled:cursor-not-allowed disabled:opacity-40"
+                      }
+                      aria-current={pageNumber === page ? "page" : undefined}
+                    >
+                      {pageNumber}
+                    </button>
+                  ))}
+                  <button
+                    type="button"
+                    onClick={() => goToPage(page + 1)}
+                    disabled={page >= totalPages || loading}
+                    className="inline-flex size-10 items-center justify-center rounded-full border-2 border-secondary bg-card text-foreground transition hover:border-primary disabled:cursor-not-allowed disabled:opacity-40"
+                    aria-label="Next page"
+                  >
+                    <ChevronRight className="size-4" />
+                  </button>
+                </nav>
               )}
             </>
           )}

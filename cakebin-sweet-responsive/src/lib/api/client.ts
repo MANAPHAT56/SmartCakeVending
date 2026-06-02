@@ -32,7 +32,13 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   return payload.data as T;
 }
 
-export function fetchProducts(params?: { page?: number; limit?: number; search?: string }) {
+export function fetchProducts(params?: {
+  page?: number;
+  limit?: number;
+  search?: string;
+  sort_by?: string;
+  sort_order?: "asc" | "desc";
+}) {
   const page = params?.page ?? 1;
   const limit = params?.limit ?? 100;
   const search = params?.search?.trim();
@@ -41,8 +47,18 @@ export function fetchProducts(params?: { page?: number; limit?: number; search?:
     limit: String(limit),
   });
   if (search) query.set("search", search);
+  if (params?.sort_by) query.set("sort_by", params.sort_by);
+  if (params?.sort_order) query.set("sort_order", params.sort_order);
 
   return request<ProductsListResponse>(`/api/products?${query.toString()}`);
+}
+
+export function fetchBestSellerProducts(limit = 4) {
+  const query = new URLSearchParams({
+    limit: String(limit),
+  });
+
+  return request<ProductsListResponse>(`/api/products/best-sellers?${query.toString()}`);
 }
 
 export async function fetchProductById(id: number) {

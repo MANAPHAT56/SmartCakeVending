@@ -6,6 +6,7 @@ import { SiteFooter } from "@/components/SiteFooter";
 import { CakeCard } from "@/components/CakeCard";
 import { MachineCard } from "@/components/MachineCard";
 import { useProducts } from "@/hooks/useProducts";
+import { useBestSellerProducts } from "@/hooks/useBestSellerProducts";
 import { useMachines } from "@/hooks/useMachines";
 import mascot from "@/assets/mascot.png";
 import sticker from "@/assets/sticker-strawberry.png";
@@ -46,9 +47,9 @@ const faqs = [
 
 function HomePage() {
   const { cakes, loading } = useProducts();
+  const { cakes: bestSellerCakes, loading: bestSellersLoading } = useBestSellerProducts(4);
   const { machines, loading: machinesLoading } = useMachines();
   const featured = cakes.slice(0, 8);
-  const highlight = cakes.slice(0, 4);
 
   return (
     <>
@@ -153,19 +154,19 @@ function HomePage() {
         </div>
       </section>
 
-      <Section eyebrow="เมนู" title="เค้กแนะนำ" subtitle="เลือกดูรายละเอียด แล้วซื้อได้ที่หน้าตู้">
-        {loading && cakes.length === 0 ? (
+      <Section eyebrow="เมนู" title="เค้กขายดี" subtitle="เมนูยอดนิยมจากยอดขายจริงหน้าตู้">
+        {bestSellersLoading && bestSellerCakes.length === 0 ? (
           <div className="flex justify-center py-12">
             <Loader2 className="size-10 animate-spin text-accent" />
           </div>
-        ) : highlight.length > 0 ? (
+        ) : bestSellerCakes.length > 0 ? (
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4 sm:gap-6">
-            {highlight.map((c, i) => (
+            {bestSellerCakes.map((c, i) => (
               <CakeCard key={c.id} cake={c} index={i} />
             ))}
           </div>
         ) : (
-          <p className="text-center text-foreground/60 py-8">ยังไม่มีสินค้าในระบบ</p>
+          <p className="text-center text-foreground/60 py-8">ยังไม่มีข้อมูลเค้กขายดี</p>
         )}
       </Section>
 

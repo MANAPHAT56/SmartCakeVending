@@ -107,6 +107,16 @@ export async function updateMachineStatus(req, res, next) {
   }
 }
 
+export async function updateMachine(req, res, next) {
+  try {
+    const { id: machineId } = await resolveMachineRef(req.params.machineId);
+    const machine = await adminService.updateMachine(machineId, req.body);
+    return success(res, { machine });
+  } catch (err) {
+    next(err);
+  }
+}
+
 export async function listMachines(req, res, next) {
   try {
     const result = await adminService.listMachines();

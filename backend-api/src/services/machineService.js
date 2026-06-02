@@ -1,19 +1,11 @@
 import { prisma } from '../lib/prisma.js';
-import { formatMachineAdmin } from '../utils/resolveMachine.js';
+import { formatMachineAdmin, MACHINE_SELECT_ADMIN } from '../utils/resolveMachine.js';
+import { applyLatestTelemetry, getLatestTelemetry } from './telemetryService.js';
 
 export async function getMachineById(machineId) {
   const machine = await prisma.machine.findUnique({
     where: { id: Number(machineId) },
-    select: {
-      id: true,
-      uuid: true,
-      name: true,
-      location: true,
-      status: true,
-      connectionStatus: true,
-      operationalState: true,
-      lastSeenAt: true,
-    },
+    select: MACHINE_SELECT_ADMIN,
   });
 
   if (!machine) {
@@ -23,8 +15,15 @@ export async function getMachineById(machineId) {
     throw err;
   }
 
+  let latestTelemetry = null;
+  try {
+    latestTelemetry = await getLatestTelemetry(machine.id);
+  } catch {
+    latestTelemetry = null;
+  }
+
   return {
-    machine: formatMachineAdmin(machine),
+    machine: applyLatestTelemetry(formatMachineAdmin(machine), latestTelemetry),
   };
 }
 

@@ -1,0 +1,23 @@
+{
+	"folders": [
+		{
+			"path": "../ProjectVideoPlatform"
+		},
+		{
+			"path": "../../TypescriptLearning"
+		},
+		{
+			"path": "."
+		},
+		{
+			"path": "../tidbaan"
+		},
+		{
+			"path": "../sweet-moment-kiosk"
+		}
+	],
+	"settings": {
+		"java.compile.nullAnalysis.mode": "automatic",
+		"powershell.cwd": "ProjectVideoPlatform"
+	}
+}

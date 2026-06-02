@@ -43,6 +43,33 @@ const productService = {
     };
   },
 
+  getBestSellerProducts: async (limit = 4) => {
+    const safeLimit = Math.min(Math.max(parseInt(limit, 10) || 4, 1), 20);
+
+    const products = await prisma.product.findMany({
+      where: {
+        isDeleted: false,
+        salesCount: { gt: 0 },
+      },
+      take: safeLimit,
+      orderBy: [
+        { salesCount: 'desc' },
+        { totalRevenue: 'desc' },
+        { createdAt: 'desc' },
+      ],
+    });
+
+    return {
+      data: products.map(formatProductPublic),
+      meta: {
+        total: products.length,
+        currentPage: 1,
+        totalPages: 1,
+        limit: safeLimit,
+      },
+    };
+  },
+
   getProductById: async (id) => {
     const product = await prisma.product.findFirst({
       where: {

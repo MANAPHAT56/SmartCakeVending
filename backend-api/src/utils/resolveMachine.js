@@ -13,7 +13,23 @@ const MACHINE_SELECT_PUBLIC = {
   connectionStatus: true,
   operationalState: true,
   lastSeenAt: true,
+  salesCount: true,
+  totalRevenue: true,
+  lastTransactionAt: true,
+  firmwareVersion: true,
+  hardwareVersion: true,
+  restartCount: true,
+  rssi: true,
+  freeHeap: true,
+  uptimeSeconds: true,
+  carrier: true,
+  signalType: true,
+  latitude: true,
+  longitude: true,
+  province: true,
 };
+
+export const MACHINE_SELECT_ADMIN = MACHINE_SELECT_PUBLIC;
 
 export function isMachineUuid(value) {
   return typeof value === 'string' && UUID_REGEX.test(value.trim());
@@ -88,6 +104,22 @@ export function formatMachineAdmin(machine) {
     connection_status: machine.connectionStatus,
     operational_state: machine.operationalState,
     last_seen_at: machine.lastSeenAt,
+    sales_count: machine.salesCount ?? 0,
+    total_revenue: Number(machine.totalRevenue ?? 0),
+    last_transaction_at: machine.lastTransactionAt ?? null,
+    telemetry: {
+      firmware_version: machine.firmwareVersion ?? null,
+      hardware_version: machine.hardwareVersion ?? null,
+      restart_count: machine.restartCount ?? 0,
+      rssi: machine.rssi ?? null,
+      free_heap: machine.freeHeap ?? null,
+      uptime_seconds: machine.uptimeSeconds ?? null,
+      carrier: machine.carrier ?? null,
+      signal_type: machine.signalType ?? null,
+      latitude: machine.latitude == null ? null : Number(machine.latitude),
+      longitude: machine.longitude == null ? null : Number(machine.longitude),
+      province: machine.province ?? null,
+    },
   });
 }
 

@@ -3,8 +3,10 @@ import { createError } from '../utils/errors.js';
 import {
   formatMachineAdmin,
   formatMachineRelationBrief,
+  MACHINE_SELECT_ADMIN,
 } from '../utils/resolveMachine.js';
 import { formatProductPublic } from '../utils/productDto.js';
+import { applyLatestTelemetry, getLatestTelemetry, getLatestTelemetryMap } from './telemetryService.js';
 
 const MIN_SLOT = 1;
 const MAX_SLOT = 12;
@@ -25,36 +27,26 @@ export async function listMachines(status = null) {
   const machines = await prisma.machine.findMany({
     where: status ? { status } : undefined,
     orderBy: { name: 'asc' },
-    select: {
-      id: true,
-      uuid: true,
-      name: true,
-      location: true,
-      status: true,
-      connectionStatus: true,
-      operationalState: true,
-      lastSeenAt: true,
-    },
+    select: MACHINE_SELECT_ADMIN,
   });
+  let telemetryMap = new Map();
+  try {
+    telemetryMap = await getLatestTelemetryMap(machines.map((machine) => machine.id));
+  } catch {
+    telemetryMap = new Map();
+  }
 
   return {
-    machines: machines.map((machine) => formatMachineAdmin(machine)),
+    machines: machines.map((machine) => (
+      applyLatestTelemetry(formatMachineAdmin(machine), telemetryMap.get(machine.id))
+    )),
   };
 }
 
 export async function getAdminMachineSlots(machineId) {
   const machine = await prisma.machine.findUnique({
     where: { id: machineId },
-    select: {
-      id: true,
-      uuid: true,
-      name: true,
-      location: true,
-      status: true,
-      connectionStatus: true,
-      operationalState: true,
-      lastSeenAt: true,
-    },
+    select: MACHINE_SELECT_ADMIN,
   });
 
   if (!machine) {
@@ -102,7 +94,10 @@ export async function getAdminMachineSlots(machineId) {
   });
 
   return {
-    machine: formatMachineAdmin(machine),
+    machine: applyLatestTelemetry(
+      formatMachineAdmin(machine),
+      await getLatestTelemetry(machine.id).catch(() => null),
+    ),
     slots: normalizedSlots,
   };
 }
@@ -202,16 +197,41 @@ export async function updateMachineStatus(machineId, newStatus) {
   const updatedMachine = await prisma.machine.update({
     where: { id: Number(machineId) },
     data: { status: newStatus },
-    select: {
-      id: true,
-      uuid: true,
-      name: true,
-      location: true,
-      status: true,
-      connectionStatus: true,
-      operationalState: true,
-      lastSeenAt: true,
-    },
+    select: MACHINE_SELECT_ADMIN,
+  });
+
+  return formatMachineAdmin(updatedMachine);
+}
+
+export async function updateMachine(machineId, payload = {}) {
+  const data = {};
+
+  if (payload.name !== undefined) data.name = String(payload.name).trim();
+  if (payload.location !== undefined) data.location = String(payload.location).trim();
+  if (payload.status !== undefined) {
+    if (!['ACTIVE', 'INACTIVE', 'MAINTENANCE'].includes(payload.status)) {
+      throw createError('Invalid status. Must be ACTIVE, INACTIVE or MAINTENANCE', 400, 'VALIDATION_ERROR');
+    }
+    data.status = payload.status;
+  }
+
+  const telemetry = payload.telemetry ?? {};
+  if (telemetry.firmware_version !== undefined) data.firmwareVersion = telemetry.firmware_version || null;
+  if (telemetry.hardware_version !== undefined) data.hardwareVersion = telemetry.hardware_version || null;
+  if (telemetry.carrier !== undefined) data.carrier = telemetry.carrier || null;
+  if (telemetry.signal_type !== undefined) data.signalType = telemetry.signal_type || null;
+  if (telemetry.province !== undefined) data.province = telemetry.province || null;
+  if (telemetry.latitude !== undefined) data.latitude = telemetry.latitude === null ? null : Number(telemetry.latitude);
+  if (telemetry.longitude !== undefined) data.longitude = telemetry.longitude === null ? null : Number(telemetry.longitude);
+
+  if (Object.keys(data).length === 0) {
+    throw createError('No machine fields to update', 400, 'VALIDATION_ERROR');
+  }
+
+  const updatedMachine = await prisma.machine.update({
+    where: { id: Number(machineId) },
+    data,
+    select: MACHINE_SELECT_ADMIN,
   });
 
   return formatMachineAdmin(updatedMachine);

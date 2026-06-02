@@ -16,6 +16,14 @@ function getOperationalState(machine, liveStatus) {
   return liveStatus[machine.machine_uuid]?.operationalState ?? machine.operational_state;
 }
 
+function formatMoney(value) {
+  return new Intl.NumberFormat('th-TH', {
+    style: 'currency',
+    currency: 'THB',
+    maximumFractionDigits: 0,
+  }).format(Number(value ?? 0));
+}
+
 // ---- Sub-components -----------------------------------------------------
 
 function StatusDot({ connectionStatus }) {
@@ -106,6 +114,13 @@ function MachineCard({ machine, connectionStatus, operationalState, lastEvent, o
             {lastEvent}
           </span>
         )}
+
+        <span className="text-xs text-slate-500">
+          {machine.sales_count ?? 0} sales
+        </span>
+        <span className="text-xs font-semibold text-slate-700">
+          {formatMoney(machine.total_revenue)}
+        </span>
 
         <span className="ml-auto text-xs text-indigo-500 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity">
           ดูรายละเอียด →
@@ -223,6 +238,44 @@ export default function AdminDashboard() {
           ...prev,
           [key]: `stock: slot ${data.slotId} → ${data.stock}`,
         }));
+        break;
+      }
+
+      case 'sales_metrics_update': {
+        const key = sseMachineKey(data);
+        if (!key) break;
+        setMachines((prev) => prev.map((machine) => (
+          machine.machine_uuid === key
+            ? {
+                ...machine,
+                sales_count: data.sales_count ?? machine.sales_count,
+                total_revenue: data.total_revenue ?? machine.total_revenue,
+                last_transaction_at: data.last_transaction_at ?? machine.last_transaction_at,
+              }
+            : machine
+        )));
+        setLiveEvents((prev) => ({
+          ...prev,
+          [key]: `sales: ${data.sales_count ?? 0}`,
+        }));
+        break;
+      }
+
+      case 'telemetry_update': {
+        const key = sseMachineKey(data);
+        if (!key) break;
+        setMachines((prev) => prev.map((machine) => (
+          machine.machine_uuid === key
+            ? {
+                ...machine,
+                telemetry: {
+                  ...(machine.telemetry ?? {}),
+                  ...(data.telemetry ?? {}),
+                },
+                last_seen_at: data.telemetry?.lastSeenAt ?? data.last_seen_at ?? machine.last_seen_at,
+              }
+            : machine
+        )));
         break;
       }
 

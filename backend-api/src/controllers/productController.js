@@ -25,6 +25,15 @@ getAll: async (req, res, next) => {
   }
 },
 
+  getBestSellers: async (req, res, next) => {
+    try {
+      const result = await productService.getBestSellerProducts(req.query.limit);
+      return success(res, result);
+    } catch (err) {
+      next(err);
+    }
+  },
+
   getById: async (req, res, next) => {
     try {
       const product = await productService.getProductById(req.params.id);

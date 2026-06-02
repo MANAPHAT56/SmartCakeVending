@@ -28,6 +28,32 @@ const OPERATIONAL_STYLE = {
   ERROR:           'bg-red-50 text-red-700 border-red-200',
 };
 
+function formatMoney(value) {
+  return new Intl.NumberFormat('th-TH', {
+    style: 'currency',
+    currency: 'THB',
+    maximumFractionDigits: 0,
+  }).format(Number(value ?? 0));
+}
+
+function formatDateTime(value) {
+  if (!value) return '—';
+  return new Intl.DateTimeFormat('th-TH', {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+  }).format(new Date(value));
+}
+
+function MetricCard({ label, value, sublabel }) {
+  return (
+    <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+      <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">{label}</p>
+      <p className="mt-2 text-2xl font-bold text-slate-900">{value}</p>
+      {sublabel && <p className="mt-1 text-xs text-slate-500">{sublabel}</p>}
+    </div>
+  );
+}
+
 // ---- Component ----------------------------------------------------------
 
 export default function MachineDashboard() {
@@ -91,6 +117,37 @@ export default function MachineDashboard() {
     });
   }
   // ─────────────────
+  if (event.type === 'sales_metrics_update') {
+    setData((prev) => {
+      if (!prev) return prev;
+      return {
+        ...prev,
+        machine: {
+          ...prev.machine,
+          sales_count: event.sales_count ?? prev.machine?.sales_count,
+          total_revenue: event.total_revenue ?? prev.machine?.total_revenue,
+          last_transaction_at: event.last_transaction_at ?? prev.machine?.last_transaction_at,
+        },
+      };
+    });
+  }
+
+  if (event.type === 'telemetry_update') {
+    setData((prev) => {
+      if (!prev) return prev;
+      return {
+        ...prev,
+        machine: {
+          ...prev.machine,
+          telemetry: {
+            ...(prev.machine?.telemetry ?? {}),
+            ...(event.telemetry ?? {}),
+          },
+          last_seen_at: event.telemetry?.lastSeenAt ?? prev.machine?.last_seen_at,
+        },
+      };
+    });
+  }
 });
 
   const handleToggleStatusClick = () => setShowStatusModal(true);
@@ -131,6 +188,7 @@ export default function MachineDashboard() {
 
   const connectionStatus  = liveConnection  ?? data?.machine?.connection_status  ?? 'OFFLINE';
   const operationalState  = liveOperational ?? data?.machine?.operational_state  ?? 'IDLE';
+  const telemetry = data?.machine?.telemetry ?? {};
 
   return (
     <div className="min-h-screen bg-slate-100">
@@ -204,6 +262,37 @@ export default function MachineDashboard() {
           </button>
         </div>
       </header>
+
+      <section className="mx-auto max-w-7xl px-6 pt-6">
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <MetricCard
+            label="Sales"
+            value={data?.machine?.sales_count ?? 0}
+            sublabel="Successful vend count"
+          />
+          <MetricCard
+            label="Revenue"
+            value={formatMoney(data?.machine?.total_revenue)}
+            sublabel={`Last sale: ${formatDateTime(data?.machine?.last_transaction_at)}`}
+          />
+          <MetricCard
+            label="Signal"
+            value={telemetry.rssi == null ? '—' : `${telemetry.rssi} dBm`}
+            sublabel={[telemetry.carrier, telemetry.signal_type].filter(Boolean).join(' / ') || 'No modem data'}
+          />
+          <MetricCard
+            label="Runtime"
+            value={telemetry.uptime_seconds == null ? '—' : `${Math.floor(telemetry.uptime_seconds / 60)} min`}
+            sublabel={`Heap: ${telemetry.free_heap ?? '—'} / Restarts: ${telemetry.restart_count ?? 0}`}
+          />
+        </div>
+        <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <MetricCard label="Firmware" value={telemetry.firmware_version ?? '—'} sublabel={`HW: ${telemetry.hardware_version ?? '—'}`} />
+          <MetricCard label="Province" value={telemetry.province ?? '—'} sublabel="Latest cached location" />
+          <MetricCard label="Latitude" value={telemetry.latitude ?? '—'} />
+          <MetricCard label="Longitude" value={telemetry.longitude ?? '—'} />
+        </div>
+      </section>
 
       <main className="mx-auto grid max-w-7xl gap-6 p-6 lg:grid-cols-[280px_1fr]">
         {/* Sidebar */}

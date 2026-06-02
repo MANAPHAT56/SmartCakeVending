@@ -115,6 +115,15 @@ export async function handlePaymentIntentSucceeded(paymentIntent) {
         amount: succeededTx.amount,
         quantity: succeededTx.quantity,
       });
+
+      await tx.machine.update({
+        where: { id: machineId },
+        data: {
+          salesCount: { increment: succeededTx.quantity ?? 1 },
+          totalRevenue: { increment: succeededTx.amount },
+          lastTransactionAt: new Date(),
+        },
+      });
     }
 
     return { transaction_id: transaction.id, already_processed: false };
@@ -144,6 +153,22 @@ const updatedSlot = await prisma.slot.findUnique({
     slotNumber,
     slotId: updatedSlot?.id ?? null,
     stock: updatedSlot?.stockQuantity ?? 0,
+  });
+
+  const updatedMachine = await prisma.machine.findUnique({
+    where: { id: machineId },
+    select: {
+      salesCount: true,
+      totalRevenue: true,
+      lastTransactionAt: true,
+    },
+  });
+
+  await broadcastMachineStatus(machineId, {
+    type: 'sales_metrics_update',
+    sales_count: updatedMachine?.salesCount ?? 0,
+    total_revenue: Number(updatedMachine?.totalRevenue ?? 0),
+    last_transaction_at: updatedMachine?.lastTransactionAt ?? null,
   });
 
   // ── Notification: OUT_OF_STOCK ────────────────────────────

@@ -12,8 +12,8 @@ import {
 } from '../services/notificationService.js';
 import {
   updateMachineConnectionStatus,
-  updateMachineHeartbeat,
 } from '../services/machineService.js';
+import { storeLatestTelemetry } from './telemetryService.js';
 import {
   broadcastMachineStatus,
 } from '../routes/machineStream.js';
@@ -26,9 +26,9 @@ const machineHeartbeatCache = new Map();
 const machineConnectionCache = new Map();
 
 // timings
-const HEARTBEAT_TIMEOUT_MS = 90_000;
-const HEARTBEAT_STALE_MS = 45_000;
-const HEARTBEAT_CHECK_INTERVAL_MS = 15_000;
+const HEARTBEAT_TIMEOUT_MS = Number.parseInt(process.env.HEARTBEAT_TIMEOUT_MS ?? '90000', 10);
+const HEARTBEAT_STALE_MS = Number.parseInt(process.env.HEARTBEAT_STALE_MS ?? '45000', 10);
+const HEARTBEAT_CHECK_INTERVAL_MS = Number.parseInt(process.env.HEARTBEAT_CHECK_INTERVAL_MS ?? '15000', 10);
 
 let heartbeatChecker = null;
 
@@ -179,17 +179,18 @@ function attachClientListeners(mqttClient) {
 
     await setConnectionStatus(machineId, 'ONLINE');
 
-    const operationalState = payload.operationalState ?? 'IDLE';
+    const operationalState = payload.operationalState ?? payload.operational_state ?? 'IDLE';
+    let telemetry = null;
 
     try {
-      await updateMachineHeartbeat(machineId, {
+      telemetry = await storeLatestTelemetry(machineId, {
+        ...payload,
         operationalState,
-        connectionStatus: 'ONLINE',
       });
     } catch (err) {
       logMqttError(
-        'mqtt.heartbeat_update_failed',
-        'Failed to update machine heartbeat',
+        'mqtt.telemetry_cache_failed',
+        'Failed to cache machine telemetry in Redis',
         { machineId, message: err.message },
       );
     }
@@ -199,8 +200,19 @@ function attachClientListeners(mqttClient) {
       type: 'machine_status',
       connectionStatus: 'ONLINE',
       operationalState,
+      telemetry,
       ...payload,
     });
+
+    if (telemetry) {
+      await broadcastMachineStatus(machineId, {
+        machineId,
+        type: 'telemetry_update',
+        connectionStatus: 'ONLINE',
+        operationalState,
+        telemetry,
+      });
+    }
 
     // ── Notification aggregation ──────────────────────────────
     try {
