@@ -6,8 +6,7 @@ import { publishOpenDoorByAdmin } from '../services/mqttService.js';
 import {
   logMachineStatusUpdated,
   logSlotOpened,
-  logSlotUpdated,
-  logProductCreated,
+  logSlotUpdated
 } from '../utils/audit-log.js';
 
 export async function listProducts(req, res, next) {
@@ -33,6 +32,13 @@ export async function updateSlot(req, res, next) {
     const { id: machineId } = await resolveMachineRef(req.params.machineId);
     const slotNumber = Number.parseInt(req.params.slotNumber, 10);
 
+    // ── สร้าง auditContext เพื่อส่งไปให้ Service ─────────────────────────────
+    const auditContext = {
+      userId: req.user.id,
+      ipAddress: req.ip,
+      userAgent: req.headers['user-agent'],
+    };
+
     // ── before snapshot ──────────────────────────────────────────────────────
     const snapshot   = await adminService.getAdminMachineSlots(machineId);
     const beforeSlot = snapshot.slots.find((s) => s.slot_number === slotNumber);
@@ -40,12 +46,13 @@ export async function updateSlot(req, res, next) {
       productId:     beforeSlot?.product?.id        ?? null,
       productName:   beforeSlot?.product?.name      ?? null,
       price:         beforeSlot?.product?.price     ?? null,
-      imageUrl:      beforeSlot?.product?.image_url ?? null,  // ← เพิ่ม
+      imageUrl:      beforeSlot?.product?.image_url ?? null,
       stockQuantity: beforeSlot?.stock_quantity     ?? null,
     };
 
     // ── update ───────────────────────────────────────────────────────────────
-    const slot = await adminService.updateMachineSlot(machineId, slotNumber, req.body);
+    // ส่ง auditContext เป็นพารามิเตอร์ตัวที่ 4
+    const slot = await adminService.updateMachineSlot(machineId, slotNumber, req.body, auditContext);
 
     // ── log ──────────────────────────────────────────────────────────────────
     await logSlotUpdated({
@@ -57,7 +64,7 @@ export async function updateSlot(req, res, next) {
         productId:     slot.product.id,
         productName:   slot.product.name,
         price:         slot.product.price,
-        imageUrl:      slot.product.image_url ?? null,  // ← เพิ่ม
+        imageUrl:      slot.product.image_url ?? null,
         stockQuantity: slot.stock_quantity,
       },
       ipAddress: req.ip,
