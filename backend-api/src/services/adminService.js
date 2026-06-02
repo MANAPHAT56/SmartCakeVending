@@ -340,7 +340,6 @@ export async function updateMachineSlot(machineId, slotNumber, payload, auditCon
 
   return await prisma.$transaction(async (tx) => {
     let product;
-    let isNewProduct = false; // Flag สำหรับเช็คว่ามีการสร้างสินค้าใหม่
 
     if (product_id) {
       const existing = await tx.product.findFirst({
@@ -371,11 +370,7 @@ export async function updateMachineSlot(machineId, slotNumber, payload, auditCon
           imageUrl:    image_url?.trim()   || null,
         },
       });
-      isNewProduct = true; // กำหนดค่าเป็น true เมื่อสร้างสำเร็จ
-    }
-
-    // 1. Log Create Product (ทำก่อนอัปเดต Slot และทำเฉพาะกรณีสร้างใหม่)
-    if (isNewProduct && auditContext) {
+          if ( auditContext) {
       await logProductCreated({
         userId,
         productId: product.id,
@@ -385,6 +380,10 @@ export async function updateMachineSlot(machineId, slotNumber, payload, auditCon
         userAgent,
       }, tx); // ควรส่ง tx ไปให้ logger ด้วยหาก logger บันทึกลง database เดียวกัน
     }
+    }
+
+    // 1. Log Create Product (ทำก่อนอัปเดต Slot และทำเฉพาะกรณีสร้างใหม่)
+
 
     const slot = await tx.slot.upsert({
       where: { machineId_slotNumber: { machineId, slotNumber } },
