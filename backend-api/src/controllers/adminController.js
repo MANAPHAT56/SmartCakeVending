@@ -7,6 +7,7 @@ import {
   logMachineStatusUpdated,
   logSlotOpened,
   logSlotUpdated,
+  logProductCreated,
 } from '../utils/audit-log.js';
 
 export async function listProducts(req, res, next) {

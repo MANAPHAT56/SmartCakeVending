@@ -7,7 +7,7 @@ import {
 } from '../utils/resolveMachine.js';
 import { formatProductPublic } from '../utils/productDto.js';
 import { applyLatestTelemetry, getLatestTelemetry, getLatestTelemetryMap } from './telemetryService.js';
-
+import { logProductCreated } from '../utils/audit-log.js';
 const MIN_SLOT = 1;
 const MAX_SLOT = 12;
 const MACHINE_STATUSES = ['ACTIVE', 'INACTIVE', 'MAINTENANCE'];
@@ -401,19 +401,6 @@ export async function updateMachineSlot(machineId, slotNumber, payload, auditCon
     });
 
     // 2. Log Update Slot (ทำทีหลังสุด)
-    if (auditContext) {
-      await logSlotUpdated({
-        userId,
-        machineId,
-        slotNumber,
-        productId: product.id,
-        oldStock:  existingSlot?.stockQuantity ?? 0,
-        newStock:  slot.stockQuantity,
-        ipAddress,
-        userAgent,
-      }, tx);
-    }
-
     return {
       id:             slot.id,
       slot_number:    slot.slotNumber,
