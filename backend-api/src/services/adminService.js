@@ -327,7 +327,7 @@ export async function updateMachineSlot(machineId, slotNumber, payload, auditCon
   }
 
   const { product_id, name, price, description, image_url, stock_quantity } = payload;
-  const { userId, ipAddress, userAgent } = auditContext || {};
+  const { userId, ipAddress, userAgent } = auditContext || {}; // ดึงค่าจาก Controller
 
   const machine = await prisma.machine.findUnique({ where: { id: machineId } });
   if (!machine) throw createError(`Machine with id ${machineId} not found`, 404, 'MACHINE_NOT_FOUND');
@@ -370,21 +370,22 @@ export async function updateMachineSlot(machineId, slotNumber, payload, auditCon
           imageUrl:    image_url?.trim()   || null,
         },
       });
-          if ( auditContext) {
-      await logProductCreated({
-        userId,
-        productId: product.id,
-        name:      product.name,
-        price:     Number(product.price),
-        ipAddress,
-        userAgent,
-      }, tx); // ควรส่ง tx ไปให้ logger ด้วยหาก logger บันทึกลง database เดียวกัน
+      console.log(`[AUDIT] Product created with id ${product.id} as part of slot update for machine ${machineId} slot ${slotNumber}`);
+      console.log(auditContext);
+      // บันทึก Log กรณีสร้างสินค้าใหม่ (อยู่ใน transaction เดียวกัน)
+      if (auditContext) {
+        await logProductCreated({
+          userId,
+          productId: product.id,
+          name:      product.name,
+          price:     Number(product.price),
+          ipAddress,
+          userAgent,
+        }, tx);
+      }
     }
-    }
 
-    // 1. Log Create Product (ทำก่อนอัปเดต Slot และทำเฉพาะกรณีสร้างใหม่)
-
-
+    // ── ส่วนนี้คือโค้ดที่ขาดไปในคำถามของคุณ ─────────────────────────────────────
     const slot = await tx.slot.upsert({
       where: { machineId_slotNumber: { machineId, slotNumber } },
       update: {
@@ -400,7 +401,6 @@ export async function updateMachineSlot(machineId, slotNumber, payload, auditCon
       include: { product: true },
     });
 
-    // 2. Log Update Slot (ทำทีหลังสุด)
     return {
       id:             slot.id,
       slot_number:    slot.slotNumber,
