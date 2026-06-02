@@ -15,7 +15,7 @@ export type ApiSlot = {
 
 export type MachineSlotsResponse = {
   machine: {
-    id: number;
+    machine_uuid: string;
     name: string;
     location: string;
     status: string;

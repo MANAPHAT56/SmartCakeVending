@@ -1,7 +1,31 @@
 // sseAdmin.js
 import express from 'express';
+import { prisma } from '../lib/prisma.js';
+import { resolveMachineRef } from '../utils/resolveMachine.js';
 
 const router = express.Router();
+
+/** Cache internal id → public uuid for SSE payloads (physical layer still uses numeric id). */
+const uuidByInternalId = new Map();
+
+async function resolveMachineUuid(internalId) {
+  const id = Number(internalId);
+  if (!Number.isInteger(id) || id < 1) return null;
+  if (uuidByInternalId.has(id)) return uuidByInternalId.get(id);
+  const row = await prisma.machine.findUnique({
+    where: { id },
+    select: { uuid: true },
+  });
+  if (row?.uuid) uuidByInternalId.set(id, row.uuid);
+  return row?.uuid ?? null;
+}
+
+async function enrichSsePayload(payload) {
+  const internalId = payload.machineId ?? payload.machine_id;
+  if (internalId == null) return payload;
+  const machine_uuid = await resolveMachineUuid(internalId);
+  return machine_uuid ? { ...payload, machine_uuid } : payload;
+}
 
 // ─────────────────────────────────────────────
 // Global admin clients — ใช้กับ /admin/stream
@@ -18,9 +42,10 @@ const adminClients = new Set();
  *   { type: 'temperature',    machineId: 3, value: 9.5 }
  *   { type: 'error',          machineId: 1, message: 'Door open' }
  */
-export function broadcastAdminEvent(payload) {
+export async function broadcastAdminEvent(payload) {
   if (adminClients.size === 0) return;
-  const data = `data: ${JSON.stringify(payload)}\n\n`;
+  const enriched = await enrichSsePayload(payload);
+  const data = `data: ${JSON.stringify(enriched)}\n\n`;
   for (const res of adminClients) {
     res.write(data);
   }
@@ -35,18 +60,20 @@ const sseClients = new Map();
  * Broadcast event ไปหาหน้า detail เครื่องเดียว
  * และพ่วง broadcast ไปที่ admin dashboard ด้วย (machineId แนบมาใน payload)
  */
-export function broadcastMachineStatus(machineId, payload) {
-  // ส่งไป per-machine clients (หน้า detail)
+export async function broadcastMachineStatus(machineId, payload) {
+  const enriched = await enrichSsePayload({ ...payload, machineId });
+
+  // ส่งไป per-machine clients (หน้า detail) — keyed by internal id
   const clients = sseClients.get(String(machineId));
   if (clients) {
-    const data = `data: ${JSON.stringify(payload)}\n\n`;
+    const data = `data: ${JSON.stringify(enriched)}\n\n`;
     for (const res of clients) {
       res.write(data);
     }
   }
 
   // ส่งไป global admin dashboard ด้วย
-  broadcastAdminEvent({ ...payload, machineId });
+  await broadcastAdminEvent(enriched);
 }
 
 // ─────────────────────────────────────────────
@@ -72,31 +99,36 @@ router.get('/admin/stream', (req, res) => {
   });
 });
 
-// Per-machine stream สำหรับหน้า detail เครื่องเดียว
-router.get('/admin/machines/:machineId/stream', (req, res) => {
-  const { machineId } = req.params;
+// Per-machine stream สำหรับหน้า detail เครื่องเดียว (รับ uuid หรือ legacy id)
+router.get('/admin/machines/:machineId/stream', async (req, res, next) => {
+  try {
+    const { id: machineId } = await resolveMachineRef(req.params.machineId);
+    const clientKey = String(machineId);
 
-  res.setHeader('Content-Type', 'text/event-stream');
-  res.setHeader('Cache-Control', 'no-cache');
-  res.setHeader('Connection', 'keep-alive');
-  res.flushHeaders();
+    res.setHeader('Content-Type', 'text/event-stream');
+    res.setHeader('Cache-Control', 'no-cache');
+    res.setHeader('Connection', 'keep-alive');
+    res.flushHeaders();
 
-  if (!sseClients.has(machineId)) {
-    sseClients.set(machineId, new Set());
-  }
-  sseClients.get(machineId).add(res);
-  console.log(`[SSE] Machine ${machineId} connected, total: ${sseClients.get(machineId).size}`);
-
-  const heartbeat = setInterval(() => res.write(': ping\n\n'), 30_000);
-
-  req.on('close', () => {
-    clearInterval(heartbeat);
-    sseClients.get(machineId)?.delete(res);
-    if (sseClients.get(machineId)?.size === 0) {
-      sseClients.delete(machineId);
+    if (!sseClients.has(clientKey)) {
+      sseClients.set(clientKey, new Set());
     }
-    console.log(`[SSE] Machine ${machineId} disconnected`);
-  });
+    sseClients.get(clientKey).add(res);
+    console.log(`[SSE] Machine ${clientKey} connected, total: ${sseClients.get(clientKey).size}`);
+
+    const heartbeat = setInterval(() => res.write(': ping\n\n'), 30_000);
+
+    req.on('close', () => {
+      clearInterval(heartbeat);
+      sseClients.get(clientKey)?.delete(res);
+      if (sseClients.get(clientKey)?.size === 0) {
+        sseClients.delete(clientKey);
+      }
+      console.log(`[SSE] Machine ${clientKey} disconnected`);
+    });
+  } catch (err) {
+    next(err);
+  }
 });
 
 export default router;

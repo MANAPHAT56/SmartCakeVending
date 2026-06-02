@@ -1,0 +1,109 @@
+import { prisma } from '../lib/prisma.js';
+import { createError } from './errors.js';
+
+const UUID_REGEX =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+const MACHINE_SELECT_PUBLIC = {
+  id: true,
+  uuid: true,
+  name: true,
+  location: true,
+  status: true,
+  connectionStatus: true,
+  operationalState: true,
+  lastSeenAt: true,
+};
+
+export function isMachineUuid(value) {
+  return typeof value === 'string' && UUID_REGEX.test(value.trim());
+}
+
+export function isLegacyMachineId(value) {
+  const raw = String(value).trim();
+  const n = Number.parseInt(raw, 10);
+  return Number.isInteger(n) && n >= 1 && String(n) === raw;
+}
+
+/**
+ * Resolve a machine by public UUID or legacy numeric id (transition period).
+ * @param {string|number} identifier - route param, body field, etc.
+ * @returns {Promise<{ machine: object, id: number, uuid: string }>}
+ */
+export async function resolveMachineRef(identifier) {
+  if (identifier == null || String(identifier).trim() === '') {
+    throw createError('Machine identifier is required', 400, 'VALIDATION_ERROR');
+  }
+
+  const raw = String(identifier).trim();
+
+  if (isMachineUuid(raw)) {
+    const machine = await prisma.machine.findUnique({
+      where: { uuid: raw },
+      select: MACHINE_SELECT_PUBLIC,
+    });
+    if (!machine) {
+      throw createError(`Machine with uuid ${raw} not found`, 404, 'MACHINE_NOT_FOUND');
+    }
+    return { machine, id: machine.id, uuid: machine.uuid };
+  }
+
+  if (isLegacyMachineId(raw)) {
+    const id = Number.parseInt(raw, 10);
+    const machine = await prisma.machine.findUnique({
+      where: { id },
+      select: MACHINE_SELECT_PUBLIC,
+    });
+    if (!machine) {
+      throw createError(`Machine with id ${id} not found`, 404, 'MACHINE_NOT_FOUND');
+    }
+    return { machine, id: machine.id, uuid: machine.uuid };
+  }
+
+  throw createError(
+    'Invalid machine identifier (expected UUID or positive integer id)',
+    400,
+    'VALIDATION_ERROR',
+  );
+}
+
+/**
+ * Public API DTO — logical layer only (no internal numeric id).
+ * @param {object} machine - Prisma row with uuid, name, location
+ * @param {object} [extra] - e.g. service_status, is_online
+ */
+export function formatMachinePublic(machine, extra = {}) {
+  return {
+    machine_uuid: machine.uuid,
+    name: machine.name,
+    location: machine.location,
+    ...extra,
+  };
+}
+
+/** List/detail admin + public machine registry */
+export function formatMachineAdmin(machine) {
+  return formatMachinePublic(machine, {
+    service_status: machine.status,
+    connection_status: machine.connectionStatus,
+    operational_state: machine.operationalState,
+    last_seen_at: machine.lastSeenAt,
+  });
+}
+
+/** Customer slots view (public machines/:ref/slots) */
+export function formatMachineCustomerSlots(machine) {
+  return formatMachinePublic(machine, {
+    status: machine.status,
+    is_online: machine.connectionStatus === 'ONLINE',
+  });
+}
+
+/** Nested machine on admin logs (no internal id) */
+export function formatMachineRelationBrief(machine) {
+  if (!machine) return null;
+  return {
+    machine_uuid: machine.uuid,
+    name: machine.name,
+  };
+}

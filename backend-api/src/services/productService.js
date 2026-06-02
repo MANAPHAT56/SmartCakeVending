@@ -1,11 +1,15 @@
-import { PrismaClient } from '@prisma/client';
-
-const prisma = new PrismaClient();
+import { prisma } from '../lib/prisma.js';
+import { formatProductPublic, resolveProductOrderBy } from '../utils/productDto.js';
 
 const productService = {
-  // includeDeleted = false → หน้าปกติ
-  // includeDeleted = true  → หน้าจัดการสินค้า (ดูสินค้าที่ลบแล้วเพื่อ restore)
-  getAllProducts: async (page = 1, limit = 9, search = '', includeDeleted = false) => {
+  getAllProducts: async (
+    page = 1,
+    limit = 9,
+    search = '',
+    includeDeleted = false,
+    sortBy = 'created_at',
+    sortOrder = 'desc',
+  ) => {
     const skip = (page - 1) * limit;
 
     const whereCondition = {
@@ -13,62 +17,58 @@ const productService = {
       ...(search ? { name: { contains: search } } : {}),
     };
 
+    const orderBy =
+      sortBy === 'created_at' && includeDeleted
+        ? [{ isDeleted: 'desc' }, { deletedAt: 'desc' }, resolveProductOrderBy(sortBy, sortOrder)]
+        : [resolveProductOrderBy(sortBy, sortOrder)];
+
     const [products, total] = await Promise.all([
       prisma.product.findMany({
         where: whereCondition,
         skip,
-        take: parseInt(limit),
-        // เมื่อ includeDeleted → เอาสินค้าที่ลบแล้วขึ้นก่อน (isDeleted desc = true ก่อน)
-        // แล้วเรียง deletedAt ล่าสุดก่อน ตามด้วย createdAt ล่าสุด
-        orderBy: includeDeleted
-          ? [{ isDeleted: 'desc' }, { deletedAt: 'desc' }, { createdAt: 'desc' }]
-          : [{ createdAt: 'desc' }],
+        take: parseInt(limit, 10),
+        orderBy,
       }),
       prisma.product.count({ where: whereCondition }),
     ]);
 
     return {
-      data: products.map((p) => ({
-        id:          p.id,
-        name:        p.name,
-        price:       Number(p.price),
-        image_url:   p.imageUrl,
-        description: p.description,
-        is_deleted:  p.isDeleted,
-        deleted_at:  p.deletedAt,
-      })),
+      data: products.map(formatProductPublic),
       meta: {
         total,
-        currentPage:  parseInt(page),
-        totalPages:   Math.ceil(total / limit),
-        limit:        parseInt(limit),
+        currentPage: parseInt(page, 10),
+        totalPages: Math.ceil(total / limit),
+        limit: parseInt(limit, 10),
       },
     };
   },
 
   getProductById: async (id) => {
-    return await prisma.product.findFirst({
+    const product = await prisma.product.findFirst({
       where: {
-        id:        parseInt(id),
+        id: parseInt(id, 10),
         isDeleted: false,
       },
     });
+    if (!product) return null;
+    return formatProductPublic(product);
   },
 
   createProduct: async (data) => {
-    return await prisma.product.create({
+    const product = await prisma.product.create({
       data: {
-        name:        data.name,
-        price:       data.price,
-        imageUrl:    data.imageUrl || data.image_url,
+        name: data.name,
+        price: data.price,
+        imageUrl: data.imageUrl || data.image_url,
         description: data.description,
       },
     });
+    return formatProductPublic(product);
   },
 
   updateProduct: async (id, data) => {
     const product = await prisma.product.findFirst({
-      where: { id: parseInt(id), isDeleted: false },
+      where: { id: parseInt(id, 10), isDeleted: false },
     });
 
     if (!product) {
@@ -77,19 +77,20 @@ const productService = {
       throw err;
     }
 
-    return await prisma.product.update({
-      where: { id: parseInt(id) },
+    const updated = await prisma.product.update({
+      where: { id: parseInt(id, 10) },
       data: {
-        name:        data.name,
-        price:       data.price,
-        imageUrl:    data.imageUrl || data.image_url,
+        name: data.name,
+        price: data.price,
+        imageUrl: data.imageUrl || data.image_url,
         description: data.description,
       },
     });
+    return formatProductPublic(updated);
   },
 
   deleteProduct: async (id) => {
-    const productId = parseInt(id);
+    const productId = parseInt(id, 10);
 
     const product = await prisma.product.findFirst({
       where: { id: productId, isDeleted: false },
@@ -102,22 +103,21 @@ const productService = {
     }
 
     return await prisma.$transaction(async (tx) => {
-      // 1. ถอด product ออกจาก slot ทั้งหมด
       await tx.slot.updateMany({
         where: { productId },
-        data:  { productId: null },
+        data: { productId: null },
       });
 
-      // 2. Soft delete
-      return await tx.product.update({
+      const deleted = await tx.product.update({
         where: { id: productId },
-        data:  { isDeleted: true, deletedAt: new Date() },
+        data: { isDeleted: true, deletedAt: new Date() },
       });
+      return formatProductPublic(deleted);
     });
   },
 
   restoreProduct: async (id) => {
-    const productId = parseInt(id);
+    const productId = parseInt(id, 10);
 
     const product = await prisma.product.findFirst({
       where: { id: productId, isDeleted: true },
@@ -129,10 +129,11 @@ const productService = {
       throw err;
     }
 
-    return await prisma.product.update({
+    const restored = await prisma.product.update({
       where: { id: productId },
-      data:  { isDeleted: false, deletedAt: null },
+      data: { isDeleted: false, deletedAt: null },
     });
+    return formatProductPublic(restored);
   },
 };
 

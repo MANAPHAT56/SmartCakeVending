@@ -9,9 +9,16 @@ import { success } from '../utils/apiResponse.js';  // ← เพิ่มบร
 const productController = {
 getAll: async (req, res, next) => {
   try {
-    const { page, limit, search } = req.query;
+    const { page, limit, search, sort_by: sortBy, sort_order: sortOrder } = req.query;
     const includeDeleted = req.query.include_deleted === 'true';
-    const result = await productService.getAllProducts(page, limit, search, includeDeleted);
+    const result = await productService.getAllProducts(
+      page,
+      limit,
+      search,
+      includeDeleted,
+      sortBy,
+      sortOrder,
+    );
     return success(res, result);  // ← แก้จาก res.status(200).json(result)
   } catch (err) {
     next(err);
@@ -59,13 +66,13 @@ getAll: async (req, res, next) => {
         name:        before.name,
         price:       Number(before.price),
         description: before.description      ?? null,
-        imageUrl:    before.imageUrl          ?? null,  // ← แก้จาก before.image_url
+        imageUrl:    before.image_url ?? null,
       },
       after: {
         name:        updatedProduct.name,
         price:       Number(updatedProduct.price),
         description: updatedProduct.description ?? null,
-        imageUrl:    updatedProduct.imageUrl     ?? null,  // ← แก้จาก updatedProduct.image_url
+        imageUrl:    updatedProduct.image_url ?? null,
       },
       ipAddress: req.ip,
       userAgent: req.headers['user-agent'],

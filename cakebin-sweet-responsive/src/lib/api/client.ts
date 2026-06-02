@@ -68,6 +68,8 @@ export function fetchMachines() {
   return request<MachinesListResponse>("/api/machines");
 }
 
-export function fetchMachineSlots(machineId: number) {
-  return request<MachineSlotsResponse>(`/api/machines/${machineId}/slots`);
+export function fetchMachineSlots(machineUuid: string) {
+  return request<MachineSlotsResponse>(
+    `/api/machines/${encodeURIComponent(machineUuid)}/slots`,
+  );
 }

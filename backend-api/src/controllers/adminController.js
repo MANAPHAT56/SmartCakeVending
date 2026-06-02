@@ -1,6 +1,7 @@
 import * as adminService from '../services/adminService.js';
 import { createPresignedUpload } from '../services/s3Service.js';
 import { success } from '../utils/apiResponse.js';
+import { resolveMachineRef } from '../utils/resolveMachine.js';
 import { publishOpenDoorByAdmin } from '../services/mqttService.js';
 import {
   logMachineStatusUpdated,
@@ -19,7 +20,7 @@ export async function listProducts(req, res, next) {
 
 export async function getMachineSlots(req, res, next) {
   try {
-    const machineId = Number.parseInt(req.params.machineId, 10);
+    const { id: machineId } = await resolveMachineRef(req.params.machineId);
     const data = await adminService.getAdminMachineSlots(machineId);
     return success(res, data);
   } catch (err) {
@@ -28,7 +29,7 @@ export async function getMachineSlots(req, res, next) {
 }
 export async function updateSlot(req, res, next) {
   try {
-    const machineId  = Number.parseInt(req.params.machineId, 10);
+    const { id: machineId } = await resolveMachineRef(req.params.machineId);
     const slotNumber = Number.parseInt(req.params.slotNumber, 10);
 
     // ── before snapshot ──────────────────────────────────────────────────────
@@ -80,15 +81,8 @@ export async function createUploadPresign(req, res, next) {
 
 export async function updateMachineStatus(req, res, next) {
   try {
-    const machineId = Number.parseInt(req.params.machineId, 10);
+    const { id: machineId, machine: currentMachine } = await resolveMachineRef(req.params.machineId);
     const { status } = req.body;
-
-    if (Number.isNaN(machineId) || machineId < 1) {
-      const err = new Error('Invalid machine id');
-      err.statusCode = 400;
-      err.code = 'VALIDATION_ERROR';
-      throw err;
-    }
 
     if (!status) {
       const err = new Error('Status is required');
@@ -96,16 +90,12 @@ export async function updateMachineStatus(req, res, next) {
       throw err;
     }
 
-    // before snapshot ก่อน update
-    const machines = await adminService.listMachines();
-    const currentMachine = machines.machines.find((m) => m.id === machineId);
-
     const result = await adminService.updateMachineStatus(machineId, status);
 
     await logMachineStatusUpdated({
       userId: req.user.id,
       machineId,
-      before: { status: currentMachine?.service_status ?? null },
+      before: { status: currentMachine.status ?? null },
       after:  { status },
       ipAddress: req.ip,
       userAgent: req.headers['user-agent'],
@@ -128,15 +118,9 @@ export async function listMachines(req, res, next) {
 
 export async function openSlot(req, res, next) {
   try {
-    const machineId = Number.parseInt(req.params.machineId, 10);
+    const { id: machineId } = await resolveMachineRef(req.params.machineId);
     const slotNumber = Number.parseInt(req.body.slot, 10);
     const adminId = req.user.id;
-
-    if (Number.isNaN(machineId) || machineId < 1) {
-      const err = new Error('Invalid machine id');
-      err.statusCode = 400;
-      throw err;
-    }
 
     if (Number.isNaN(slotNumber) || slotNumber < 1 || slotNumber > 12) {
       const err = new Error('Invalid slot number');
@@ -166,11 +150,17 @@ export async function openSlot(req, res, next) {
 
 export async function getAdminLogs(req, res, next) {
   try {
-    const { page, limit, machineId, action } = req.query;
+    const { page, limit, action } = req.query;
+    const machineRef = req.query.machine_uuid ?? req.query.machine_id ?? req.query.machineId;
+    let resolvedMachineId;
+    if (machineRef) {
+      const resolved = await resolveMachineRef(machineRef);
+      resolvedMachineId = resolved.id;
+    }
     const result = await adminService.listAdminLogs({
       page:      page      ? Number(page)      : 1,
       limit:     limit     ? Number(limit)     : 50,
-      machineId: machineId ? Number(machineId) : undefined,
+      machineId: resolvedMachineId,
       action:    action    || undefined,
     });
     return success(res, result);

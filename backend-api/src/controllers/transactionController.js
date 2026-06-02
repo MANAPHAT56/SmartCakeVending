@@ -1,4 +1,5 @@
 import * as transactionService from '../services/transactionService.js';
+import { resolveMachineRef } from '../utils/resolveMachine.js';
 import { success } from '../utils/apiResponse.js';
 
 export async function getTransactionById(req, res, next) {
@@ -20,13 +21,19 @@ export async function getAllTransactions(req, res, next) {
     const page  = Number.parseInt(req.query.page,  10) || 1;
     const limit = Number.parseInt(req.query.limit, 10) || 10;
 
+    let machineIdFilter;
+    const machineRef = req.query.machine_uuid ?? req.query.machine_id;
+    if (machineRef) {
+      const resolved = await resolveMachineRef(machineRef);
+      machineIdFilter = resolved.id;
+    }
+
     const filters = {
       paymentStatus: req.query.payment_status || undefined,
       startDate:     req.query.start_date     || undefined,
       endDate:       req.query.end_date       || undefined,
 
-      // ต้องเป็น Int — parseInt ทุกตัวที่ Prisma expect number
-      machineId:  req.query.machine_id   ? Number.parseInt(req.query.machine_id,  10) : undefined,
+      machineId: machineIdFilter,
       slotNumber: req.query.slot_number  ? Number.parseInt(req.query.slot_number, 10) : undefined,
       productId:  req.query.product_id   ? Number.parseInt(req.query.product_id,  10) : undefined,
 

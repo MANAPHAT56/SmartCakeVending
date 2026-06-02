@@ -1,10 +1,12 @@
 import { prisma } from '../lib/prisma.js';
+import { formatMachineAdmin } from '../utils/resolveMachine.js';
 
 export async function getMachineById(machineId) {
   const machine = await prisma.machine.findUnique({
     where: { id: Number(machineId) },
     select: {
       id: true,
+      uuid: true,
       name: true,
       location: true,
       status: true,
@@ -22,17 +24,7 @@ export async function getMachineById(machineId) {
   }
 
   return {
-    machine: {
-      id: machine.id,
-      name: machine.name,
-      location: machine.location,
-
-      service_status: machine.status,
-      connection_status: machine.connectionStatus,
-      operational_state: machine.operationalState,
-
-      last_seen_at: machine.lastSeenAt,
-    },
+    machine: formatMachineAdmin(machine),
   };
 }
 
@@ -72,4 +64,3 @@ export async function updateMachineHeartbeat(
     },
   });
 }
-

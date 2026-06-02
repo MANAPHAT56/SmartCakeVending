@@ -20,7 +20,7 @@ export default function App() {
             <Route path="/login" element={<AuthSystem />} />
             <Route path="/" element={<Navigate to="/machines" replace />} />
             <Route path="/machines" element={<ProtectedRoute><AdminDashboard /></ProtectedRoute>} />
-            <Route path="/machines/:machineId" element={<ProtectedRoute><MachineDashboard /></ProtectedRoute>} />
+            <Route path="/machines/:machineUuid" element={<ProtectedRoute><MachineDashboard /></ProtectedRoute>} />
             <Route path="/transactions" element={<ProtectedRoute><TransactionsPage /></ProtectedRoute>} />
             <Route path="/notifications" element={<ProtectedRoute><NotificationsPage /></ProtectedRoute>} />
 

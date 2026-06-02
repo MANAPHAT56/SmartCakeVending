@@ -1,4 +1,5 @@
 import { prisma } from '../lib/prisma.js';
+import { formatMachineCustomerSlots } from '../utils/resolveMachine.js';
 
 const SLOT_COUNT = 12;
 
@@ -31,6 +32,7 @@ export async function getMachineSlotsWithProducts(machineId) {
     where: { id: machineId },
     select: {
       id:               true,
+      uuid:             true,
       name:             true,
       location:         true,
       status:           true,
@@ -47,7 +49,7 @@ export async function getMachineSlotsWithProducts(machineId) {
 
   const slots = await prisma.slot.findMany({
     where:   { machineId },
-    include: { product: true }, // ดึงมาทั้งหมด แล้วให้ formatProduct กรอง isDeleted เอง
+    include: { product: true },
     orderBy: { slotNumber: 'asc' },
   });
 
@@ -70,13 +72,7 @@ export async function getMachineSlotsWithProducts(machineId) {
   });
 
   return {
-    machine: {
-      id:        machine.id,
-      name:      machine.name,
-      location:  machine.location,
-      status:    machine.status,
-      is_online: machine.connectionStatus === 'ONLINE',
-    },
+    machine: formatMachineCustomerSlots(machine),
     slots: normalizedSlots,
   };
 }

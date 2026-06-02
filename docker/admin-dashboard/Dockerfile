@@ -4,11 +4,8 @@ WORKDIR /app
 
 ARG VITE_API_BASE_URL=
 ARG VITE_BASE_PATH=/admin/
-ARG VITE_MACHINE_ID=1
-
 ENV VITE_API_BASE_URL=$VITE_API_BASE_URL
 ENV VITE_BASE_PATH=$VITE_BASE_PATH
-ENV VITE_MACHINE_ID=$VITE_MACHINE_ID
 
 COPY admin-dashboard/package.json admin-dashboard/package-lock.json* ./
 RUN npm ci

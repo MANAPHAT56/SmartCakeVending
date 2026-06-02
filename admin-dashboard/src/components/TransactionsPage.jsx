@@ -53,20 +53,18 @@ function TransactionRow({ tx }) {
   return (
     <tr className="border-b border-slate-100 hover:bg-slate-50 transition-colors">
       <td className="px-4 py-3 text-sm font-mono text-slate-500">#{tx.transaction_id}</td>
-      <td className="px-4 py-3 text-sm text-slate-700">{tx.machine_id ?? '—'}</td>
+      <td className="px-4 py-3 text-sm text-slate-700 font-mono text-xs">{tx.machine_uuid ?? '—'}</td>
       <td className="px-4 py-3 text-sm text-slate-700">
-        {tx.product ? (
-          <div className="flex items-center gap-2">
-            {tx.product.image_url && (
-              <img
-                src={tx.product.image_url}
-                alt={tx.product.name}
-                className="h-7 w-7 rounded-md object-cover shrink-0 bg-slate-100"
-              />
-            )}
-            <span className="truncate max-w-[160px]">{tx.product.name}</span>
-          </div>
-        ) : '—'}
+        <div className="flex items-center gap-2">
+          {tx.product_image_url && (
+            <img
+              src={tx.product_image_url}
+              alt={tx.product_name}
+              className="h-7 w-7 rounded-md object-cover shrink-0 bg-slate-100"
+            />
+          )}
+          <span className="truncate max-w-[160px]">{tx.product_name ?? '—'}</span>
+        </div>
       </td>
       <td className="px-4 py-3 text-sm text-slate-700">
         Slot {tx.slot_number ?? '—'}
@@ -97,10 +95,12 @@ function TransactionCard({ tx }) {
       <div className="flex items-start justify-between gap-2">
         <div>
           <p className="text-sm font-semibold text-slate-900">
-            {tx.product?.name ?? 'ไม่ระบุสินค้า'}
+            {tx.product_name ?? 'ไม่ระบุสินค้า'}
           </p>
           <p className="text-xs text-slate-400 mt-0.5">
-            #{tx.transaction_id} · Slot {tx.slot_number ?? '—'} · {tx.machine_id ?? '—'}
+            #{tx.transaction_id} · Slot {tx.slot_number ?? '—'} · {tx.machine_uuid ?? '—'}
+            {tx.unit_price != null ? ` · ฿${Number(tx.unit_price).toLocaleString('th-TH')}` : ''}
+            {tx.quantity > 1 ? ` · x${tx.quantity}` : ''}
           </p>
         </div>
         <PaymentStatusBadge status={tx.payment_status} />
@@ -135,14 +135,14 @@ function FilterPanel({ filters, onChange, onReset }) {
         </select>
       </div>
 
-      {/* Machine ID */}
+      {/* Machine UUID (legacy numeric id still accepted by API) */}
       <div className="flex flex-col gap-1">
-        <label className="text-xs font-medium text-slate-500">รหัสตู้ (machine_id)</label>
+        <label className="text-xs font-medium text-slate-500">ตู้ (machine_uuid)</label>
         <input
           type="text"
-          placeholder="เช่น machine-001"
-          value={filters.machineId}
-          onChange={(e) => onChange('machineId', e.target.value)}
+          placeholder="UUID หรือเลขตู้เดิม"
+          value={filters.machineUuid}
+          onChange={(e) => onChange('machineUuid', e.target.value)}
           className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 placeholder-slate-300 focus:outline-none focus:ring-2 focus:ring-indigo-400"
         />
       </div>
@@ -312,7 +312,7 @@ function SummaryCard({ label, value, sub, accent }) {
 
 const DEFAULT_FILTERS = {
   paymentStatus: '',
-  machineId: '',
+  machineUuid: '',
   startDate: '',
   endDate: '',
   minAmount: '',

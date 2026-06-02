@@ -327,7 +327,7 @@ function FilterBar({ filters, setFilters, machines }) {
       >
         <option value="">ตู้: ทั้งหมด</option>
         {machines.map(m => (
-          <option key={m.id} value={m.id}>{m.name}</option>
+          <option key={m.machine_uuid} value={m.machine_uuid}>{m.name}</option>
         ))}
       </select>
 

@@ -31,7 +31,7 @@ const OPERATIONAL_STYLE = {
 // ---- Component ----------------------------------------------------------
 
 export default function MachineDashboard() {
-  const { machineId } = useParams();
+  const { machineUuid } = useParams();
   const navigate = useNavigate();
 
   const [data, setData]                     = useState(null);
@@ -53,14 +53,14 @@ export default function MachineDashboard() {
     try {
       setLoading(true);
       setError(null);
-      const result = await fetchMachineSlots(Number(machineId));
+      const result = await fetchMachineSlots(machineUuid);
       setData(result);
     } catch (err) {
       setError(err.message);
     } finally {
       setLoading(false);
     }
-  }, [machineId]);
+  }, [machineUuid]);
 
   useEffect(() => { load(); }, [load]);
 
@@ -70,7 +70,7 @@ export default function MachineDashboard() {
     setOpeningSlot(false);
   }, [selectedSlotNumber]);
 
- useMachineStream(machineId, (event) => {
+ useMachineStream(machineUuid, (event) => {
   if (event.type === 'machine_status' || event.type === 'connection_status') {
     if (event.connectionStatus) setLiveConnection(event.connectionStatus);
     if (event.operationalState)  setLiveOperational(event.operationalState);
@@ -100,7 +100,7 @@ export default function MachineDashboard() {
     setShowStatusModal(false);
     try {
       setUpdatingStatus(true);
-      await updateMachineStatusApi(machineId, selectedNewStatus);
+      await updateMachineStatusApi(machineUuid, selectedNewStatus);
       await load();
     } catch (err) {
       alert(`เปลี่ยนสถานะไม่สำเร็จ: ${err.message}`);
@@ -115,7 +115,7 @@ export default function MachineDashboard() {
       setConfirmOpen(false);
       setOpeningSlot(true);
       setOpenSuccess(false);
-      await openSlotApi(Number(machineId), selectedSlotNumber);
+      await openSlotApi(machineUuid, selectedSlotNumber);
       setOpenSuccess(true);
       setTimeout(() => setOpenSuccess(false), 4000);
     } catch (err) {
@@ -261,7 +261,7 @@ export default function MachineDashboard() {
           {!loading && !error && selectedSlot && managingSlots && (
             <SlotEditForm
               key={`slot-${selectedSlot.slot_number}-${selectedSlot.product?.id ?? 'empty'}`}
-              machineId={Number(machineId)}
+              machineUuid={machineUuid}
               slot={selectedSlot}
               onSaved={load}
             />

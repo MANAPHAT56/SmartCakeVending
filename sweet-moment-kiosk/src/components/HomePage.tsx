@@ -10,17 +10,30 @@ import { useMachineSlots } from "@/hooks/useMachineSlots";
 import { usePaymentFlow } from "@/hooks/usePaymentFlow";
 import { slotsToKioskProducts } from "@/lib/slots";
 
-const machineId = Number.parseInt(import.meta.env.VITE_MACHINE_ID ?? "1", 10);
+const machineUuid = (import.meta.env.VITE_MACHINE_UUID ?? "").trim();
 
 export function HomePage() {
   const [selected, setSelected] = useState<KioskProduct | null>(null);
-  const { data, loading, error, reload } = useMachineSlots(machineId);
-  const pay = usePaymentFlow(machineId);
+  const { data, loading, error, reload } = useMachineSlots(machineUuid);
+  const pay = usePaymentFlow(machineUuid);
 
   const products = useMemo(
     () => (data ? slotsToKioskProducts(data.slots) : []),
     [data],
   );
+
+  if (!machineUuid) {
+    return (
+      <main className="grid h-screen place-items-center p-8 text-center">
+        <p className="text-lg font-semibold text-destructive">
+          ไม่ได้ตั้งค่า VITE_MACHINE_UUID สำหรับตู้นี้
+        </p>
+        <p className="mt-2 text-sm text-muted-foreground">
+          คัดลอก machine_uuid จากระบบ admin ใส่ในไฟล์ .env
+        </p>
+      </main>
+    );
+  }
 
   return (
     <main className="kiosk-safe-bottom relative flex h-screen w-screen flex-col overflow-hidden">

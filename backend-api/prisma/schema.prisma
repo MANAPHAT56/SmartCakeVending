@@ -54,6 +54,7 @@ enum NotificationType {
 
 model Machine {
   id               Int                     @id @default(autoincrement())
+  uuid             String                  @unique @default(uuid()) @db.Char(36)
   name             String                  @db.VarChar(100)
   location         String                  @db.VarChar(255)
   status           MachineStatus           @default(ACTIVE)
@@ -76,8 +77,10 @@ model Product {
   price       Decimal  @db.Decimal(10, 2)
   imageUrl    String?  @map("image_url") @db.VarChar(500)
   description String?  @db.Text
-  
-  // 👇 เพิ่มบรรทัดนี้
+
+  salesCount   Int     @default(0) @map("sales_count")
+  totalRevenue Decimal @default(0) @map("total_revenue") @db.Decimal(12, 2)
+
   isDeleted   Boolean  @default(false) @map("is_deleted")
   deletedAt   DateTime? @map("deleted_at")
 
@@ -87,6 +90,9 @@ model Product {
   slots        Slot[]
   transactions Transaction[]
   notificationItems NotificationItem[]
+
+  @@index([salesCount])
+  @@index([totalRevenue])
   @@map("products")
 }
 
@@ -116,6 +122,12 @@ model Transaction {
   amount                Decimal       @db.Decimal(10, 2)
   paymentStatus         PaymentStatus @default(PENDING) @map("payment_status")
   stripePaymentIntentId String?       @map("stripe_payment_intent_id") @db.VarChar(255)
+
+  productName     String   @map("product_name") @db.VarChar(150)
+  productImageUrl String?  @map("product_image_url") @db.VarChar(500)
+  unitPrice       Decimal  @map("unit_price") @db.Decimal(10, 2)
+  quantity        Int      @default(1)
+
   createdAt             DateTime      @default(now()) @map("created_at")
   updatedAt             DateTime      @updatedAt      @map("updated_at")
 
@@ -123,6 +135,9 @@ model Transaction {
   product Product @relation(fields: [productId], references: [id], onDelete: Restrict)
 
   @@index([machineId])
+  @@index([productId])
+  @@index([paymentStatus])
+  @@index([paymentStatus, productId])
   @@index([stripePaymentIntentId])
   @@map("transactions")
 }

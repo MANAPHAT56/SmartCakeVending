@@ -4,15 +4,16 @@ import { useNavigate } from 'react-router-dom';
 import { fetchMachines } from '../api/adminApi';
 import { useAdminStream } from '../hooks/useAdminStream';
 import Navbar from './Navbar';
+import { machinePath, sseMachineKey } from '../utils/machineRef';
 
 // ---- Helpers ------------------------------------------------------------
 
 function getConnectionStatus(machine, liveStatus) {
-  return liveStatus[machine.id]?.connectionStatus ?? machine.connection_status;
+  return liveStatus[machine.machine_uuid]?.connectionStatus ?? machine.connection_status;
 }
 
 function getOperationalState(machine, liveStatus) {
-  return liveStatus[machine.id]?.operationalState ?? machine.operational_state;
+  return liveStatus[machine.machine_uuid]?.operationalState ?? machine.operational_state;
 }
 
 // ---- Sub-components -----------------------------------------------------
@@ -183,52 +184,67 @@ export default function AdminDashboard() {
 
   useAdminStream((data) => {
     switch (data.type) {
-      case 'machine_status':
+      case 'machine_status': {
+        const key = sseMachineKey(data);
+        if (!key) break;
         setLiveStatus((prev) => ({
           ...prev,
-          [data.machineId]: {
+          [key]: {
             connectionStatus: data.connectionStatus,
             operationalState: data.operationalState ?? 'IDLE',
           },
         }));
         setLiveEvents((prev) => ({
           ...prev,
-          [data.machineId]: data.operationalState !== 'IDLE'
+          [key]: data.operationalState !== 'IDLE'
             ? data.operationalState?.replace(/_/g, ' ').toLowerCase()
             : '',
         }));
         break;
+      }
 
-      case 'connection_status':
+      case 'connection_status': {
+        const key = sseMachineKey(data);
+        if (!key) break;
         setLiveStatus((prev) => ({
           ...prev,
-          [data.machineId]: {
+          [key]: {
             connectionStatus: data.connectionStatus,
-            operationalState: prev[data.machineId]?.operationalState ?? 'IDLE',
+            operationalState: prev[key]?.operationalState ?? 'IDLE',
           },
         }));
         break;
+      }
 
-      case 'stock_update':
+      case 'stock_update': {
+        const key = sseMachineKey(data);
+        if (!key) break;
         setLiveEvents((prev) => ({
           ...prev,
-          [data.machineId]: `stock: slot ${data.slotId} → ${data.stock}`,
+          [key]: `stock: slot ${data.slotId} → ${data.stock}`,
         }));
         break;
+      }
 
-      case 'temperature':
+      case 'temperature': {
+        const key = sseMachineKey(data);
+        if (!key) break;
         setLiveEvents((prev) => ({
           ...prev,
-          [data.machineId]: `temp: ${data.value}°C`,
+          [key]: `temp: ${data.value}°C`,
         }));
         break;
+      }
 
-      case 'error':
+      case 'error': {
+        const key = sseMachineKey(data);
+        if (!key) break;
         setLiveEvents((prev) => ({
           ...prev,
-          [data.machineId]: `error: ${data.message}`,
+          [key]: `error: ${data.message}`,
         }));
         break;
+      }
 
       default:
         break;
@@ -324,12 +340,12 @@ export default function AdminDashboard() {
         <div className="grid gap-3 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 sm:gap-4">
           {filteredMachines.map((machine) => (
             <MachineCard
-              key={machine.id}
+              key={machine.machine_uuid}
               machine={machine}
               connectionStatus={getConnectionStatus(machine, liveStatus)}
               operationalState={getOperationalState(machine, liveStatus)}
-              lastEvent={liveEvents[machine.id] ?? null}
-              onClick={() => navigate(`/machines/${machine.id}`)}
+              lastEvent={liveEvents[machine.machine_uuid] ?? null}
+              onClick={() => navigate(`/machines/${machinePath(machine)}`)}
             />
           ))}
         </div>

@@ -8,6 +8,7 @@ import {
 } from './paymentEventService.js';
 import { createError } from '../utils/errors.js';
 import { handleOutOfStock } from './notificationService.js';
+import { applyProductAnalyticsOnSuccess } from './productAnalyticsService.js';
 
 export async function handlePaymentIntentSucceeded(paymentIntent) {
   const paymentIntentId = paymentIntent.id;
@@ -103,6 +104,19 @@ export async function handlePaymentIntentSucceeded(paymentIntent) {
       });
     }
 
+    const succeededTx = await tx.transaction.findUnique({
+      where: { id: transaction.id },
+      select: { productId: true, amount: true, quantity: true },
+    });
+
+    if (succeededTx) {
+      await applyProductAnalyticsOnSuccess(tx, {
+        productId: succeededTx.productId,
+        amount: succeededTx.amount,
+        quantity: succeededTx.quantity,
+      });
+    }
+
     return { transaction_id: transaction.id, already_processed: false };
   });
 
@@ -125,7 +139,7 @@ const updatedSlot = await prisma.slot.findUnique({
       product: { select: { name: true } } 
     },
   });
-  broadcastMachineStatus(machineId, {
+  await broadcastMachineStatus(machineId, {
     type: 'stock_update',
     slotNumber,
     slotId: updatedSlot?.id ?? null,

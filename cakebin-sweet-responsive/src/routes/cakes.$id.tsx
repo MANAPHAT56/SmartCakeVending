@@ -78,6 +78,15 @@ function CakeDetail() {
 
               <p className="mt-5 font-display font-bold text-3xl sm:text-4xl text-accent">฿{cake.price}</p>
 
+              {(cake.salesCount ?? 0) > 0 && (
+                <p className="mt-2 text-sm text-foreground/60">
+                  ขายแล้ว {cake.salesCount} ชิ้น
+                  {cake.totalRevenue != null && cake.totalRevenue > 0
+                    ? ` · ยอดขายรวม ฿${cake.totalRevenue.toLocaleString("th-TH")}`
+                    : ""}
+                </p>
+              )}
+
               <div className="mt-5 rounded-2xl bg-secondary/40 p-4">
                 <div className="flex items-center gap-2 text-accent">
                   <AlignLeft size={18} />

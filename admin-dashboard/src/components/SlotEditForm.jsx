@@ -11,7 +11,7 @@ const emptyForm = {
   stock_quantity: 0,
 };
 
-export default function SlotEditForm({ machineId, slot, onSaved }) {
+export default function SlotEditForm({ machineUuid, slot, onSaved }) {
   // โหมดของฟอร์ม: 'EXISTING' = เลือกจากที่มีอยู่, 'NEW' = สร้างสินค้าใหม่
   const [mode, setMode] = useState('EXISTING'); 
   const [existingProducts, setExistingProducts] = useState([]);
@@ -137,7 +137,7 @@ export default function SlotEditForm({ machineId, slot, onSaved }) {
 
       // เตรียมโครงสร้าง Payload ส่งไปหลังบ้าน
       // ส่งไปทั้ง product_id (ถ้ามี) และข้อมูลฟิลด์ต่างๆ เพื่อให้รองรับระบบหลังบ้านทุกแบบ
-      await updateMachineSlot(machineId, slot.slot_number, {
+      await updateMachineSlot(machineUuid, slot.slot_number, {
         product_id: mode === 'EXISTING' ? Number(selectedProductId) : null,
         name: form.name,
         price: Number(form.price),

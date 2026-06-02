@@ -1,5 +1,10 @@
 import { prisma } from '../lib/prisma.js';
 import { createError } from '../utils/errors.js';
+import {
+  formatMachineAdmin,
+  formatMachineRelationBrief,
+} from '../utils/resolveMachine.js';
+import { formatProductPublic } from '../utils/productDto.js';
 
 const MIN_SLOT = 1;
 const MAX_SLOT = 12;
@@ -13,15 +18,7 @@ export async function listProducts({ includeDeleted = false } = {}) {
     orderBy: { name: 'asc' },
   });
 
-  return products.map((product) => ({
-    id: product.id,
-    name: product.name,
-    price: Number(product.price),
-    image_url: product.imageUrl,
-    description: product.description,
-    is_deleted: product.isDeleted,
-    deleted_at: product.deletedAt,
-  }));
+  return products.map((product) => formatProductPublic(product));
 }
 
 export async function listMachines(status = null) {
@@ -30,6 +27,7 @@ export async function listMachines(status = null) {
     orderBy: { name: 'asc' },
     select: {
       id: true,
+      uuid: true,
       name: true,
       location: true,
       status: true,
@@ -40,15 +38,7 @@ export async function listMachines(status = null) {
   });
 
   return {
-    machines: machines.map((machine) => ({
-      id: machine.id,
-      name: machine.name,
-      location: machine.location,
-      service_status:    machine.status,
-      connection_status: machine.connectionStatus,
-      operational_state: machine.operationalState,
-      last_seen_at:      machine.lastSeenAt,
-    })),
+    machines: machines.map((machine) => formatMachineAdmin(machine)),
   };
 }
 
@@ -57,6 +47,7 @@ export async function getAdminMachineSlots(machineId) {
     where: { id: machineId },
     select: {
       id: true,
+      uuid: true,
       name: true,
       location: true,
       status: true,
@@ -111,15 +102,7 @@ export async function getAdminMachineSlots(machineId) {
   });
 
   return {
-    machine: {
-      id: machine.id,
-      name: machine.name,
-      location: machine.location,
-      service_status:    machine.status,
-      connection_status: machine.connectionStatus,
-      operational_state: machine.operationalState,
-      last_seen_at:      machine.lastSeenAt,
-    },
+    machine: formatMachineAdmin(machine),
     slots: normalizedSlots,
   };
 }
@@ -219,9 +202,19 @@ export async function updateMachineStatus(machineId, newStatus) {
   const updatedMachine = await prisma.machine.update({
     where: { id: Number(machineId) },
     data: { status: newStatus },
+    select: {
+      id: true,
+      uuid: true,
+      name: true,
+      location: true,
+      status: true,
+      connectionStatus: true,
+      operationalState: true,
+      lastSeenAt: true,
+    },
   });
 
-  return updatedMachine;
+  return formatMachineAdmin(updatedMachine);
 }
 
 export async function listAdminLogs({ page = 1, limit = 50, machineId, action } = {}) {
@@ -235,7 +228,7 @@ export async function listAdminLogs({ page = 1, limit = 50, machineId, action } 
       where,
       include: {
         user:    { select: { id: true, email: true } },
-        machine: { select: { id: true, name: true } },
+        machine: { select: { uuid: true, name: true } },
       },
       orderBy: { createdAt: 'desc' },
       skip:  (page - 1) * limit,
@@ -251,7 +244,7 @@ export async function listAdminLogs({ page = 1, limit = 50, machineId, action } 
       details:    log.details,
       created_at: log.createdAt,
       user:       log.user,
-      machine:    log.machine ?? null,
+      machine:    formatMachineRelationBrief(log.machine),
     })),
     pagination: { page, limit, total, totalPages: Math.ceil(total / limit) },
   };

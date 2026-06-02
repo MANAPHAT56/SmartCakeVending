@@ -264,7 +264,7 @@ function HomePage() {
         ) : machines.length > 0 ? (
           <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-5">
             {machines.slice(0, 3).map((m, i) => (
-              <MachineCard key={m.id} machine={m} index={i} />
+              <MachineCard key={m.machine_uuid} machine={m} index={i} />
             ))}
           </div>
         ) : (

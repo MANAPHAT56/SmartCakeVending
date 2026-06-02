@@ -2,6 +2,7 @@ import { prisma } from '../lib/prisma.js';
 import { getStripe } from '../config/stripe.js';
 import { logger } from '../lib/logger.js';
 import { createError } from '../utils/errors.js';
+import { buildTransactionSnapshot } from '../utils/transactionSnapshot.js';
 
 const MIN_SLOT = 1;
 const MAX_SLOT = 12;
@@ -101,6 +102,8 @@ export async function createCheckout({ machineId, slotNumber, billingEmail }) {
     throw createError('Product price is below Stripe minimum for THB', 400, 'INVALID_PRICE');
   }
 
+  const snapshot = buildTransactionSnapshot(product, 1);
+
   const transaction = await prisma.transaction.create({
     data: {
       machineId,
@@ -108,6 +111,7 @@ export async function createCheckout({ machineId, slotNumber, billingEmail }) {
       productId: product.id,
       amount: product.price,
       paymentStatus: 'PENDING',
+      ...snapshot,
     },
   });
 

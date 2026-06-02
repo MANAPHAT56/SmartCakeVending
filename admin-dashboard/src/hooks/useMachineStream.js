@@ -1,17 +1,19 @@
 // hooks/useMachineStream.js
-// ใช้สำหรับหน้า detail เครื่องเดียว — ไม่เปลี่ยนแปลง
+// ใช้สำหรับหน้า detail เครื่องเดียว
 import { useEffect, useRef } from 'react';
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL ?? '';
 
-export function useMachineStream(machineId, onMessage) {
+export function useMachineStream(machineUuid, onMessage) {
   const onMessageRef = useRef(onMessage);
   onMessageRef.current = onMessage;
 
   useEffect(() => {
-    if (!machineId) return;
+    if (!machineUuid) return;
 
-    const es = new EventSource(`${API_BASE}/api/admin/machines/${machineId}/stream`);
+    const es = new EventSource(
+      `${API_BASE}/api/admin/machines/${encodeURIComponent(machineUuid)}/stream`,
+    );
 
     es.onmessage = (e) => {
       try {
@@ -27,5 +29,5 @@ export function useMachineStream(machineId, onMessage) {
     };
 
     return () => es.close();
-  }, [machineId]);
+  }, [machineUuid]);
 }

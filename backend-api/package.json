@@ -12,6 +12,8 @@
     "db:generate": "prisma generate",
     "db:studio": "prisma studio",
     "db:seed": "node prisma/seed.js",
+    "db:backfill-machine-uuid": "node prisma/scripts/backfill-machine-uuid.js",
+    "db:backfill-transaction-snapshots": "node src/scripts/backfillTransactionSnapshots.js",
     "configure:s3-cors": "node scripts/configure-s3-cors.js"
   },
   "prisma": {

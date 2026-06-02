@@ -23,8 +23,8 @@ export function MachineCard({
       transition={{ delay: index * 0.05 }}
     >
       <Link
-        to="/locations/$machineId"
-        params={{ machineId: String(machine.id) }}
+        to="/locations/$machineUuid"
+        params={{ machineUuid: machine.machine_uuid }}
         className="group flex flex-col h-full bg-card rounded-3xl p-6 border-2 border-secondary/50 shadow-card hover:border-primary/50 hover:-translate-y-1 transition-all"
       >
         <div className="flex items-start justify-between gap-3">

@@ -4,6 +4,23 @@ export type ApiProduct = {
   price: number;
   image_url: string | null;
   description: string | null;
+  sales_count?: number;
+  total_revenue?: number;
+};
+
+export type ApiTransaction = {
+  transaction_id: number;
+  machine_uuid: string | null;
+  slot_number: number;
+  amount: number;
+  payment_status: string;
+  product_id: number;
+  product_name: string;
+  product_image_url: string | null;
+  unit_price: number;
+  quantity: number;
+  created_at: string;
+  updated_at: string;
 };
 
 export type ApiSlot = {
@@ -24,7 +41,7 @@ export type ProductsListResponse = {
 };
 
 export type Machine = {
-  id: number;
+  machine_uuid: string;
   name: string;
   location: string;
   service_status: string;
@@ -37,13 +54,15 @@ export type MachinesListResponse = {
   machines: Machine[];
 };
 
+export type MachineSlotsMachine = {
+  machine_uuid: string;
+  name: string;
+  location: string;
+  status: string;
+  is_online: boolean;
+};
+
 export type MachineSlotsResponse = {
-  machine: {
-    id: number;
-    name: string;
-    location: string;
-    status: string;
-    is_online: boolean;
-  };
+  machine: MachineSlotsMachine;
   slots: ApiSlot[];
 };

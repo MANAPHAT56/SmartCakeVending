@@ -75,7 +75,7 @@ async function setConnectionStatus(machineId, connectionStatus) {
   try {
     await updateMachineConnectionStatus(machineId, connectionStatus);
 
-    broadcastMachineStatus(machineId, {
+    await broadcastMachineStatus(machineId, {
       machineId,
       type: 'connection_status',
       connectionStatus,
@@ -194,7 +194,7 @@ function attachClientListeners(mqttClient) {
       );
     }
 
-    broadcastMachineStatus(machineId, {
+    await broadcastMachineStatus(machineId, {
       machineId,
       type: 'machine_status',
       connectionStatus: 'ONLINE',

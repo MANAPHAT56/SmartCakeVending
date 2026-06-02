@@ -7,4 +7,6 @@ export type Cake = {
   image: string;
   description: string;
   storage: string;
+  salesCount?: number;
+  totalRevenue?: number;
 };

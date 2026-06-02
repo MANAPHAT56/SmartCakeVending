@@ -13,6 +13,8 @@ export function normalizeApiProduct(raw: Record<string, unknown>): ApiProduct {
     price: Number(raw.price),
     image_url: (raw.image_url ?? raw.imageUrl ?? null) as string | null,
     description: (raw.description ?? null) as string | null,
+    sales_count: Number(raw.sales_count ?? raw.salesCount ?? 0),
+    total_revenue: Number(raw.total_revenue ?? raw.totalRevenue ?? 0),
   };
 }
 
@@ -27,6 +29,8 @@ export function productToCake(product: ApiProduct): Cake {
     image: product.image_url?.trim() ?? "",
     description,
     storage: "เก็บในตู้เย็น 2–8°C แนะนำทานภายใน 24 ชั่วโมง",
+    salesCount: product.sales_count,
+    totalRevenue: product.total_revenue,
   };
 }
 

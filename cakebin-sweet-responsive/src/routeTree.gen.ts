@@ -12,8 +12,9 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as LocationsRouteImport } from './routes/locations'
 import { Route as AboutRouteImport } from './routes/about'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as LocationsIndexRouteImport } from './routes/locations.index'
 import { Route as CakesIndexRouteImport } from './routes/cakes.index'
-import { Route as LocationsMachineIdRouteImport } from './routes/locations.$machineId'
+import { Route as LocationsMachineUuidRouteImport } from './routes/locations.$machineUuid'
 import { Route as CakesIdRouteImport } from './routes/cakes.$id'
 
 const LocationsRoute = LocationsRouteImport.update({
@@ -31,14 +32,19 @@ const IndexRoute = IndexRouteImport.update({
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const LocationsIndexRoute = LocationsIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => LocationsRoute,
+} as any)
 const CakesIndexRoute = CakesIndexRouteImport.update({
   id: '/cakes/',
   path: '/cakes/',
   getParentRoute: () => rootRouteImport,
 } as any)
-const LocationsMachineIdRoute = LocationsMachineIdRouteImport.update({
-  id: '/$machineId',
-  path: '/$machineId',
+const LocationsMachineUuidRoute = LocationsMachineUuidRouteImport.update({
+  id: '/$machineUuid',
+  path: '/$machineUuid',
   getParentRoute: () => LocationsRoute,
 } as any)
 const CakesIdRoute = CakesIdRouteImport.update({
@@ -52,16 +58,17 @@ export interface FileRoutesByFullPath {
   '/about': typeof AboutRoute
   '/locations': typeof LocationsRouteWithChildren
   '/cakes/$id': typeof CakesIdRoute
-  '/locations/$machineId': typeof LocationsMachineIdRoute
+  '/locations/$machineUuid': typeof LocationsMachineUuidRoute
   '/cakes/': typeof CakesIndexRoute
+  '/locations/': typeof LocationsIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/about': typeof AboutRoute
-  '/locations': typeof LocationsRouteWithChildren
   '/cakes/$id': typeof CakesIdRoute
-  '/locations/$machineId': typeof LocationsMachineIdRoute
+  '/locations/$machineUuid': typeof LocationsMachineUuidRoute
   '/cakes': typeof CakesIndexRoute
+  '/locations': typeof LocationsIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -69,8 +76,9 @@ export interface FileRoutesById {
   '/about': typeof AboutRoute
   '/locations': typeof LocationsRouteWithChildren
   '/cakes/$id': typeof CakesIdRoute
-  '/locations/$machineId': typeof LocationsMachineIdRoute
+  '/locations/$machineUuid': typeof LocationsMachineUuidRoute
   '/cakes/': typeof CakesIndexRoute
+  '/locations/': typeof LocationsIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -79,24 +87,26 @@ export interface FileRouteTypes {
     | '/about'
     | '/locations'
     | '/cakes/$id'
-    | '/locations/$machineId'
+    | '/locations/$machineUuid'
     | '/cakes/'
+    | '/locations/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
     | '/about'
-    | '/locations'
     | '/cakes/$id'
-    | '/locations/$machineId'
+    | '/locations/$machineUuid'
     | '/cakes'
+    | '/locations'
   id:
     | '__root__'
     | '/'
     | '/about'
     | '/locations'
     | '/cakes/$id'
-    | '/locations/$machineId'
+    | '/locations/$machineUuid'
     | '/cakes/'
+    | '/locations/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -130,6 +140,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/locations/': {
+      id: '/locations/'
+      path: '/'
+      fullPath: '/locations/'
+      preLoaderRoute: typeof LocationsIndexRouteImport
+      parentRoute: typeof LocationsRoute
+    }
     '/cakes/': {
       id: '/cakes/'
       path: '/cakes'
@@ -137,11 +154,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof CakesIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/locations/$machineId': {
-      id: '/locations/$machineId'
-      path: '/$machineId'
-      fullPath: '/locations/$machineId'
-      preLoaderRoute: typeof LocationsMachineIdRouteImport
+    '/locations/$machineUuid': {
+      id: '/locations/$machineUuid'
+      path: '/$machineUuid'
+      fullPath: '/locations/$machineUuid'
+      preLoaderRoute: typeof LocationsMachineUuidRouteImport
       parentRoute: typeof LocationsRoute
     }
     '/cakes/$id': {
@@ -155,11 +172,13 @@ declare module '@tanstack/react-router' {
 }
 
 interface LocationsRouteChildren {
-  LocationsMachineIdRoute: typeof LocationsMachineIdRoute
+  LocationsMachineUuidRoute: typeof LocationsMachineUuidRoute
+  LocationsIndexRoute: typeof LocationsIndexRoute
 }
 
 const LocationsRouteChildren: LocationsRouteChildren = {
-  LocationsMachineIdRoute: LocationsMachineIdRoute,
+  LocationsMachineUuidRoute: LocationsMachineUuidRoute,
+  LocationsIndexRoute: LocationsIndexRoute,
 }
 
 const LocationsRouteWithChildren = LocationsRoute._addFileChildren(

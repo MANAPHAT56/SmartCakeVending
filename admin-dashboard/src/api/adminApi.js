@@ -77,26 +77,30 @@ export function fetchMachines() {
   return apiFetch('/api/admin/machines').then((data) => data.machines);
 }
 
-export function fetchMachineSlots(machineId) {
-  return apiFetch(`/api/admin/machines/${machineId}/slots`);
+function machinePath(machineRef) {
+  return encodeURIComponent(String(machineRef));
 }
 
-export function updateMachineSlot(machineId, slotNumber, body) {
-  return apiFetch(`/api/admin/machines/${machineId}/slots/${slotNumber}`, {
+export function fetchMachineSlots(machineUuid) {
+  return apiFetch(`/api/admin/machines/${machinePath(machineUuid)}/slots`);
+}
+
+export function updateMachineSlot(machineUuid, slotNumber, body) {
+  return apiFetch(`/api/admin/machines/${machinePath(machineUuid)}/slots/${slotNumber}`, {
     method: 'PUT',
     body: JSON.stringify(body),
   });
 }
 
-export function updateMachineStatusApi(machineId, status) {
-  return apiFetch(`/api/admin/machines/${machineId}/status`, {
+export function updateMachineStatusApi(machineUuid, status) {
+  return apiFetch(`/api/admin/machines/${machinePath(machineUuid)}/status`, {
     method: 'PUT',
     body: JSON.stringify({ status }),
   });
 }
 
-export function openSlotApi(machineId, slotNumber) {
-  return apiFetch(`/api/admin/machines/${machineId}/open-slot`, {
+export function openSlotApi(machineUuid, slotNumber) {
+  return apiFetch(`/api/admin/machines/${machinePath(machineUuid)}/open-slot`, {
     method: 'POST',
     body: JSON.stringify({
       slot: slotNumber,
@@ -151,6 +155,7 @@ export function getTransactionStatus(transactionId) {
  * @param {number} limit
  * @param {{
  *   paymentStatus?: string,
+ *   machineUuid?: string,
  *   machineId?: string | number,
  *   startDate?: string,
  *   endDate?: string,
@@ -168,9 +173,9 @@ export function getTransactions(page = 1, limit = 15, filters = {}) {
 
   if (filters.paymentStatus) params.set('payment_status', filters.paymentStatus);
 
-  if (filters.machineId !== undefined && filters.machineId !== '') {
-    const mid = Number.parseInt(filters.machineId, 10);
-    if (!Number.isNaN(mid)) params.set('machine_id', String(mid));
+  const machineRef = filters.machineUuid ?? filters.machineId;
+  if (machineRef !== undefined && machineRef !== '') {
+    params.set('machine_id', String(machineRef));
   }
 
   if (filters.startDate) params.set('start_date', filters.startDate);
@@ -246,17 +251,19 @@ export function resolveNotification(id) {
  *   page?: number,
  *   limit?: number,
  *   action?: string,
+ *   machineUuid?: string,
  *   machineId?: number | string,
  * }} params
  */
-export function fetchAdminLogs({ page = 1, limit = 50, action, machineId } = {}) {
+export function fetchAdminLogs({ page = 1, limit = 50, action, machineUuid, machineId } = {}) {
   const params = new URLSearchParams();
 
   params.set('page',  String(page));
   params.set('limit', String(limit));
 
-  if (action)    params.set('action',    action);
-  if (machineId) params.set('machineId', String(machineId));
+  if (action) params.set('action', action);
+  const machineRef = machineUuid ?? machineId;
+  if (machineRef) params.set('machine_id', String(machineRef));
 
   return apiFetch(`/api/admin/logs?${params.toString()}`);
 }
@@ -272,14 +279,34 @@ export function fetchAdminLogs({ page = 1, limit = 50, action, machineId } = {})
  * @param {string} search
  * @param {boolean} includeDeleted - true = ดึงสินค้าที่ถูกลบมาด้วย (สำหรับ restore)
  */
-export function fetchProducts(page = 1, limit = 9, search = '', includeDeleted = false) {
+export function fetchProducts(
+  page = 1,
+  limit = 9,
+  search = '',
+  includeDeleted = false,
+  { sortBy, sortOrder } = {},
+) {
   const params = new URLSearchParams();
   params.set('page',  String(page));
   params.set('limit', String(limit));
-  if (search)          params.set('search',          search);
-  if (includeDeleted)  params.set('include_deleted',  'true');
+  if (search) params.set('search', search);
+  if (includeDeleted) params.set('include_deleted', 'true');
+  if (sortBy) params.set('sort_by', sortBy);
+  if (sortOrder) params.set('sort_order', sortOrder);
 
   return apiFetch(`/api/products?${params.toString()}`);
+}
+
+export function fetchTopProducts(limit = 10) {
+  return apiFetch(`/api/analytics/top-products?limit=${limit}`);
+}
+
+export function fetchRevenueAnalytics(params = {}) {
+  const q = new URLSearchParams();
+  if (params.startDate) q.set('start_date', params.startDate);
+  if (params.endDate) q.set('end_date', params.endDate);
+  if (params.groupBy) q.set('group_by', params.groupBy);
+  return apiFetch(`/api/analytics/revenue?${q.toString()}`);
 }
 
 /**

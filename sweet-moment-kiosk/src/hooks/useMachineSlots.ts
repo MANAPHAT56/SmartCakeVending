@@ -4,7 +4,7 @@ import type { MachineSlotsResponse } from "@/types/kiosk";
 
 const REFRESH_MS = Number.parseInt(import.meta.env.VITE_REFRESH_MS ?? "30000", 10);
 
-export function useMachineSlots(machineId: number) {
+export function useMachineSlots(machineUuid: string) {
   const [data, setData] = useState<MachineSlotsResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -12,14 +12,14 @@ export function useMachineSlots(machineId: number) {
   const load = useCallback(async () => {
     try {
       setError(null);
-      const result = await fetchMachineSlots(machineId);
+      const result = await fetchMachineSlots(machineUuid);
       setData(result);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load products");
+      setError(err instanceof Error ? err.message : "โหลดสต็อกตู้ไม่สำเร็จ");
     } finally {
       setLoading(false);
     }
-  }, [machineId]);
+  }, [machineUuid]);
 
   useEffect(() => {
     setLoading(true);

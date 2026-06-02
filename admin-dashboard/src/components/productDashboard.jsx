@@ -3,6 +3,10 @@ import { fetchProducts, deleteProduct, restoreProduct, createProduct, updateProd
 import Navbar from './Navbar';
 
 // ─── Edit / Create Modal ──────────────────────────────────────────────────────
+function formatMoney(value) {
+  return Number(value ?? 0).toLocaleString('th-TH', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+}
+
 function ProductModal({ product, onClose, onSaved }) {
   const isEdit = Boolean(product);
   const [form, setForm] = useState({
@@ -144,6 +148,26 @@ function ProductModal({ product, onClose, onSaved }) {
             />
           </div>
 
+          {isEdit && (
+            <div className="rounded-xl border border-indigo-100 bg-indigo-50/50 p-4">
+              <p className="text-xs font-semibold uppercase tracking-wide text-indigo-700">Sales Analytics</p>
+              <dl className="mt-3 grid grid-cols-2 gap-3 text-sm">
+                <div>
+                  <dt className="text-slate-500">Total Sold</dt>
+                  <dd className="font-bold text-slate-900">{product.sales_count ?? 0}</dd>
+                </div>
+                <div>
+                  <dt className="text-slate-500">Total Revenue</dt>
+                  <dd className="font-bold text-indigo-700">฿{formatMoney(product.total_revenue)}</dd>
+                </div>
+                <div className="col-span-2">
+                  <dt className="text-slate-500">Current Price</dt>
+                  <dd className="font-semibold text-slate-800">฿{formatMoney(product.price)}</dd>
+                </div>
+              </dl>
+            </div>
+          )}
+
           {/* Description */}
           <div>
             <label className="mb-1.5 block text-xs font-medium text-slate-600">คำอธิบายสินค้า</label>
@@ -227,9 +251,14 @@ function ProductCard({ product, onEdit, onDelete, onRestore }) {
           {product.description || 'ไม่มีคำอธิบาย'}
         </p>
 
+        <div className="mt-2 space-y-1 text-[11px] text-slate-500">
+          <p>ขายแล้ว <span className="font-semibold text-slate-700">{product.sales_count ?? 0}</span> ชิ้น</p>
+          <p>รายได้รวม <span className="font-semibold text-indigo-600">฿{formatMoney(product.total_revenue)}</span></p>
+        </div>
+
         <div className="mt-2 flex items-center justify-between">
           <span className="text-base font-bold text-indigo-600 tracking-tight">
-            ฿{Number(product.price).toLocaleString('th-TH', { minimumFractionDigits: 0 })}
+            ฿{formatMoney(product.price)}
           </span>
 
           <div className="flex gap-0.5">
@@ -284,13 +313,18 @@ export default function ProductDashboard() {
   const [page,        setPage]        = useState(1);
   const [meta,        setMeta]        = useState({ totalPages: 1, total: 0, limit: 12 });
   const [showDeleted, setShowDeleted] = useState(false);
+  const [sortBy, setSortBy] = useState('created_at');
+  const [sortOrder, setSortOrder] = useState('desc');
   const [modal,       setModal]       = useState(null); // null | 'create' | product-object
 
-  const loadProducts = async (currentPage, searchQuery, includeDeleted) => {
+  const loadProducts = async (currentPage, searchQuery, includeDeleted, sort, order) => {
     try {
       setLoading(true);
       setError(null);
-      const result = await fetchProducts(currentPage, 12, searchQuery, includeDeleted);
+      const result = await fetchProducts(currentPage, 12, searchQuery, includeDeleted, {
+        sortBy: sort,
+        sortOrder: order,
+      });
       setProducts(result.data ?? []);
       setMeta(result.meta ?? { totalPages: 1, total: 0, limit: 12 });
     } catch (err) {
@@ -302,14 +336,13 @@ export default function ProductDashboard() {
 
   // โหลดเมื่อ page หรือ showDeleted เปลี่ยน
   useEffect(() => {
-    loadProducts(page, search, showDeleted);
-  }, [page, showDeleted]);
+    loadProducts(page, search, showDeleted, sortBy, sortOrder);
+  }, [page, showDeleted, sortBy, sortOrder]);
 
-  // ✅ Debounce search — หน่วง 500ms หลังพิมพ์เสร็จแล้วค้นหาอัตโนมัติ
   useEffect(() => {
     const timer = setTimeout(() => {
       setPage(1);
-      loadProducts(1, search, showDeleted);
+      loadProducts(1, search, showDeleted, sortBy, sortOrder);
     }, 500);
     return () => clearTimeout(timer);
   }, [search]);
@@ -318,7 +351,7 @@ export default function ProductDashboard() {
     if (!window.confirm('ต้องการลบสินค้าชิ้นนี้ใช่หรือไม่?\n(ประวัติธุรกรรมจะยังคงอยู่ครบถ้วน)')) return;
     try {
       await deleteProduct(id);
-      loadProducts(page, search, showDeleted);
+      loadProducts(page, search, showDeleted, sortBy, sortOrder);
     } catch (err) {
       alert('ลบสินค้าไม่สำเร็จ: ' + err.message);
     }
@@ -328,7 +361,7 @@ export default function ProductDashboard() {
     if (!window.confirm('ต้องการกู้คืนสินค้าชิ้นนี้ใช่หรือไม่?')) return;
     try {
       await restoreProduct(id);
-      loadProducts(page, search, showDeleted);
+      loadProducts(page, search, showDeleted, sortBy, sortOrder);
     } catch (err) {
       alert('กู้คืนสินค้าไม่สำเร็จ: ' + err.message);
     }
@@ -336,7 +369,7 @@ export default function ProductDashboard() {
 
   const handleModalSaved = () => {
     setModal(null);
-    loadProducts(page, search, showDeleted);
+    loadProducts(page, search, showDeleted, sortBy, sortOrder);
   };
 
   return (
@@ -390,6 +423,24 @@ export default function ProductDashboard() {
               </svg>
             </div>
           </div>
+
+          <select
+            value={`${sortBy}:${sortOrder}`}
+            onChange={(e) => {
+              const [field, order] = e.target.value.split(':');
+              setSortBy(field);
+              setSortOrder(order);
+              setPage(1);
+            }}
+            className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-700 focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+          >
+            <option value="created_at:desc">ใหม่สุด</option>
+            <option value="sales_count:desc">ขายดีสุด</option>
+            <option value="total_revenue:desc">รายได้สูงสุด</option>
+            <option value="price:asc">ราคาต่ำ → สูง</option>
+            <option value="price:desc">ราคาสูง → ต่ำ</option>
+            <option value="name:asc">ชื่อ A–Z</option>
+          </select>
 
           <button
             onClick={() => { setShowDeleted((v) => !v); setPage(1); }}

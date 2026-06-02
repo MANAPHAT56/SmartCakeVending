@@ -44,15 +44,17 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   return payload.data as T;
 }
 
-export function fetchMachineSlots(machineId: number) {
-  return request<MachineSlotsResponse>(`/api/machines/${machineId}/slots`);
+export function fetchMachineSlots(machineUuid: string) {
+  return request<MachineSlotsResponse>(
+    `/api/machines/${encodeURIComponent(machineUuid)}/slots`,
+  );
 }
 
-export function createCheckout(machineId: number, slotNumber: number) {
+export function createCheckout(machineUuid: string, slotNumber: number) {
   return request<CheckoutResult>("/api/checkout", {
     method: "POST",
     body: JSON.stringify({
-      machine_id: machineId,
+      machine_uuid: machineUuid,
       slot_number: slotNumber,
     }),
   });
