@@ -32,13 +32,13 @@ const PAYMENT_STATUS_CONFIG = {
   SUCCEEDED: { label: 'สำเร็จ',      style: 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200' },
   PENDING:   { label: 'รอดำเนินการ', style: 'bg-yellow-50 text-yellow-700 ring-1 ring-yellow-200' },
   FAILED:    { label: 'ล้มเหลว',     style: 'bg-red-50 text-red-600 ring-1 ring-red-200' },
-  CANCELLED: { label: 'ยกเลิก',      style: 'bg-slate-100 text-slate-500 ring-1 ring-slate-200' },
+  CANCELLED: { label: 'ยกเลิก',      style: 'bg-cb-bg-soft text-cb-ink-soft ring-1 ring-slate-200' },
 };
 
 function PaymentStatusBadge({ status }) {
   const cfg = PAYMENT_STATUS_CONFIG[status] ?? {
     label: status ?? 'ไม่ระบุ',
-    style: 'bg-slate-100 text-slate-500',
+    style: 'bg-cb-bg-soft text-cb-ink-soft',
   };
   return (
     <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ${cfg.style}`}>
@@ -51,34 +51,34 @@ function PaymentStatusBadge({ status }) {
 
 function TransactionRow({ tx }) {
   return (
-    <tr className="border-b border-slate-100 hover:bg-slate-50 transition-colors">
-      <td className="px-4 py-3 text-sm font-mono text-slate-500">#{tx.transaction_id}</td>
-      <td className="px-4 py-3 text-sm text-slate-700 font-mono text-xs">{tx.machine_uuid ?? '—'}</td>
-      <td className="px-4 py-3 text-sm text-slate-700">
+    <tr className="border-b border-cb-secondary/40 hover:bg-cb-bg-soft transition-colors">
+      <td className="px-4 py-3 text-sm font-mono text-cb-ink-soft">#{tx.transaction_id}</td>
+      <td className="px-4 py-3 text-sm text-cb-ink font-mono text-xs">{tx.machine_uuid ?? '—'}</td>
+      <td className="px-4 py-3 text-sm text-cb-ink">
         <div className="flex items-center gap-2">
           {tx.product_image_url && (
             <img
               src={tx.product_image_url}
               alt={tx.product_name}
-              className="h-7 w-7 rounded-md object-cover shrink-0 bg-slate-100"
+              className="h-7 w-7 rounded-md object-cover shrink-0 bg-cb-bg-soft"
             />
           )}
           <span className="truncate max-w-[160px]">{tx.product_name ?? '—'}</span>
         </div>
       </td>
-      <td className="px-4 py-3 text-sm text-slate-700">
+      <td className="px-4 py-3 text-sm text-cb-ink">
         Slot {tx.slot_number ?? '—'}
       </td>
-      <td className="px-4 py-3 text-sm font-semibold text-slate-900 whitespace-nowrap">
+      <td className="px-4 py-3 text-sm font-semibold text-cb-ink whitespace-nowrap">
         {formatCurrency(tx.amount)}
       </td>
       <td className="px-4 py-3">
         <PaymentStatusBadge status={tx.payment_status} />
       </td>
-      <td className="px-4 py-3 text-xs text-slate-400 whitespace-nowrap">
+      <td className="px-4 py-3 text-xs text-cb-ink-faint whitespace-nowrap">
         {formatThaiDate(tx.created_at)}
       </td>
-      <td className="px-4 py-3 text-xs font-mono text-slate-400 truncate max-w-[140px]">
+      <td className="px-4 py-3 text-xs font-mono text-cb-ink-faint truncate max-w-[140px]">
         {tx.stripe_payment_intent_id
           ? <span title={tx.stripe_payment_intent_id}>{tx.stripe_payment_intent_id.slice(0, 16)}…</span>
           : '—'}
@@ -91,13 +91,13 @@ function TransactionRow({ tx }) {
 
 function TransactionCard({ tx }) {
   return (
-    <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm flex flex-col gap-2">
+    <div className="rounded-2xl border border-cb-secondary/60 bg-white/85 backdrop-blur p-4 shadow-sm flex flex-col gap-2">
       <div className="flex items-start justify-between gap-2">
         <div>
-          <p className="text-sm font-semibold text-slate-900">
+          <p className="text-sm font-semibold text-cb-ink">
             {tx.product_name ?? 'ไม่ระบุสินค้า'}
           </p>
-          <p className="text-xs text-slate-400 mt-0.5">
+          <p className="text-xs text-cb-ink-faint mt-0.5">
             #{tx.transaction_id} · Slot {tx.slot_number ?? '—'} · {tx.machine_uuid ?? '—'}
             {tx.unit_price != null ? ` · ฿${Number(tx.unit_price).toLocaleString('th-TH')}` : ''}
             {tx.quantity > 1 ? ` · x${tx.quantity}` : ''}
@@ -106,8 +106,8 @@ function TransactionCard({ tx }) {
         <PaymentStatusBadge status={tx.payment_status} />
       </div>
       <div className="flex items-center justify-between mt-1">
-        <span className="text-base font-bold text-slate-900">{formatCurrency(tx.amount)}</span>
-        <span className="text-xs text-slate-400">{formatThaiDate(tx.created_at)}</span>
+        <span className="text-base font-bold text-cb-ink">{formatCurrency(tx.amount)}</span>
+        <span className="text-xs text-cb-ink-faint">{formatThaiDate(tx.created_at)}</span>
       </div>
     </div>
   );
@@ -122,11 +122,11 @@ function FilterPanel({ filters, onChange, onReset }) {
     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
       {/* Payment Status */}
       <div className="flex flex-col gap-1">
-        <label className="text-xs font-medium text-slate-500">สถานะการชำระ</label>
+        <label className="text-xs font-medium text-cb-ink-soft">สถานะการชำระ</label>
         <select
           value={filters.paymentStatus}
           onChange={(e) => onChange('paymentStatus', e.target.value)}
-          className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-400"
+          className="rounded-lg border border-cb-secondary/60 bg-white/85 backdrop-blur px-3 py-2 text-sm text-cb-ink focus:outline-none focus:ring-2 focus:ring-indigo-400"
         >
           <option value="">ทั้งหมด</option>
           {STATUS_OPTIONS.filter(Boolean).map((s) => (
@@ -137,69 +137,69 @@ function FilterPanel({ filters, onChange, onReset }) {
 
       {/* Machine UUID (legacy numeric id still accepted by API) */}
       <div className="flex flex-col gap-1">
-        <label className="text-xs font-medium text-slate-500">ตู้ (machine_uuid)</label>
+        <label className="text-xs font-medium text-cb-ink-soft">ตู้ (machine_uuid)</label>
         <input
           type="text"
           placeholder="UUID หรือเลขตู้เดิม"
           value={filters.machineUuid}
           onChange={(e) => onChange('machineUuid', e.target.value)}
-          className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 placeholder-slate-300 focus:outline-none focus:ring-2 focus:ring-indigo-400"
+          className="rounded-lg border border-cb-secondary/60 bg-white/85 backdrop-blur px-3 py-2 text-sm text-cb-ink placeholder-slate-300 focus:outline-none focus:ring-2 focus:ring-indigo-400"
         />
       </div>
 
       {/* Date range */}
       <div className="flex flex-col gap-1">
-        <label className="text-xs font-medium text-slate-500">วันที่เริ่มต้น</label>
+        <label className="text-xs font-medium text-cb-ink-soft">วันที่เริ่มต้น</label>
         <input
           type="date"
           value={filters.startDate}
           onChange={(e) => onChange('startDate', e.target.value)}
-          className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-400"
+          className="rounded-lg border border-cb-secondary/60 bg-white/85 backdrop-blur px-3 py-2 text-sm text-cb-ink focus:outline-none focus:ring-2 focus:ring-indigo-400"
         />
       </div>
 
       <div className="flex flex-col gap-1">
-        <label className="text-xs font-medium text-slate-500">วันที่สิ้นสุด</label>
+        <label className="text-xs font-medium text-cb-ink-soft">วันที่สิ้นสุด</label>
         <input
           type="date"
           value={filters.endDate}
           onChange={(e) => onChange('endDate', e.target.value)}
-          className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-400"
+          className="rounded-lg border border-cb-secondary/60 bg-white/85 backdrop-blur px-3 py-2 text-sm text-cb-ink focus:outline-none focus:ring-2 focus:ring-indigo-400"
         />
       </div>
 
       {/* Amount range */}
       <div className="flex flex-col gap-1">
-        <label className="text-xs font-medium text-slate-500">ราคาขั้นต่ำ (฿)</label>
+        <label className="text-xs font-medium text-cb-ink-soft">ราคาขั้นต่ำ (฿)</label>
         <input
           type="number"
           placeholder="0"
           value={filters.minAmount}
           onChange={(e) => onChange('minAmount', e.target.value)}
-          className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 placeholder-slate-300 focus:outline-none focus:ring-2 focus:ring-indigo-400"
+          className="rounded-lg border border-cb-secondary/60 bg-white/85 backdrop-blur px-3 py-2 text-sm text-cb-ink placeholder-slate-300 focus:outline-none focus:ring-2 focus:ring-indigo-400"
         />
       </div>
 
       <div className="flex flex-col gap-1">
-        <label className="text-xs font-medium text-slate-500">ราคาสูงสุด (฿)</label>
+        <label className="text-xs font-medium text-cb-ink-soft">ราคาสูงสุด (฿)</label>
         <input
           type="number"
           placeholder="9999"
           value={filters.maxAmount}
           onChange={(e) => onChange('maxAmount', e.target.value)}
-          className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 placeholder-slate-300 focus:outline-none focus:ring-2 focus:ring-indigo-400"
+          className="rounded-lg border border-cb-secondary/60 bg-white/85 backdrop-blur px-3 py-2 text-sm text-cb-ink placeholder-slate-300 focus:outline-none focus:ring-2 focus:ring-indigo-400"
         />
       </div>
 
       {/* Slot number */}
       <div className="flex flex-col gap-1">
-        <label className="text-xs font-medium text-slate-500">Slot Number</label>
+        <label className="text-xs font-medium text-cb-ink-soft">Slot Number</label>
         <input
           type="number"
           placeholder="เช่น 1"
           value={filters.slotNumber}
           onChange={(e) => onChange('slotNumber', e.target.value)}
-          className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 placeholder-slate-300 focus:outline-none focus:ring-2 focus:ring-indigo-400"
+          className="rounded-lg border border-cb-secondary/60 bg-white/85 backdrop-blur px-3 py-2 text-sm text-cb-ink placeholder-slate-300 focus:outline-none focus:ring-2 focus:ring-indigo-400"
         />
       </div>
 
@@ -208,7 +208,7 @@ function FilterPanel({ filters, onChange, onReset }) {
         <button
           type="button"
           onClick={onReset}
-          className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-slate-500 hover:bg-slate-50 transition-colors"
+          className="w-full rounded-lg border border-cb-secondary/60 bg-white/85 backdrop-blur px-3 py-2 text-sm font-medium text-cb-ink-soft hover:bg-cb-bg-soft transition-colors"
         >
           รีเซ็ตตัวกรอง
         </button>
@@ -226,16 +226,16 @@ function Pagination({ pagination, onPageChange }) {
 
   return (
     <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-      <p className="text-sm text-slate-500">
-        แสดง <span className="font-medium text-slate-700">{from}–{to}</span> จาก{' '}
-        <span className="font-medium text-slate-700">{total_items.toLocaleString()}</span> รายการ
+      <p className="text-sm text-cb-ink-soft">
+        แสดง <span className="font-medium text-cb-ink">{from}–{to}</span> จาก{' '}
+        <span className="font-medium text-cb-ink">{total_items.toLocaleString()}</span> รายการ
       </p>
       <div className="flex items-center gap-1">
         <button
           type="button"
           onClick={() => onPageChange(1)}
           disabled={current_page === 1}
-          className="rounded-lg px-2.5 py-1.5 text-sm text-slate-500 hover:bg-slate-100 disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
+          className="rounded-lg px-2.5 py-1.5 text-sm text-cb-ink-soft hover:bg-cb-bg-soft disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
         >
           «
         </button>
@@ -243,7 +243,7 @@ function Pagination({ pagination, onPageChange }) {
           type="button"
           onClick={() => onPageChange(current_page - 1)}
           disabled={current_page === 1}
-          className="rounded-lg px-2.5 py-1.5 text-sm text-slate-500 hover:bg-slate-100 disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
+          className="rounded-lg px-2.5 py-1.5 text-sm text-cb-ink-soft hover:bg-cb-bg-soft disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
         >
           ‹
         </button>
@@ -267,8 +267,8 @@ function Pagination({ pagination, onPageChange }) {
               onClick={() => onPageChange(page)}
               className={`rounded-lg min-w-[34px] px-2.5 py-1.5 text-sm font-medium transition-colors
                 ${page === current_page
-                  ? 'bg-indigo-600 text-white'
-                  : 'text-slate-500 hover:bg-slate-100'}`}
+                  ? 'cb-btn cb-btn-primary'
+                  : 'text-cb-ink-soft hover:bg-cb-bg-soft'}`}
             >
               {page}
             </button>
@@ -279,7 +279,7 @@ function Pagination({ pagination, onPageChange }) {
           type="button"
           onClick={() => onPageChange(current_page + 1)}
           disabled={current_page === total_pages}
-          className="rounded-lg px-2.5 py-1.5 text-sm text-slate-500 hover:bg-slate-100 disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
+          className="rounded-lg px-2.5 py-1.5 text-sm text-cb-ink-soft hover:bg-cb-bg-soft disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
         >
           ›
         </button>
@@ -287,7 +287,7 @@ function Pagination({ pagination, onPageChange }) {
           type="button"
           onClick={() => onPageChange(total_pages)}
           disabled={current_page === total_pages}
-          className="rounded-lg px-2.5 py-1.5 text-sm text-slate-500 hover:bg-slate-100 disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
+          className="rounded-lg px-2.5 py-1.5 text-sm text-cb-ink-soft hover:bg-cb-bg-soft disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
         >
           »
         </button>
@@ -300,10 +300,10 @@ function Pagination({ pagination, onPageChange }) {
 
 function SummaryCard({ label, value, sub, accent }) {
   return (
-    <div className={`rounded-2xl border bg-white p-4 shadow-sm ${accent ?? 'border-slate-200'}`}>
-      <p className="text-xs font-medium text-slate-500">{label}</p>
-      <p className="mt-1 text-xl font-bold text-slate-900">{value}</p>
-      {sub && <p className="mt-0.5 text-xs text-slate-400">{sub}</p>}
+    <div className={`rounded-3xl border border-cb-secondary/60 bg-white shadow-[var(--shadow-cb-sm)] p-4 shadow-sm ${accent ?? 'border-slate-200'}`}>
+      <p className="text-xs font-medium text-cb-ink-soft">{label}</p>
+      <p className="mt-1 text-xl font-bold text-cb-ink">{value}</p>
+      {sub && <p className="mt-0.5 text-xs text-cb-ink-faint">{sub}</p>}
     </div>
   );
 }
@@ -365,17 +365,17 @@ export default function TransactionsPage() {
   const activeFilterCount = Object.values(filters).filter(Boolean).length;
 
   return (
-    <div className="min-h-screen bg-slate-50">
+    <div className="min-h-screen cb-page-bg">
       <Navbar />
 
       {/* Header */}
-      <header className="border-b border-slate-200 bg-white px-4 py-4 sm:px-6 sm:py-5">
+      <header className="border-b border-cb-secondary/60 bg-white/85 backdrop-blur px-4 py-4 sm:px-6 sm:py-5">
         <div className="mx-auto max-w-6xl flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between">
           <div>
-            <h1 className="text-xl font-bold text-slate-900 tracking-tight sm:text-2xl">
+            <h1 className="text-xl font-bold text-cb-ink tracking-tight sm:text-2xl">
               จัดการการชำระเงิน
             </h1>
-            <p className="mt-0.5 text-sm text-slate-500">
+            <p className="mt-0.5 text-sm text-cb-ink-soft">
               ประวัติ Transaction และสถานะการชำระเงินทั้งหมด
             </p>
           </div>
@@ -384,8 +384,8 @@ export default function TransactionsPage() {
             onClick={() => setShowFilters((v) => !v)}
             className={`relative flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-medium transition-colors touch-manipulation
               ${showFilters
-                ? 'bg-indigo-600 text-white'
-                : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}`}
+                ? 'cb-btn cb-btn-primary'
+                : 'bg-cb-bg-soft text-cb-ink-soft hover:bg-cb-secondary'}`}
           >
             <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
@@ -394,7 +394,7 @@ export default function TransactionsPage() {
             ตัวกรอง
             {activeFilterCount > 0 && (
               <span className={`absolute -top-1.5 -right-1.5 flex h-5 w-5 items-center justify-center rounded-full text-[10px] font-bold
-                ${showFilters ? 'bg-white text-indigo-600' : 'bg-indigo-600 text-white'}`}>
+                ${showFilters ? 'bg-white text-cb-primary-deep' : 'cb-btn cb-btn-primary'}`}>
                 {activeFilterCount}
               </span>
             )}
@@ -404,7 +404,7 @@ export default function TransactionsPage() {
 
       {/* Filter Panel */}
       {showFilters && (
-        <div className="border-b border-slate-200 bg-white px-4 py-4 sm:px-6">
+        <div className="border-b border-cb-secondary/60 bg-white/85 backdrop-blur px-4 py-4 sm:px-6">
           <div className="mx-auto max-w-6xl">
             <FilterPanel filters={filters} onChange={handleFilterChange} onReset={handleFilterReset} />
           </div>
@@ -451,7 +451,7 @@ export default function TransactionsPage() {
         {loading && (
           <div className="space-y-3">
             {[...Array(6)].map((_, i) => (
-              <div key={i} className="h-16 animate-pulse rounded-2xl bg-slate-200" />
+              <div key={i} className="h-16 animate-pulse rounded-2xl bg-cb-secondary" />
             ))}
           </div>
         )}
@@ -459,25 +459,25 @@ export default function TransactionsPage() {
         {/* Table — desktop */}
         {!loading && !error && (
           <>
-            <div className="hidden sm:block rounded-2xl border border-slate-200 bg-white shadow-sm overflow-hidden">
+            <div className="hidden sm:block rounded-2xl border border-cb-secondary/60 bg-white/85 backdrop-blur shadow-sm overflow-hidden">
               <div className="overflow-x-auto">
                 <table className="w-full text-left">
                   <thead>
-                    <tr className="border-b border-slate-100 bg-slate-50">
-                      <th className="px-4 py-3 text-xs font-semibold text-slate-500 uppercase tracking-wide">ID</th>
-                      <th className="px-4 py-3 text-xs font-semibold text-slate-500 uppercase tracking-wide">ตู้</th>
-                      <th className="px-4 py-3 text-xs font-semibold text-slate-500 uppercase tracking-wide">สินค้า</th>
-                      <th className="px-4 py-3 text-xs font-semibold text-slate-500 uppercase tracking-wide">Slot</th>
-                      <th className="px-4 py-3 text-xs font-semibold text-slate-500 uppercase tracking-wide">ยอด</th>
-                      <th className="px-4 py-3 text-xs font-semibold text-slate-500 uppercase tracking-wide">สถานะ</th>
-                      <th className="px-4 py-3 text-xs font-semibold text-slate-500 uppercase tracking-wide">เวลา</th>
-                      <th className="px-4 py-3 text-xs font-semibold text-slate-500 uppercase tracking-wide">Stripe Intent</th>
+                    <tr className="border-b border-cb-secondary/40 bg-cb-bg-soft">
+                      <th className="px-4 py-3 text-xs font-semibold text-cb-ink-soft uppercase tracking-wide">ID</th>
+                      <th className="px-4 py-3 text-xs font-semibold text-cb-ink-soft uppercase tracking-wide">ตู้</th>
+                      <th className="px-4 py-3 text-xs font-semibold text-cb-ink-soft uppercase tracking-wide">สินค้า</th>
+                      <th className="px-4 py-3 text-xs font-semibold text-cb-ink-soft uppercase tracking-wide">Slot</th>
+                      <th className="px-4 py-3 text-xs font-semibold text-cb-ink-soft uppercase tracking-wide">ยอด</th>
+                      <th className="px-4 py-3 text-xs font-semibold text-cb-ink-soft uppercase tracking-wide">สถานะ</th>
+                      <th className="px-4 py-3 text-xs font-semibold text-cb-ink-soft uppercase tracking-wide">เวลา</th>
+                      <th className="px-4 py-3 text-xs font-semibold text-cb-ink-soft uppercase tracking-wide">Stripe Intent</th>
                     </tr>
                   </thead>
                   <tbody>
                     {transactions.length === 0 ? (
                       <tr>
-                        <td colSpan={8} className="px-4 py-16 text-center text-sm text-slate-400">
+                        <td colSpan={8} className="px-4 py-16 text-center text-sm text-cb-ink-faint">
                           ไม่พบรายการที่ตรงกับเงื่อนไข
                         </td>
                       </tr>
@@ -494,7 +494,7 @@ export default function TransactionsPage() {
             {/* Cards — mobile */}
             <div className="sm:hidden space-y-3">
               {transactions.length === 0 ? (
-                <p className="py-16 text-center text-sm text-slate-400">ไม่พบรายการที่ตรงกับเงื่อนไข</p>
+                <p className="py-16 text-center text-sm text-cb-ink-faint">ไม่พบรายการที่ตรงกับเงื่อนไข</p>
               ) : (
                 transactions.map((tx) => (
                   <TransactionCard key={tx.transaction_id} tx={tx} />

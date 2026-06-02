@@ -16,14 +16,6 @@ function getOperationalState(machine, liveStatus) {
   return liveStatus[machine.machine_uuid]?.operationalState ?? machine.operational_state;
 }
 
-function formatMoney(value) {
-  return new Intl.NumberFormat('th-TH', {
-    style: 'currency',
-    currency: 'THB',
-    maximumFractionDigits: 0,
-  }).format(Number(value ?? 0));
-}
-
 // ---- Sub-components -----------------------------------------------------
 
 function StatusDot({ connectionStatus }) {
@@ -58,7 +50,7 @@ function MachineCard({ machine, connectionStatus, operationalState, lastEvent, o
     ONLINE:  'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200',
     STALE:   'bg-yellow-50 text-yellow-700 ring-1 ring-yellow-200',
     OFFLINE: 'bg-red-50 text-red-600 ring-1 ring-red-200',
-  }[connectionStatus] ?? 'bg-slate-100 text-slate-500';
+  }[connectionStatus] ?? 'bg-cb-bg-soft text-cb-ink-soft';
 
   const borderHover = {
     ONLINE:  'sm:hover:border-emerald-300',
@@ -71,7 +63,7 @@ function MachineCard({ machine, connectionStatus, operationalState, lastEvent, o
       type="button"
       onClick={onClick}
       className={`
-        group relative flex flex-col rounded-2xl border bg-white p-5 text-left w-full
+        group relative flex flex-col rounded-3xl border border-cb-secondary/60 bg-white shadow-[var(--shadow-cb-sm)] p-5 text-left w-full
         shadow-sm transition-all duration-150
         active:scale-[0.98] active:shadow-sm
         sm:hover:-translate-y-0.5 sm:hover:shadow-md
@@ -79,7 +71,7 @@ function MachineCard({ machine, connectionStatus, operationalState, lastEvent, o
       `}
     >
       <div className="flex items-start justify-between gap-3">
-        <p className="text-base font-semibold text-slate-900 leading-snug">
+        <p className="text-base font-semibold text-cb-ink leading-snug">
           {machine.name}
         </p>
         <span className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium ${statusStyle}`}>
@@ -88,17 +80,17 @@ function MachineCard({ machine, connectionStatus, operationalState, lastEvent, o
         </span>
       </div>
 
-      <p className="mt-1.5 text-sm text-slate-500 leading-snug">
+      <p className="mt-1.5 text-sm text-cb-ink-soft leading-snug">
         {machine.location ?? '—'}
       </p>
 
-      <div className="my-4 border-t border-slate-100" />
+      <div className="my-4 border-t border-cb-secondary/40" />
 
       <div className="flex items-center gap-2 flex-wrap">
         <span className={`rounded-full px-2.5 py-0.5 text-xs font-medium
           ${isActive
-            ? 'bg-indigo-50 text-indigo-700 ring-1 ring-indigo-200'
-            : 'bg-slate-100 text-slate-500'}`}
+            ? 'bg-cb-secondary text-cb-primary-deep ring-1 ring-cb-primary-soft'
+            : 'bg-cb-bg-soft text-cb-ink-soft'}`}
         >
           {machine.service_status ?? 'UNKNOWN'}
         </span>
@@ -110,19 +102,12 @@ function MachineCard({ machine, connectionStatus, operationalState, lastEvent, o
         )}
 
         {lastEvent && (
-          <span className="text-xs text-slate-400 truncate max-w-[120px]">
+          <span className="text-xs text-cb-ink-faint truncate max-w-[120px]">
             {lastEvent}
           </span>
         )}
 
-        <span className="text-xs text-slate-500">
-          {machine.sales_count ?? 0} sales
-        </span>
-        <span className="text-xs font-semibold text-slate-700">
-          {formatMoney(machine.total_revenue)}
-        </span>
-
-        <span className="ml-auto text-xs text-indigo-500 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity">
+        <span className="ml-auto text-xs text-cb-primary-deep sm:opacity-0 sm:group-hover:opacity-100 transition-opacity">
           ดูรายละเอียด →
         </span>
       </div>
@@ -139,14 +124,14 @@ function MultiFilterBar({ filters, setFilters }) {
       <input
         type="text"
         placeholder="ค้นหาชื่อตู้ หรือ สถานที่..."
-        className="flex-1 rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+        className="flex-1 rounded-lg border-2 border-cb-secondary px-3 py-2 text-sm focus:border-cb-primary focus:outline-none focus:ring-1 focus:ring-cb-primary"
         value={filters.searchQuery}
         onChange={(e) => setFilters((prev) => ({ ...prev, searchQuery: e.target.value }))}
       />
 
       {/* 2. Filter สถานะของตู้ (Service Status) */}
       <select
-        className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-700 focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+        className="rounded-lg border-2 border-cb-secondary bg-white px-3 py-2 text-sm text-cb-ink focus:border-cb-primary focus:outline-none focus:ring-1 focus:ring-cb-primary"
         value={filters.serviceStatus}
         onChange={(e) => setFilters((prev) => ({ ...prev, serviceStatus: e.target.value }))}
       >
@@ -158,7 +143,7 @@ function MultiFilterBar({ filters, setFilters }) {
 
       {/* 3. Filter สถานะการเชื่อมต่อ (Connection Status) */}
       <select
-        className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-700 focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+        className="rounded-lg border-2 border-cb-secondary bg-white px-3 py-2 text-sm text-cb-ink focus:border-cb-primary focus:outline-none focus:ring-1 focus:ring-cb-primary"
         value={filters.connectionStatus}
         onChange={(e) => setFilters((prev) => ({ ...prev, connectionStatus: e.target.value }))}
       >
@@ -241,44 +226,6 @@ export default function AdminDashboard() {
         break;
       }
 
-      case 'sales_metrics_update': {
-        const key = sseMachineKey(data);
-        if (!key) break;
-        setMachines((prev) => prev.map((machine) => (
-          machine.machine_uuid === key
-            ? {
-                ...machine,
-                sales_count: data.sales_count ?? machine.sales_count,
-                total_revenue: data.total_revenue ?? machine.total_revenue,
-                last_transaction_at: data.last_transaction_at ?? machine.last_transaction_at,
-              }
-            : machine
-        )));
-        setLiveEvents((prev) => ({
-          ...prev,
-          [key]: `sales: ${data.sales_count ?? 0}`,
-        }));
-        break;
-      }
-
-      case 'telemetry_update': {
-        const key = sseMachineKey(data);
-        if (!key) break;
-        setMachines((prev) => prev.map((machine) => (
-          machine.machine_uuid === key
-            ? {
-                ...machine,
-                telemetry: {
-                  ...(machine.telemetry ?? {}),
-                  ...(data.telemetry ?? {}),
-                },
-                last_seen_at: data.telemetry?.lastSeenAt ?? data.last_seen_at ?? machine.last_seen_at,
-              }
-            : machine
-        )));
-        break;
-      }
-
       case 'temperature': {
         const key = sseMachineKey(data);
         if (!key) break;
@@ -333,20 +280,20 @@ export default function AdminDashboard() {
   });
 
   return (
-    <div className="min-h-screen bg-slate-50">
+    <div className="min-h-screen cb-page-bg">
       <Navbar />
 
       {/* Header */}
-      <header className="border-b border-slate-200 bg-white px-4 py-4 sm:px-6 sm:py-5">
+      <header className="border-b border-cb-secondary/60 bg-white/85 backdrop-blur px-4 py-4 sm:px-6 sm:py-5">
         <div className="mx-auto max-w-4xl flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between">
           <div>
-            <h1 className="text-xl font-bold text-slate-900 tracking-tight sm:text-2xl">
+            <h1 className="text-xl font-bold text-cb-ink tracking-tight sm:text-2xl">
               จัดการตู้
             </h1>
-            <p className="mt-0.5 text-sm text-slate-500">ตู้ทั้งหมดในระบบ</p>
+            <p className="mt-0.5 text-sm text-cb-ink-soft">ตู้ทั้งหมดในระบบ</p>
           </div>
           {!loading && !error && (
-            <p className="text-sm text-slate-500">
+            <p className="text-sm text-cb-ink-soft">
               <span className="font-semibold text-emerald-600">{onlineCount}</span>
               /{machines.length} online
             </p>
@@ -355,7 +302,7 @@ export default function AdminDashboard() {
       </header>
 
       {/* Filter bar */}
-      <div className="border-b border-slate-200 bg-white px-4 py-3 sm:px-6">
+      <div className="border-b border-cb-secondary/60 bg-white/85 backdrop-blur px-4 py-3 sm:px-6">
         <div className="mx-auto max-w-4xl">
           <MultiFilterBar filters={filters} setFilters={setFilters} />
         </div>
@@ -366,7 +313,7 @@ export default function AdminDashboard() {
         {loading && (
           <div className="grid gap-3 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 sm:gap-4">
             {[...Array(6)].map((_, i) => (
-              <div key={i} className="h-40 animate-pulse rounded-2xl bg-slate-200" />
+              <div key={i} className="h-40 animate-pulse rounded-2xl bg-cb-secondary" />
             ))}
           </div>
         )}
@@ -380,10 +327,10 @@ export default function AdminDashboard() {
         {/* แสดงข้อความเมื่อไม่พบตู้ที่ตรงตามเงื่อนไข (พร้อมปุ่มล้างตัวกรอง) */}
         {!loading && !error && filteredMachines.length === 0 && (
           <div className="text-center py-16">
-            <p className="text-sm text-slate-500">ไม่พบตู้ที่ตรงกับเงื่อนไขที่เลือก</p>
+            <p className="text-sm text-cb-ink-soft">ไม่พบตู้ที่ตรงกับเงื่อนไขที่เลือก</p>
             <button
               onClick={() => setFilters({ searchQuery: '', serviceStatus: 'ALL', connectionStatus: 'ALL' })}
-              className="mt-2 text-sm font-medium text-indigo-600 hover:text-indigo-500 transition-colors"
+              className="mt-2 text-sm font-medium text-cb-primary-deep hover:text-cb-primary-deep transition-colors"
             >
               ล้างตัวกรองทั้งหมด
             </button>

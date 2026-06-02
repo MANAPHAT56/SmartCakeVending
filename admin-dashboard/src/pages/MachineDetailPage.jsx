@@ -1,0 +1,181 @@
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Edit } from 'lucide-react';
+import { useNavigate, useParams } from 'react-router-dom';
+import { fetchAdminLogs, fetchMachine } from '../api/adminApi';
+import { useMachineStream } from '../hooks/useMachineStream';
+import Navbar from '../components/Navbar';
+import MachineDashboard from '../components/MachineDashBoard';
+
+const TABS = ['Overview', 'Slots', 'Telemetry', 'Sales', 'Logs'];
+
+function formatMoney(value) {
+  return new Intl.NumberFormat('th-TH', {
+    style: 'currency',
+    currency: 'THB',
+    maximumFractionDigits: 0,
+  }).format(Number(value ?? 0));
+}
+
+function formatDate(value) {
+  if (!value) return '-';
+  return new Intl.DateTimeFormat('th-TH', {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+  }).format(new Date(value));
+}
+
+function FieldGrid({ items }) {
+  return (
+    <dl className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+      {items.map(([label, value]) => (
+        <div key={label} className="rounded-lg border border-cb-secondary/70 bg-white p-4">
+          <dt className="text-xs font-medium uppercase text-cb-ink-faint">{label}</dt>
+          <dd className="mt-1 break-words text-sm font-semibold text-cb-ink">{value ?? '-'}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+export default function MachineDetailPage() {
+  const { machineUuid } = useParams();
+  const navigate = useNavigate();
+  const [machine, setMachine] = useState(null);
+  const [activeTab, setActiveTab] = useState('Overview');
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
+  const [logs, setLogs] = useState([]);
+
+  const load = useCallback(async () => {
+    try {
+      setLoading(true);
+      setError(null);
+      setMachine(await fetchMachine(machineUuid, { includeDeleted: true }));
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setLoading(false);
+    }
+  }, [machineUuid]);
+
+  useEffect(() => { load(); }, [load]);
+
+  useEffect(() => {
+    if (activeTab !== 'Logs') return;
+    fetchAdminLogs({ machineUuid, limit: 20 })
+      .then((result) => setLogs(result.logs ?? []))
+      .catch(() => setLogs([]));
+  }, [activeTab, machineUuid]);
+
+  useMachineStream(machineUuid, (event) => {
+    if (event.type !== 'machine_status' && event.type !== 'connection_status') return;
+    setMachine((prev) => {
+      if (!prev) return prev;
+      return {
+        ...prev,
+        connection_status: event.connectionStatus ?? prev.connection_status,
+        connectionStatus: event.connectionStatus ?? prev.connectionStatus,
+        operational_state: event.operationalState ?? prev.operational_state,
+        operationalState: event.operationalState ?? prev.operationalState,
+        last_seen_at: event.lastSeenAt ?? event.last_seen_at ?? prev.last_seen_at,
+        lastSeenAt: event.lastSeenAt ?? event.last_seen_at ?? prev.lastSeenAt,
+      };
+    });
+  });
+
+  const telemetry = machine?.telemetry ?? {};
+  const overviewItems = useMemo(() => [
+    ['Machine name', machine?.name],
+    ['Location', machine?.location],
+    ['Province', telemetry.province],
+    ['Service status', machine?.serviceStatus ?? machine?.service_status],
+    ['Connection status', machine?.connectionStatus ?? machine?.connection_status],
+    ['Operational state', machine?.operationalState ?? machine?.operational_state],
+    ['Firmware', telemetry.firmware_version],
+    ['Last seen', formatDate(machine?.lastSeenAt ?? machine?.last_seen_at)],
+  ], [machine, telemetry]);
+
+  const telemetryItems = [
+    ['firmwareVersion', telemetry.firmware_version],
+    ['hardwareVersion', telemetry.hardware_version],
+    ['restartCount', telemetry.restart_count],
+    ['rssi', telemetry.rssi],
+    ['freeHeap', telemetry.free_heap],
+    ['uptimeSeconds', telemetry.uptime_seconds],
+    ['carrier', telemetry.carrier],
+    ['signalType', telemetry.signal_type],
+    ['latitude', telemetry.latitude],
+    ['longitude', telemetry.longitude],
+    ['province', telemetry.province],
+  ];
+
+  const salesItems = [
+    ['salesCount', machine?.salesCount ?? machine?.sales_count ?? 0],
+    ['totalRevenue', formatMoney(machine?.totalRevenue ?? machine?.total_revenue)],
+    ['lastTransactionAt', formatDate(machine?.lastTransactionAt ?? machine?.last_transaction_at)],
+  ];
+
+  return (
+    <div className="min-h-screen cb-page-bg">
+      <Navbar />
+      <header className="border-b border-cb-secondary/60 bg-white/85 px-4 py-5 backdrop-blur sm:px-6">
+        <div className="mx-auto flex max-w-7xl flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+          <div>
+            <button type="button" onClick={() => navigate('/machines')} className="mb-2 text-sm font-medium text-cb-primary-deep hover:underline">Back to machines</button>
+            <h1 className="text-2xl font-bold text-cb-ink">{machine?.name ?? 'Machine detail'}</h1>
+            <p className="text-sm text-cb-ink-soft">{machine?.location ?? machineUuid}</p>
+          </div>
+          <button type="button" onClick={() => navigate(`/machines/${machineUuid}/edit`)} className="inline-flex items-center justify-center gap-2 rounded-lg border border-cb-secondary bg-white px-4 py-2 text-sm font-semibold text-cb-ink hover:bg-cb-bg-soft">
+            <Edit size={16} />
+            Edit
+          </button>
+        </div>
+      </header>
+
+      <main className="mx-auto max-w-7xl p-4 pb-24 sm:p-6 sm:pb-24">
+        {error && <div className="rounded-lg bg-red-50 p-4 text-sm text-red-700 ring-1 ring-red-200">{error}</div>}
+        {loading && <div className="h-72 animate-pulse rounded-lg bg-cb-secondary" />}
+        {!loading && machine && (
+          <>
+            <div className="mb-5 flex gap-2 overflow-x-auto border-b border-cb-secondary">
+              {TABS.map((tab) => (
+                <button
+                  key={tab}
+                  type="button"
+                  onClick={() => setActiveTab(tab)}
+                  className={`border-b-2 px-3 py-2 text-sm font-semibold ${activeTab === tab ? 'border-indigo-600 text-indigo-700' : 'border-transparent text-cb-ink-soft hover:text-cb-ink'}`}
+                >
+                  {tab}
+                </button>
+              ))}
+            </div>
+
+            {activeTab === 'Overview' && <FieldGrid items={overviewItems} />}
+            {activeTab === 'Slots' && <MachineDashboard embedded />}
+            {activeTab === 'Telemetry' && <FieldGrid items={telemetryItems} />}
+            {activeTab === 'Sales' && <FieldGrid items={salesItems} />}
+            {activeTab === 'Logs' && (
+              <div className="rounded-lg border border-cb-secondary/70 bg-white">
+                {logs.length === 0 ? (
+                  <p className="p-4 text-sm text-cb-ink-soft">No logs found.</p>
+                ) : (
+                  <div className="divide-y divide-cb-secondary/60">
+                    {logs.map((log) => (
+                      <div key={log.id} className="p-4">
+                        <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
+                          <p className="font-semibold text-cb-ink">{log.action}</p>
+                          <p className="text-xs text-cb-ink-faint">{formatDate(log.created_at)}</p>
+                        </div>
+                        {log.user?.email && <p className="mt-1 text-sm text-cb-ink-soft">{log.user.email}</p>}
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+          </>
+        )}
+      </main>
+    </div>
+  );
+}

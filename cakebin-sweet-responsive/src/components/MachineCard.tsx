@@ -12,8 +12,12 @@ export function MachineCard({
   stockHint?: string;
   index?: number;
 }) {
-  const online = machine.connection_status === "ONLINE";
-  const active = machine.service_status === "ACTIVE";
+  const machineUuid = machine.machineUuid ?? machine.machine_uuid;
+  const connectionStatus = machine.connectionStatus ?? machine.connection_status;
+  const serviceStatus = machine.serviceStatus ?? machine.service_status;
+  const province = machine.telemetry?.province;
+  const online = connectionStatus === "ONLINE";
+  const active = serviceStatus === "ACTIVE";
 
   return (
     <motion.div
@@ -24,7 +28,7 @@ export function MachineCard({
     >
       <Link
         to="/locations/$machineUuid"
-        params={{ machineUuid: machine.machine_uuid }}
+        params={{ machineUuid }}
         className="group flex flex-col h-full bg-card rounded-3xl p-6 border-2 border-secondary/50 shadow-card hover:border-primary/50 hover:-translate-y-1 transition-all"
       >
         <div className="flex items-start justify-between gap-3">
@@ -47,6 +51,9 @@ export function MachineCard({
           {machine.name}
         </h3>
         <p className="mt-2 text-sm text-foreground/70 line-clamp-2">{machine.location}</p>
+        {province && (
+          <p className="mt-2 text-xs font-bold uppercase tracking-wide text-accent">{province}</p>
+        )}
 
         {stockHint ? (
           <p className="mt-3 text-sm font-semibold text-foreground/80">{stockHint}</p>

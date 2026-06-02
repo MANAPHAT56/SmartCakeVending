@@ -42,16 +42,38 @@ export type ProductsListResponse = {
 
 export type Machine = {
   machine_uuid: string;
+  machineUuid?: string;
   name: string;
   location: string;
   service_status: string;
+  serviceStatus?: string;
   connection_status: string;
+  connectionStatus?: string;
   operational_state: string;
+  operationalState?: string;
   last_seen_at: string | null;
+  lastSeenAt?: string | null;
+  telemetry?: {
+    province?: string | null;
+    firmware_version?: string | null;
+    carrier?: string | null;
+    [key: string]: unknown;
+  };
+  sales_count?: number;
+  salesCount?: number;
+  total_revenue?: number;
+  totalRevenue?: number;
 };
 
 export type MachinesListResponse = {
+  data?: Machine[];
   machines: Machine[];
+  pagination?: {
+    page: number;
+    limit: number;
+    total: number;
+    totalPages: number;
+  };
 };
 
 export type MachineSlotsMachine = {

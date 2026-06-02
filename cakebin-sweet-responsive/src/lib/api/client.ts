@@ -80,8 +80,27 @@ export async function fetchProductById(id: number) {
   return normalizeApiProduct(raw as Record<string, unknown>);
 }
 
-export function fetchMachines() {
-  return request<MachinesListResponse>("/api/machines");
+export function fetchMachines(params?: {
+  search?: string;
+  province?: string;
+  status?: string;
+  connectionStatus?: string;
+  sortBy?: string;
+  sortOrder?: "asc" | "desc";
+  page?: number;
+  limit?: number;
+}) {
+  const query = new URLSearchParams();
+  query.set("page", String(params?.page ?? 1));
+  query.set("limit", String(params?.limit ?? 100));
+  if (params?.search?.trim()) query.set("search", params.search.trim());
+  if (params?.province?.trim()) query.set("province", params.province.trim());
+  if (params?.status) query.set("status", params.status);
+  if (params?.connectionStatus) query.set("connectionStatus", params.connectionStatus);
+  if (params?.sortBy) query.set("sortBy", params.sortBy);
+  if (params?.sortOrder) query.set("sortOrder", params.sortOrder);
+
+  return request<MachinesListResponse>(`/api/machines?${query.toString()}`);
 }
 
 export function fetchMachineSlots(machineUuid: string) {

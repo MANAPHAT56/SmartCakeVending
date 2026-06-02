@@ -117,10 +117,60 @@ export async function updateMachine(req, res, next) {
   }
 }
 
+export async function createMachine(req, res, next) {
+  try {
+    const machine = await adminService.createMachine(req.body);
+    return success(res, { machine }, 201);
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function getMachineDetail(req, res, next) {
+  try {
+    const includeDeleted = req.query.include_deleted === 'true';
+    const { id: machineId } = await resolveMachineRef(req.params.machineId, { includeDeleted });
+    const machine = await adminService.getMachineDetail(machineId, { includeDeleted });
+    return success(res, { machine });
+  } catch (err) {
+    next(err);
+  }
+}
+
 export async function listMachines(req, res, next) {
   try {
-    const result = await adminService.listMachines();
+    const result = await adminService.listMachines({
+      page: req.query.page,
+      limit: req.query.limit,
+      search: req.query.search,
+      province: req.query.province,
+      status: req.query.status,
+      connectionStatus: req.query.connectionStatus ?? req.query.connection_status,
+      sortBy: req.query.sortBy ?? req.query.sort_by,
+      sortOrder: req.query.sortOrder ?? req.query.sort_order,
+      includeDeleted: req.query.include_deleted === 'true',
+    });
     return success(res, result);
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function deleteMachine(req, res, next) {
+  try {
+    const { id: machineId } = await resolveMachineRef(req.params.machineId);
+    const machine = await adminService.deleteMachine(machineId);
+    return success(res, { machine });
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function restoreMachine(req, res, next) {
+  try {
+    const { id: machineId } = await resolveMachineRef(req.params.machineId, { includeDeleted: true });
+    const machine = await adminService.restoreMachine(machineId);
+    return success(res, { machine });
   } catch (err) {
     next(err);
   }

@@ -73,8 +73,21 @@ export async function apiFetch(endpoint, options = {}) {
 // 2. Machines
 // ─────────────────────────────────────────────
 
-export function fetchMachines() {
-  return apiFetch('/api/admin/machines').then((data) => data.machines);
+export function fetchMachines(params = null) {
+  const q = new URLSearchParams();
+  if (!params) q.set('limit', '100');
+  if (params) {
+    for (const [key, value] of Object.entries(params)) {
+      if (value !== undefined && value !== null && value !== '' && value !== 'ALL') {
+        q.set(key, String(value));
+      }
+    }
+  }
+  const query = q.toString();
+  return apiFetch(`/api/admin/machines${query ? `?${query}` : ''}`).then((data) => {
+    if (params) return data;
+    return data.machines ?? data.data ?? [];
+  });
 }
 
 function machinePath(machineRef) {
@@ -83,6 +96,47 @@ function machinePath(machineRef) {
 
 export function fetchMachineSlots(machineUuid) {
   return apiFetch(`/api/admin/machines/${machinePath(machineUuid)}/slots`);
+}
+
+export function fetchAdminProductOptions(search = '', limit = 20) {
+  const params = new URLSearchParams();
+  params.set('limit', String(limit));
+  if (search?.trim()) params.set('search', search.trim());
+  return apiFetch(`/api/admin/products?${params.toString()}`).then((data) => data.data ?? data.products ?? []);
+}
+
+export function fetchMachine(machineUuid, { includeDeleted = false } = {}) {
+  const params = new URLSearchParams();
+  if (includeDeleted) params.set('include_deleted', 'true');
+  const query = params.toString();
+  return apiFetch(`/api/admin/machines/${machinePath(machineUuid)}${query ? `?${query}` : ''}`)
+    .then((data) => data.machine ?? data);
+}
+
+export function createMachine(body) {
+  return apiFetch('/api/admin/machines', {
+    method: 'POST',
+    body: JSON.stringify(body),
+  }).then((data) => data.machine ?? data);
+}
+
+export function updateMachine(machineUuid, body) {
+  return apiFetch(`/api/admin/machines/${machinePath(machineUuid)}`, {
+    method: 'PATCH',
+    body: JSON.stringify(body),
+  }).then((data) => data.machine ?? data);
+}
+
+export function deleteMachine(machineUuid) {
+  return apiFetch(`/api/admin/machines/${machinePath(machineUuid)}`, {
+    method: 'DELETE',
+  }).then((data) => data.machine ?? data);
+}
+
+export function restoreMachine(machineUuid) {
+  return apiFetch(`/api/admin/machines/${machinePath(machineUuid)}/restore`, {
+    method: 'POST',
+  }).then((data) => data.machine ?? data);
 }
 
 export function updateMachineSlot(machineUuid, slotNumber, body) {

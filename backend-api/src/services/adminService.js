@@ -10,6 +10,153 @@ import { applyLatestTelemetry, getLatestTelemetry, getLatestTelemetryMap } from 
 
 const MIN_SLOT = 1;
 const MAX_SLOT = 12;
+const MACHINE_STATUSES = ['ACTIVE', 'INACTIVE', 'MAINTENANCE'];
+const CONNECTION_STATUSES = ['ONLINE', 'STALE', 'OFFLINE'];
+const OPERATIONAL_STATES = [
+  'IDLE',
+  'PAYMENT_PENDING',
+  'DISPENSING',
+  'ERROR',
+  'DOOR_OPEN',
+  'DOOR_OPEN_ADMIN',
+  'DOOR_OPEN_CUSTOMER',
+];
+
+const MACHINE_SORT_FIELDS = {
+  name: 'name',
+  location: 'location',
+  province: 'province',
+  status: 'status',
+  connectionStatus: 'connectionStatus',
+  service_status: 'status',
+  connection_status: 'connectionStatus',
+  firmwareVersion: 'firmwareVersion',
+  firmware_version: 'firmwareVersion',
+  carrier: 'carrier',
+  salesCount: 'salesCount',
+  sales_count: 'salesCount',
+  totalRevenue: 'totalRevenue',
+  total_revenue: 'totalRevenue',
+  lastSeenAt: 'lastSeenAt',
+  last_seen_at: 'lastSeenAt',
+  lastTransactionAt: 'lastTransactionAt',
+  last_transaction_at: 'lastTransactionAt',
+  createdAt: 'createdAt',
+  created_at: 'createdAt',
+  updatedAt: 'updatedAt',
+  updated_at: 'updatedAt',
+};
+
+function toPositiveInt(value, fallback, max = 100) {
+  const parsed = Number.parseInt(value, 10);
+  if (!Number.isInteger(parsed) || parsed < 1) return fallback;
+  return Math.min(parsed, max);
+}
+
+function normalizeSort(sortBy = 'created_at', sortOrder = 'desc') {
+  return {
+    [MACHINE_SORT_FIELDS[sortBy] ?? 'createdAt']: String(sortOrder).toLowerCase() === 'asc' ? 'asc' : 'desc',
+  };
+}
+
+function normalizeMachinePayload(payload = {}, { partial = false } = {}) {
+  const telemetry = payload.telemetry ?? {};
+  const data = {};
+
+  const read = (...keys) => {
+    for (const key of keys) {
+      if (payload[key] !== undefined) return payload[key];
+      if (telemetry[key] !== undefined) return telemetry[key];
+    }
+    return undefined;
+  };
+
+  const setString = (field, value, { required = false } = {}) => {
+    if (value === undefined) {
+      if (required && !partial) throw createError(`${field} is required`, 400, 'VALIDATION_ERROR');
+      return;
+    }
+    const trimmed = String(value).trim();
+    if (!trimmed && (required || value !== null)) {
+      throw createError(`${field} cannot be empty`, 400, 'VALIDATION_ERROR');
+    }
+    data[field] = trimmed || null;
+  };
+
+  setString('name', payload.name, { required: true });
+  setString('location', payload.location, { required: true });
+
+  if (payload.status !== undefined) {
+    if (!MACHINE_STATUSES.includes(payload.status)) {
+      throw createError('Invalid status. Must be ACTIVE, INACTIVE or MAINTENANCE', 400, 'VALIDATION_ERROR');
+    }
+    data.status = payload.status;
+  } else if (!partial) {
+    data.status = 'ACTIVE';
+  }
+
+  if (payload.connectionStatus !== undefined || payload.connection_status !== undefined) {
+    const connectionStatus = payload.connectionStatus ?? payload.connection_status;
+    if (!CONNECTION_STATUSES.includes(connectionStatus)) {
+      throw createError('Invalid connectionStatus. Must be ONLINE, STALE or OFFLINE', 400, 'VALIDATION_ERROR');
+    }
+    data.connectionStatus = connectionStatus;
+  }
+
+  if (payload.operationalState !== undefined || payload.operational_state !== undefined) {
+    const operationalState = payload.operationalState ?? payload.operational_state;
+    if (!OPERATIONAL_STATES.includes(operationalState)) {
+      throw createError('Invalid operationalState', 400, 'VALIDATION_ERROR');
+    }
+    data.operationalState = operationalState;
+  }
+
+  const stringTelemetry = [
+    ['firmwareVersion', 'firmware_version'],
+    ['hardwareVersion', 'hardware_version'],
+    ['carrier', 'carrier'],
+    ['signalType', 'signal_type'],
+    ['province', 'province'],
+  ];
+  for (const [field, snake] of stringTelemetry) {
+    const value = read(field, snake);
+    if (value !== undefined) data[field] = value === null || value === '' ? null : String(value).trim();
+  }
+
+  const intTelemetry = [
+    ['restartCount', 'restart_count'],
+    ['rssi', 'rssi'],
+    ['freeHeap', 'free_heap'],
+    ['uptimeSeconds', 'uptime_seconds'],
+  ];
+  for (const [field, snake] of intTelemetry) {
+    const value = read(field, snake);
+    if (value !== undefined) {
+      if (value === null || value === '') {
+        data[field] = null;
+      } else {
+        const parsed = Number.parseInt(value, 10);
+        if (!Number.isFinite(parsed)) throw createError(`${field} must be a number`, 400, 'VALIDATION_ERROR');
+        data[field] = parsed;
+      }
+    }
+  }
+
+  for (const [field, snake] of [['latitude', 'latitude'], ['longitude', 'longitude']]) {
+    const value = read(field, snake);
+    if (value !== undefined) {
+      if (value === null || value === '') {
+        data[field] = null;
+      } else {
+        const parsed = Number(value);
+        if (!Number.isFinite(parsed)) throw createError(`${field} must be a number`, 400, 'VALIDATION_ERROR');
+        data[field] = parsed;
+      }
+    }
+  }
+
+  return data;
+}
 
 
 // includeDeleted = false → หน้าปกติ (ไม่เอาสินค้าที่ลบ)
@@ -23,12 +170,46 @@ export async function listProducts({ includeDeleted = false } = {}) {
   return products.map((product) => formatProductPublic(product));
 }
 
-export async function listMachines(status = null) {
-  const machines = await prisma.machine.findMany({
-    where: status ? { status } : undefined,
-    orderBy: { name: 'asc' },
-    select: MACHINE_SELECT_ADMIN,
-  });
+export async function listMachines(options = {}) {
+  const page = toPositiveInt(options.page, 1, 100000);
+  const limit = toPositiveInt(options.limit, 20, 100);
+  const search = String(options.search ?? '').trim();
+  const status = options.status && MACHINE_STATUSES.includes(options.status) ? options.status : null;
+  const connectionStatus = options.connectionStatus && CONNECTION_STATUSES.includes(options.connectionStatus)
+    ? options.connectionStatus
+    : null;
+  const province = String(options.province ?? '').trim();
+  const includeDeleted = options.includeDeleted === true;
+
+  const where = {
+    ...(includeDeleted ? {} : { isDeleted: false }),
+    ...(status ? { status } : {}),
+    ...(connectionStatus ? { connectionStatus } : {}),
+    ...(province ? { province } : {}),
+    ...(search
+      ? {
+          OR: [
+            { name: { contains: search } },
+            { location: { contains: search } },
+            { province: { contains: search } },
+            { firmwareVersion: { contains: search } },
+            { carrier: { contains: search } },
+          ],
+        }
+      : {}),
+  };
+
+  const [machines, total] = await Promise.all([
+    prisma.machine.findMany({
+      where,
+      orderBy: normalizeSort(options.sortBy, options.sortOrder),
+      skip: (page - 1) * limit,
+      take: limit,
+      select: MACHINE_SELECT_ADMIN,
+    }),
+    prisma.machine.count({ where }),
+  ]);
+
   let telemetryMap = new Map();
   try {
     telemetryMap = await getLatestTelemetryMap(machines.map((machine) => machine.id));
@@ -36,11 +217,46 @@ export async function listMachines(status = null) {
     telemetryMap = new Map();
   }
 
-  return {
-    machines: machines.map((machine) => (
+  const data = machines.map((machine) => (
       applyLatestTelemetry(formatMachineAdmin(machine), telemetryMap.get(machine.id))
-    )),
+  ));
+
+  return {
+    data,
+    machines: data,
+    pagination: {
+      page,
+      limit,
+      total,
+      totalPages: Math.ceil(total / limit),
+    },
   };
+}
+
+export async function getMachineDetail(machineId, { includeDeleted = false } = {}) {
+  const machine = await prisma.machine.findFirst({
+    where: {
+      id: machineId,
+      ...(includeDeleted ? {} : { isDeleted: false }),
+    },
+    select: MACHINE_SELECT_ADMIN,
+  });
+
+  if (!machine) throw createError(`Machine with id ${machineId} not found`, 404, 'MACHINE_NOT_FOUND');
+
+  return applyLatestTelemetry(
+    formatMachineAdmin(machine),
+    await getLatestTelemetry(machine.id).catch(() => null),
+  );
+}
+
+export async function createMachine(payload = {}) {
+  const data = normalizeMachinePayload(payload);
+  const machine = await prisma.machine.create({
+    data,
+    select: MACHINE_SELECT_ADMIN,
+  });
+  return formatMachineAdmin(machine);
 }
 
 export async function getAdminMachineSlots(machineId) {
@@ -204,37 +420,63 @@ export async function updateMachineStatus(machineId, newStatus) {
 }
 
 export async function updateMachine(machineId, payload = {}) {
-  const data = {};
-
-  if (payload.name !== undefined) data.name = String(payload.name).trim();
-  if (payload.location !== undefined) data.location = String(payload.location).trim();
-  if (payload.status !== undefined) {
-    if (!['ACTIVE', 'INACTIVE', 'MAINTENANCE'].includes(payload.status)) {
-      throw createError('Invalid status. Must be ACTIVE, INACTIVE or MAINTENANCE', 400, 'VALIDATION_ERROR');
-    }
-    data.status = payload.status;
-  }
-
-  const telemetry = payload.telemetry ?? {};
-  if (telemetry.firmware_version !== undefined) data.firmwareVersion = telemetry.firmware_version || null;
-  if (telemetry.hardware_version !== undefined) data.hardwareVersion = telemetry.hardware_version || null;
-  if (telemetry.carrier !== undefined) data.carrier = telemetry.carrier || null;
-  if (telemetry.signal_type !== undefined) data.signalType = telemetry.signal_type || null;
-  if (telemetry.province !== undefined) data.province = telemetry.province || null;
-  if (telemetry.latitude !== undefined) data.latitude = telemetry.latitude === null ? null : Number(telemetry.latitude);
-  if (telemetry.longitude !== undefined) data.longitude = telemetry.longitude === null ? null : Number(telemetry.longitude);
+  const data = normalizeMachinePayload(payload, { partial: true });
 
   if (Object.keys(data).length === 0) {
     throw createError('No machine fields to update', 400, 'VALIDATION_ERROR');
   }
 
+  const existing = await prisma.machine.findFirst({
+    where: { id: Number(machineId), isDeleted: false },
+    select: { id: true },
+  });
+  if (!existing) throw createError(`Machine with id ${machineId} not found`, 404, 'MACHINE_NOT_FOUND');
+
   const updatedMachine = await prisma.machine.update({
-    where: { id: Number(machineId) },
+    where: { id: existing.id },
     data,
     select: MACHINE_SELECT_ADMIN,
   });
 
   return formatMachineAdmin(updatedMachine);
+}
+
+export async function deleteMachine(machineId) {
+  const machine = await prisma.machine.findFirst({
+    where: { id: Number(machineId), isDeleted: false },
+    select: { id: true },
+  });
+  if (!machine) throw createError(`Machine with id ${machineId} not found`, 404, 'MACHINE_NOT_FOUND');
+
+  const deleted = await prisma.machine.update({
+    where: { id: machine.id },
+    data: {
+      isDeleted: true,
+      deletedAt: new Date(),
+      status: 'INACTIVE',
+      connectionStatus: 'OFFLINE',
+      operationalState: 'IDLE',
+    },
+    select: MACHINE_SELECT_ADMIN,
+  });
+
+  return formatMachineAdmin(deleted);
+}
+
+export async function restoreMachine(machineId) {
+  const machine = await prisma.machine.findFirst({
+    where: { id: Number(machineId), isDeleted: true },
+    select: { id: true },
+  });
+  if (!machine) throw createError(`Deleted machine with id ${machineId} not found`, 404, 'MACHINE_NOT_FOUND');
+
+  const restored = await prisma.machine.update({
+    where: { id: machine.id },
+    data: { isDeleted: false, deletedAt: null },
+    select: MACHINE_SELECT_ADMIN,
+  });
+
+  return formatMachineAdmin(restored);
 }
 
 export async function listAdminLogs({ page = 1, limit = 50, machineId, action } = {}) {

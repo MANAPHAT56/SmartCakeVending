@@ -27,6 +27,8 @@ const MACHINE_SELECT_PUBLIC = {
   latitude: true,
   longitude: true,
   province: true,
+  isDeleted: true,
+  deletedAt: true,
 };
 
 export const MACHINE_SELECT_ADMIN = MACHINE_SELECT_PUBLIC;
@@ -46,7 +48,7 @@ export function isLegacyMachineId(value) {
  * @param {string|number} identifier - route param, body field, etc.
  * @returns {Promise<{ machine: object, id: number, uuid: string }>}
  */
-export async function resolveMachineRef(identifier) {
+export async function resolveMachineRef(identifier, { includeDeleted = false } = {}) {
   if (identifier == null || String(identifier).trim() === '') {
     throw createError('Machine identifier is required', 400, 'VALIDATION_ERROR');
   }
@@ -61,6 +63,9 @@ export async function resolveMachineRef(identifier) {
     if (!machine) {
       throw createError(`Machine with uuid ${raw} not found`, 404, 'MACHINE_NOT_FOUND');
     }
+    if (machine.isDeleted && !includeDeleted) {
+      throw createError(`Machine with uuid ${raw} not found`, 404, 'MACHINE_NOT_FOUND');
+    }
     return { machine, id: machine.id, uuid: machine.uuid };
   }
 
@@ -71,6 +76,9 @@ export async function resolveMachineRef(identifier) {
       select: MACHINE_SELECT_PUBLIC,
     });
     if (!machine) {
+      throw createError(`Machine with id ${id} not found`, 404, 'MACHINE_NOT_FOUND');
+    }
+    if (machine.isDeleted && !includeDeleted) {
       throw createError(`Machine with id ${id} not found`, 404, 'MACHINE_NOT_FOUND');
     }
     return { machine, id: machine.id, uuid: machine.uuid };
@@ -90,6 +98,7 @@ export async function resolveMachineRef(identifier) {
  */
 export function formatMachinePublic(machine, extra = {}) {
   return {
+    machineUuid: machine.uuid,
     machine_uuid: machine.uuid,
     name: machine.name,
     location: machine.location,
@@ -101,12 +110,23 @@ export function formatMachinePublic(machine, extra = {}) {
 export function formatMachineAdmin(machine) {
   return formatMachinePublic(machine, {
     service_status: machine.status,
+    serviceStatus: machine.status,
     connection_status: machine.connectionStatus,
+    connectionStatus: machine.connectionStatus,
     operational_state: machine.operationalState,
+    operationalState: machine.operationalState,
     last_seen_at: machine.lastSeenAt,
+    lastSeenAt: machine.lastSeenAt,
     sales_count: machine.salesCount ?? 0,
+    salesCount: machine.salesCount ?? 0,
     total_revenue: Number(machine.totalRevenue ?? 0),
+    totalRevenue: Number(machine.totalRevenue ?? 0),
     last_transaction_at: machine.lastTransactionAt ?? null,
+    lastTransactionAt: machine.lastTransactionAt ?? null,
+    is_deleted: Boolean(machine.isDeleted),
+    isDeleted: Boolean(machine.isDeleted),
+    deleted_at: machine.deletedAt ?? null,
+    deletedAt: machine.deletedAt ?? null,
     telemetry: {
       firmware_version: machine.firmwareVersion ?? null,
       hardware_version: machine.hardwareVersion ?? null,

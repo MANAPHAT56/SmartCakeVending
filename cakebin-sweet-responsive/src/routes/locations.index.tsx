@@ -1,9 +1,10 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { Loader2, RefreshCw } from "lucide-react";
+import { Loader2, RefreshCw, Search, X } from "lucide-react";
+import { useEffect, useState } from "react";
 import { SiteHeader } from "@/components/SiteHeader";
 import { SiteFooter } from "@/components/SiteFooter";
 import { MachineCard } from "@/components/MachineCard";
-import { useMachines } from "@/hooks/useMachines";
+import { useMachines, type MachineFilters } from "@/hooks/useMachines";
 
 export const Route = createFileRoute("/locations/")({
   head: () => ({
@@ -11,22 +12,72 @@ export const Route = createFileRoute("/locations/")({
       { title: "ค้นหาตู้ Cake Bin — จุดตั้งตู้" },
       {
         name: "description",
-        content: "ค้นหาตู้ Cake Bin ทุกจุด ดูสต็อกสินค้าในตู้ก่อนไปซื้อ",
+        content: "ค้นหาตู้ Cake Bin ตามชื่อ สถานที่ จังหวัด และสถานะออนไลน์ ก่อนเดินทางไปซื้อ",
       },
       { property: "og:title", content: "ค้นหาตู้ Cake Bin" },
-      { property: "og:description", content: "ดูตู้ทั้งหมดและสต็อกสินค้าในแต่ละตู้" },
+      { property: "og:description", content: "ดูตู้ทั้งหมด ค้นหาตามจังหวัด และเช็กสต็อกสินค้าในแต่ละตู้" },
     ],
   }),
   component: LocationsPage,
 });
 
+const DEFAULT_FILTERS: MachineFilters = {
+  search: "",
+  province: "",
+  status: "",
+  connectionStatus: "",
+  sortBy: "name",
+  sortOrder: "asc",
+};
+
+function cleanFilters(filters: MachineFilters): MachineFilters {
+  return {
+    search: filters.search?.trim(),
+    province: filters.province?.trim(),
+    status: filters.status,
+    connectionStatus: filters.connectionStatus,
+    sortBy: filters.sortBy,
+    sortOrder: filters.sortOrder,
+  };
+}
+
+function hasFilters(filters: MachineFilters) {
+  return Boolean(
+    filters.search ||
+      filters.province ||
+      filters.status ||
+      filters.connectionStatus ||
+      filters.sortBy !== DEFAULT_FILTERS.sortBy ||
+      filters.sortOrder !== DEFAULT_FILTERS.sortOrder,
+  );
+}
+
 function LocationsPage() {
-  const { machines, loading, error, reload } = useMachines();
+  const [draftFilters, setDraftFilters] = useState<MachineFilters>(DEFAULT_FILTERS);
+  const [filters, setFilters] = useState<MachineFilters>(DEFAULT_FILTERS);
+  const { machines, loading, error, reload } = useMachines(filters);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setFilters(cleanFilters(draftFilters));
+    }, 250);
+
+    return () => window.clearTimeout(timer);
+  }, [draftFilters]);
+
+  function updateFilter(field: keyof MachineFilters, value: string) {
+    setDraftFilters((current) => ({ ...current, [field]: value }));
+  }
+
+  function clearFilters() {
+    setDraftFilters(DEFAULT_FILTERS);
+    setFilters(DEFAULT_FILTERS);
+  }
 
   return (
     <>
       <SiteHeader />
-      <section className="px-4 sm:px-6 lg:px-10 pt-10 sm:pt-14 pb-16">
+      <section className="px-4 sm:px-6 lg:px-10 pt-10 sm:pt-14 pb-24">
         <div className="mx-auto max-w-7xl">
           <div className="text-center max-w-2xl mx-auto">
             <p className="text-accent font-bold text-sm uppercase tracking-wider">ค้นหาตู้</p>
@@ -34,10 +85,85 @@ function LocationsPage() {
               เลือกตู้ที่อยากไป
             </h1>
             <p className="mt-3 text-foreground/70">
-              แตะดูรายละเอียดตู้เพื่อเช็กว่ามีสินค้าอะไร เหลือเท่าไหร่ หรือหมดแล้วหรือยัง
-              <br />
-              <span className="text-sm">ชำระเงินได้ที่หน้าจอตู้เท่านั้น</span>
+              ค้นหาตามชื่อ สถานที่ หรือจังหวัด แล้วเช็กว่าตู้พร้อมขายอยู่ไหมก่อนเดินทาง
             </p>
+          </div>
+
+          <div className="mt-8 rounded-3xl border-2 border-secondary/50 bg-card/90 p-4 shadow-card sm:p-5">
+            <div className="grid gap-3 lg:grid-cols-[1fr_180px_170px_170px_150px]">
+              <label className="relative">
+                <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-foreground/40" />
+                <input
+                  value={draftFilters.search ?? ""}
+                  onChange={(event) => updateFilter("search", event.target.value)}
+                  placeholder="ค้นหาชื่อตู้ หรือสถานที่"
+                  className="h-11 w-full rounded-2xl border-2 border-secondary/60 bg-background pl-10 pr-3 text-sm outline-none transition focus:border-primary"
+                />
+              </label>
+
+              <input
+                value={draftFilters.province ?? ""}
+                onChange={(event) => updateFilter("province", event.target.value)}
+                placeholder="จังหวัด"
+                className="h-11 rounded-2xl border-2 border-secondary/60 bg-background px-3 text-sm outline-none transition focus:border-primary"
+              />
+
+              <select
+                value={draftFilters.status ?? ""}
+                onChange={(event) => updateFilter("status", event.target.value)}
+                className="h-11 rounded-2xl border-2 border-secondary/60 bg-background px-3 text-sm outline-none transition focus:border-primary"
+              >
+                <option value="">ทุกสถานะบริการ</option>
+                <option value="ACTIVE">พร้อมขาย</option>
+                <option value="MAINTENANCE">กำลังซ่อม</option>
+                <option value="INACTIVE">ปิดใช้งาน</option>
+              </select>
+
+              <select
+                value={draftFilters.connectionStatus ?? ""}
+                onChange={(event) => updateFilter("connectionStatus", event.target.value)}
+                className="h-11 rounded-2xl border-2 border-secondary/60 bg-background px-3 text-sm outline-none transition focus:border-primary"
+              >
+                <option value="">ทุกการเชื่อมต่อ</option>
+                <option value="ONLINE">ออนไลน์</option>
+                <option value="STALE">สัญญาณไม่สด</option>
+                <option value="OFFLINE">ออฟไลน์</option>
+              </select>
+
+              <select
+                value={`${draftFilters.sortBy}:${draftFilters.sortOrder}`}
+                onChange={(event) => {
+                  const [sortBy, sortOrder] = event.target.value.split(":");
+                  setDraftFilters((current) => ({
+                    ...current,
+                    sortBy,
+                    sortOrder: sortOrder as "asc" | "desc",
+                  }));
+                }}
+                className="h-11 rounded-2xl border-2 border-secondary/60 bg-background px-3 text-sm outline-none transition focus:border-primary"
+              >
+                <option value="name:asc">เรียงตามชื่อ</option>
+                <option value="province:asc">เรียงตามจังหวัด</option>
+                <option value="last_seen_at:desc">ออนไลน์ล่าสุด</option>
+                <option value="sales_count:desc">ขายดีที่สุด</option>
+              </select>
+            </div>
+
+            <div className="mt-3 flex flex-col gap-2 text-sm text-foreground/60 sm:flex-row sm:items-center sm:justify-between">
+              <span>
+                {loading ? "กำลังค้นหา..." : `พบ ${machines.length} ตู้`}
+              </span>
+              {hasFilters(draftFilters) && (
+                <button
+                  type="button"
+                  onClick={clearFilters}
+                  className="inline-flex items-center gap-1 font-bold text-accent hover:underline"
+                >
+                  <X className="size-4" />
+                  ล้างตัวกรอง
+                </button>
+              )}
+            </div>
           </div>
 
           {error && (
@@ -54,11 +180,14 @@ function LocationsPage() {
               <Loader2 className="size-10 animate-spin text-accent" />
             </div>
           ) : machines.length === 0 ? (
-            <p className="mt-14 text-center text-foreground/60">ยังไม่มีตู้ในระบบ</p>
+            <div className="mt-14 rounded-3xl border-2 border-secondary/50 bg-card p-8 text-center shadow-card">
+              <p className="font-display text-2xl font-bold">ไม่พบตู้ที่ตรงกับเงื่อนไข</p>
+              <p className="mt-2 text-foreground/60">ลองล้างตัวกรองหรือค้นหาจังหวัดใกล้เคียง</p>
+            </div>
           ) : (
-            <div className="mt-10 grid sm:grid-cols-2 lg:grid-cols-3 gap-5">
-              {machines.map((m, i) => (
-                <MachineCard key={m.machine_uuid} machine={m} index={i} />
+            <div className="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+              {machines.map((machine, index) => (
+                <MachineCard key={machine.machine_uuid} machine={machine} index={index} />
               ))}
             </div>
           )}

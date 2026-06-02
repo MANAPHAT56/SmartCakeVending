@@ -1,385 +1,237 @@
-// Navbar.jsx
-import { NavLink } from 'react-router-dom';
+// Navbar.jsx — Cake Bin themed (logic + API calls unchanged)
+import { NavLink, useNavigate } from 'react-router-dom';
 import { useEffect, useState } from 'react';
-import { fetchNotifications } from '../api/adminApi'; // เช็ค path ให้ตรงกับโปรเจกต์คุณด้วยนะครับ
+import { motion, AnimatePresence } from 'framer-motion';
+import {
+  Cake, Boxes, Receipt, Bell, ScrollText, LogOut, Menu, X, Sparkles,
+} from 'lucide-react';
+import { fetchNotifications } from '../api/adminApi';
 import { useAdminStream } from '../hooks/useAdminStream';
+import { useAuth } from '../AuthContext';
 
 const NAV_ITEMS = [
-  {
-    to: '/machines',
-    label: 'จัดการตู้',
-    shortLabel: 'ตู้',
-    end: true,
-    icon: (
-      <svg className="nav-icon" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
-          d="M9 3H5a2 2 0 00-2 2v14a2 2 0 002 2h4m6-17h4a2 2 0 012 2v14a2 2 0 01-2 2h-4M9 3v18m6-18v18" />
-      </svg>
-    ),
-  },
-  {
-    to: '/products',
-    label: 'จัดการสินค้า',
-    shortLabel: 'สินค้า',
-    end: false,
-    icon: (
-      <svg className="nav-icon" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} 
-          d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4" />
-      </svg>
-    ),
-  },
-  {
-    to: '/transactions',
-    label: 'จัดการการชำระเงิน',
-    shortLabel: 'ชำระเงิน',
-    end: false,
-    icon: (
-      <svg className="nav-icon" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
-          d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z" />
-      </svg>
-    ),
-  },
-  {
-    to: '/notifications',
-    label: 'การแจ้งเตือน',
-    shortLabel: 'แจ้งเตือน',
-    end: false,
-    icon: (
-      <svg className="nav-icon" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
-          d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6 6 0 10-12 0v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" />
-      </svg>
-    ),
-  },
-  {
-    to: '/logs',
-    label: 'ประวัติแอดมิน',
-    shortLabel: 'ประวัติ',
-    end: false,
-    icon: (
-      <svg className="nav-icon" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
-          d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-      </svg>
-    ),
-  },
+  { to: '/machines',      label: 'จัดการตู้',         shortLabel: 'ตู้',      end: true,  Icon: Cake },
+  { to: '/products',      label: 'จัดการเมนู',        shortLabel: 'เมนู',     end: false, Icon: Boxes },
+  { to: '/transactions',  label: 'การชำระเงิน',       shortLabel: 'ชำระเงิน', end: false, Icon: Receipt },
+  { to: '/notifications', label: 'การแจ้งเตือน',      shortLabel: 'แจ้งเตือน', end: false, Icon: Bell },
+  { to: '/logs',          label: 'ประวัติแอดมิน',     shortLabel: 'ประวัติ',   end: false, Icon: ScrollText },
 ];
 
-// ─── Unread badge ─────────────────────────────────────────────────────────────
-
+// ── Unread badge hook (logic preserved verbatim) ──
 function useUnreadCount() {
   const [count, setCount] = useState(0);
 
-// Initial fetch
-useEffect(() => {
-  fetchNotifications({ unreadOnly: true })
-    .then((res) => {
-      // 1. ถ้าระบบส่งกลับมาเป็น Array ตรงๆ (โค้ดเก่า)
-      if (Array.isArray(res)) {
-        setCount(res.length);
-      } 
-      // 2. ถ้าระบบส่งมาเป็นแบบ Pagination (โค้ดใหม่)
-      // ให้ใช้ res.meta.total เพื่อให้ได้จำนวนที่ยังไม่อ่าน "ทั้งหมด" (ไม่ใช่แค่ 20 รายการแรก)
-      else if (res && res.data) {
-        setCount(res.meta?.total ?? res.data.length ?? 0);
-      } 
-      // 3. ป้องกันบั๊กอื่นๆ
-      else {
-        setCount(0);
-      }
-    })
-    .catch(() => {});
-}, []);
-  // Custom event: same-tab instant feedback
+  useEffect(() => {
+    fetchNotifications({ unreadOnly: true })
+      .then((res) => {
+        if (Array.isArray(res)) setCount(res.length);
+        else if (res && res.data) setCount(res.meta?.total ?? res.data.length ?? 0);
+        else setCount(0);
+      })
+      .catch(() => {});
+  }, []);
+
   useEffect(() => {
     const handler = (e) => setCount((prev) => Math.max(0, prev - (e.detail?.count ?? 1)));
     window.addEventListener('notif:read', handler);
     return () => window.removeEventListener('notif:read', handler);
   }, []);
 
-  // SSE: cross-admin sync
   useAdminStream((event) => {
     if (event.type === 'notification.updated') {
       setCount((prev) => {
         const { isRead, resolvedAt } = event.notification;
         if (!isRead && !resolvedAt) return prev + 1;
-        if (isRead || resolvedAt) return Math.max(0, prev - 1);
+        if (isRead || resolvedAt)   return Math.max(0, prev - 1);
         return prev;
       });
     }
-    if (event.type === 'notification.resolved') {
-      setCount((prev) => Math.max(0, prev - 1));
-    }
+    if (event.type === 'notification.resolved') setCount((prev) => Math.max(0, prev - 1));
   });
 
   return count;
 }
 
-// ─── Component ────────────────────────────────────────────────────────────────
+// ── Brand ──
+function Brand() {
+  return (
+    <div className="flex items-center gap-2.5">
+      <motion.div
+        initial={{ rotate: -8 }}
+        animate={{ rotate: [-8, 8, -8] }}
+        transition={{ duration: 3.2, repeat: Infinity, ease: 'easeInOut' }}
+        className="grid h-9 w-9 place-items-center rounded-2xl bg-gradient-to-br from-cb-primary to-cb-primary-deep shadow-[var(--shadow-cb-sm)]"
+      >
+        <Cake className="h-5 w-5 text-white" />
+      </motion.div>
+      <div className="leading-tight">
+        <p className="font-display text-base font-extrabold text-cb-ink">
+          Cake <span className="cb-gradient-text">Bin</span>
+        </p>
+        <p className="hidden text-[10px] font-semibold uppercase tracking-wider text-cb-ink-faint sm:block">
+          Admin Studio
+        </p>
+      </div>
+    </div>
+  );
+}
+
+// ── Desktop link ──
+function DesktopLink({ to, end, label, Icon, badge }) {
+  return (
+    <NavLink to={to} end={end}>
+      {({ isActive }) => (
+        <motion.span
+          whileHover={{ y: -1 }}
+          whileTap={{ scale: 0.96 }}
+          className={`relative flex items-center gap-2 rounded-full px-4 py-2 text-sm font-bold transition-colors ${
+            isActive
+              ? 'bg-white text-cb-primary-deep shadow-[var(--shadow-cb-sm)]'
+              : 'text-cb-ink-soft hover:bg-white/60 hover:text-cb-ink'
+          }`}
+        >
+          <Icon className="h-4 w-4" />
+          <span>{label}</span>
+          {badge > 0 && (
+            <span className="grid min-w-[18px] place-items-center rounded-full bg-cb-error px-1.5 text-[10px] font-extrabold leading-none text-white">
+              {badge > 99 ? '99+' : badge}
+            </span>
+          )}
+        </motion.span>
+      )}
+    </NavLink>
+  );
+}
+
+// ── Bottom-tab (mobile) ──
+function BottomTab({ to, end, shortLabel, Icon, badge }) {
+  return (
+    <NavLink to={to} end={end} className="flex-1">
+      {({ isActive }) => (
+        <div className={`flex flex-col items-center justify-center gap-0.5 py-1.5 ${
+          isActive ? 'text-cb-primary-deep' : 'text-cb-ink-faint'
+        }`}>
+          <div className={`relative grid h-9 w-12 place-items-center rounded-2xl transition-all ${
+            isActive ? 'bg-cb-secondary scale-105' : ''
+          }`}>
+            <Icon className="h-[18px] w-[18px]" />
+            {badge > 0 && (
+              <span className="absolute -right-0.5 -top-0.5 grid min-w-[16px] place-items-center rounded-full bg-cb-error px-1 text-[9px] font-extrabold leading-none text-white ring-2 ring-cb-bg">
+                {badge > 9 ? '9+' : badge}
+              </span>
+            )}
+          </div>
+          <span className="text-[10px] font-bold">{shortLabel}</span>
+        </div>
+      )}
+    </NavLink>
+  );
+}
 
 export default function Navbar() {
   const unreadCount = useUnreadCount();
+  const [menuOpen, setMenuOpen] = useState(false);
+  const { user, logout } = useAuth() || {};
+  const navigate = useNavigate();
 
   return (
     <>
-      <style>{`
-        /* ── Top bar (desktop) ── */
-        .navbar {
-          position: sticky;
-          top: 0;
-          z-index: 30;
-          border-bottom: 1px solid #e2e8f0;
-          background: rgba(255,255,255,0.92);
-          backdrop-filter: blur(8px);
-          -webkit-backdrop-filter: blur(8px);
-        }
-        .navbar-inner {
-          display: flex;
-          align-items: center;
-          gap: 24px;
-          height: 48px;
-          max-width: 1152px;
-          margin: 0 auto;
-          padding: 0 16px;
-        }
-        .navbar-brand {
-          font-size: 14px;
-          font-weight: 700;
-          color: #1e293b;
-          letter-spacing: -0.01em;
-          white-space: nowrap;
-          flex-shrink: 0;
-        }
-        .navbar-brand span { color: #4f46e5; }
-        .navbar-links {
-          display: flex;
-          align-items: center;
-          gap: 4px;
-        }
-        .nav-icon {
-          width: 16px;
-          height: 16px;
-          flex-shrink: 0;
-        }
-        .nav-link {
-          position: relative;
-          display: flex;
-          align-items: center;
-          gap: 6px;
-          white-space: nowrap;
-          border-radius: 8px;
-          padding: 6px 12px;
-          font-size: 14px;
-          font-weight: 500;
-          color: #64748b;
-          text-decoration: none;
-          transition: background 0.12s, color 0.12s;
-          touch-action: manipulation;
-          -webkit-tap-highlight-color: transparent;
-        }
-        .nav-link:hover { background: #f1f5f9; color: #1e293b; }
-        .nav-link.active { background: #eef2ff; color: #4338ca; }
-        .nav-underline {
-          position: absolute;
-          bottom: 0;
-          left: 12px;
-          right: 12px;
-          height: 2px;
-          border-radius: 999px;
-          background: #6366f1;
-        }
-        .badge {
-          position: absolute;
-          top: -4px;
-          right: -4px;
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          min-width: 14px;
-          height: 14px;
-          border-radius: 999px;
-          background: #ef4444;
-          color: white;
-          font-size: 8px;
-          font-weight: 600;
-          line-height: 1;
-          padding: 0 3px;
-        }
+      {/* ── Top bar ── */}
+      <header className="sticky top-0 z-30 border-b border-cb-secondary/60 bg-cb-bg/85 backdrop-blur-md">
+        <div className="mx-auto flex h-14 max-w-6xl items-center gap-3 px-4 sm:h-16 sm:px-6">
+          <button
+            onClick={() => navigate('/machines')}
+            className="flex-shrink-0"
+            aria-label="Cake Bin Home"
+          >
+            <Brand />
+          </button>
 
-        /* ── Bottom tab bar (mobile) ── */
-        .bottom-nav {
-          display: none;
-          position: fixed;
-          bottom: 0;
-          left: 0;
-          right: 0;
-          z-index: 50;
-          background: rgba(255,255,255,0.96);
-          backdrop-filter: blur(12px);
-          -webkit-backdrop-filter: blur(12px);
-          border-top: 1px solid #e2e8f0;
-          
-          /* Safe Area สำหรับมือถือทุกทิศทาง */
-          padding-bottom: env(safe-area-inset-bottom, 0px);
-          padding-left: env(safe-area-inset-left, 0px);
-          padding-right: env(safe-area-inset-right, 0px);
-        }
-        .bottom-nav-inner {
-          display: flex;
-          align-items: stretch;
-          height: 56px;
-        }
-        .bottom-nav-item {
-          flex: 1;
-          display: flex;
-          flex-direction: column;
-          align-items: center;
-          justify-content: center;
-          gap: 3px;
-          text-decoration: none;
-          color: #94a3b8;
-          font-size: 10px;
-          font-weight: 500;
-          transition: color 0.12s;
-          -webkit-tap-highlight-color: transparent;
-          touch-action: manipulation;
-          position: relative;
-          padding: 6px 4px;
-          min-height: 48px; /* พื้นที่สัมผัสขั้นต่ำ */
-        }
-        .bottom-nav-item.active { color: #4f46e5; }
-        .bottom-nav-item.active .bottom-nav-icon {
-          background: #eef2ff;
-          border-radius: 8px;
-        }
-        .bottom-nav-icon {
-          position: relative;
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          width: 32px;
-          height: 28px;
-          transition: background 0.12s;
-        }
-        .bottom-nav-icon svg { width: 20px; height: 20px; }
-        .bottom-badge {
-          position: absolute;
-          top: -2px;
-          right: -2px;
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          min-width: 15px;
-          height: 15px;
-          border-radius: 999px;
-          background: #ef4444;
-          color: white;
-          font-size: 8px;
-          font-weight: 700;
-          line-height: 1;
-          padding: 0 3px;
-          border: 1.5px solid white;
-        }
-
-        /* ── Responsive Rules ── */
-        @media (max-width: 768px) {
-          .navbar-links { display: none; }
-          .bottom-nav { display: block; }
-          body { padding-bottom: calc(56px + env(safe-area-inset-bottom, 0px)) !important; }
-          .navbar-inner { height: 44px; }
-        }
-        
-        /* Tablet: โชว์ไอคอน + ข้อความสั้น */
-        @media (min-width: 769px) and (max-width: 900px) {
-          .nav-link-label { display: none; }
-          .nav-link-short { display: inline; }
-          .nav-link { padding: 6px 10px; gap: 5px; font-size: 13px; }
-        }
-
-        /* Desktop: โชว์ข้อความเต็ม */
-        @media (min-width: 901px) {
-          .nav-link-label { display: inline; }
-          .nav-link-short { display: none; }
-        }
-
-        /* จอเล็กมาก (เช่น iPhone SE) */
-        @media (max-width: 380px) {
-          .navbar-inner { gap: 12px; }
-          .bottom-nav-item { font-size: 9px; }
-        }
-
-        /* จอมือถือแนวนอน (Landscape) - ซ่อน Bottom Nav ไปไว้ข้างบนแทน */
-        @media (max-height: 450px) and (max-width: 900px) {
-          .bottom-nav { display: none; }
-          .navbar-links { display: flex; }
-          body { padding-bottom: 0 !important; }
-          .nav-link-label { display: none; }
-          .nav-link-short { display: inline; }
-        }
-      `}</style>
-
-      {/* ── Top Navbar ── */}
-      <nav className="navbar">
-        <div className="navbar-inner">
-          <span className="navbar-brand">
-            Vending <span>Admin</span>
-          </span>
-          <div className="navbar-links">
-            {NAV_ITEMS.map((item) => (
-              <NavLink
-                key={item.to}
-                to={item.to}
-                end={item.end}
-                className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}
-              >
-                {({ isActive }) => (
-                  <>
-                    {item.to === '/notifications' ? (
-                      <span style={{ position: 'relative', flexShrink: 0, display: 'flex' }}>
-                        {item.icon}
-                        {unreadCount > 0 && (
-                          <span className="badge">
-                            {unreadCount > 99 ? '99+' : unreadCount}
-                          </span>
-                        )}
-                      </span>
-                    ) : item.icon}
-                    <span className="nav-link-label">{item.label}</span>
-                    <span className="nav-link-short">{item.shortLabel}</span>
-                    {isActive && <span className="nav-underline" />}
-                  </>
-                )}
-              </NavLink>
+          <nav className="ml-auto hidden items-center gap-1 md:flex">
+            {NAV_ITEMS.map(({ to, end, label, Icon }) => (
+              <DesktopLink
+                key={to}
+                to={to}
+                end={end}
+                label={label}
+                Icon={Icon}
+                badge={to === '/notifications' ? unreadCount : 0}
+              />
             ))}
-          </div>
-        </div>
-      </nav>
+            {user && (
+              <button
+                onClick={logout}
+                className="cb-btn cb-btn-ghost ml-2 !py-1.5 text-sm"
+                aria-label="ออกจากระบบ"
+              >
+                <LogOut className="h-4 w-4" /> ออก
+              </button>
+            )}
+          </nav>
 
-      {/* ── Bottom Tab Bar (mobile) ── */}
-      <nav className="bottom-nav" aria-label="เมนูหลัก">
-        <div className="bottom-nav-inner">
-          {NAV_ITEMS.map((item) => (
-            <NavLink
-              key={item.to}
-              to={item.to}
-              end={item.end}
-              className={({ isActive }) => `bottom-nav-item${isActive ? ' active' : ''}`}
+          <button
+            onClick={() => setMenuOpen((v) => !v)}
+            className="ml-auto grid h-10 w-10 place-items-center rounded-2xl bg-white shadow-[var(--shadow-cb-sm)] md:hidden"
+            aria-label="Toggle menu"
+          >
+            <AnimatePresence mode="wait" initial={false}>
+              {menuOpen
+                ? <motion.span key="x" initial={{ rotate: -90, opacity: 0 }} animate={{ rotate: 0, opacity: 1 }} exit={{ rotate: 90, opacity: 0 }}><X className="h-5 w-5 text-cb-ink" /></motion.span>
+                : <motion.span key="m" initial={{ rotate: 90, opacity: 0 }} animate={{ rotate: 0, opacity: 1 }} exit={{ rotate: -90, opacity: 0 }}><Menu className="h-5 w-5 text-cb-ink" /></motion.span>}
+            </AnimatePresence>
+          </button>
+        </div>
+
+        {/* Mobile dropdown sheet */}
+        <AnimatePresence>
+          {menuOpen && (
+            <motion.div
+              initial={{ opacity: 0, height: 0 }}
+              animate={{ opacity: 1, height: 'auto' }}
+              exit={{ opacity: 0, height: 0 }}
+              transition={{ duration: 0.25, ease: 'easeOut' }}
+              className="overflow-hidden border-t border-cb-secondary/60 bg-cb-bg/95 backdrop-blur md:hidden"
             >
-              <span className="bottom-nav-icon">
-                {item.icon}
-                {item.to === '/notifications' && unreadCount > 0 && (
-                  <span className="bottom-badge">
-                    {unreadCount > 99 ? '99+' : unreadCount}
-                  </span>
+              <div className="space-y-1 px-4 py-3">
+                {user && (
+                  <div className="mb-2 flex items-center gap-2 rounded-2xl bg-white p-3 shadow-[var(--shadow-cb-sm)]">
+                    <Sparkles className="h-4 w-4 text-cb-primary-deep" />
+                    <div className="min-w-0 flex-1 text-sm">
+                      <p className="truncate font-bold text-cb-ink">{user.name ?? user.email ?? 'Admin'}</p>
+                      <p className="truncate text-xs text-cb-ink-faint">ยินดีต้อนรับกลับมา</p>
+                    </div>
+                    <button onClick={logout} className="cb-btn cb-btn-secondary !px-3 !py-1.5 text-xs">
+                      <LogOut className="h-3.5 w-3.5" /> ออก
+                    </button>
+                  </div>
                 )}
-              </span>
-              <span>{item.shortLabel}</span>
-            </NavLink>
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </header>
+
+      {/* ── Bottom tab bar (mobile) ── */}
+      <nav
+        className="fixed bottom-0 left-0 right-0 z-40 border-t border-cb-secondary/60 bg-cb-bg/95 backdrop-blur-md md:hidden"
+        style={{ paddingBottom: 'env(safe-area-inset-bottom, 0px)' }}
+      >
+        <div className="mx-auto flex max-w-md items-stretch">
+          {NAV_ITEMS.map(({ to, end, shortLabel, Icon }) => (
+            <BottomTab
+              key={to}
+              to={to}
+              end={end}
+              shortLabel={shortLabel}
+              Icon={Icon}
+              badge={to === '/notifications' ? unreadCount : 0}
+            />
           ))}
         </div>
       </nav>
+
+      {/* spacer so content isn't covered by bottom-nav on mobile */}
+      <div className="h-14 md:hidden" aria-hidden />
     </>
   );
 }

@@ -75,6 +75,8 @@ model Machine {
   latitude         Decimal?                @db.Decimal(10, 7)
   longitude        Decimal?                @db.Decimal(10, 7)
   province         String?                 @db.VarChar(100)
+  isDeleted        Boolean                 @default(false)    @map("is_deleted")
+  deletedAt        DateTime?               @map("deleted_at")
   createdAt        DateTime                @default(now())   @map("created_at")
   updatedAt        DateTime                @updatedAt        @map("updated_at")
 
@@ -82,6 +84,12 @@ model Machine {
   transactions  Transaction[]
   notifications Notification[]
   adminLogs     AdminLog[]      // 👈 เพิ่มบรรทัดนี้เพื่อผูกกับตารางประวัติ
+  @@index([isDeleted])
+  @@index([status])
+  @@index([connectionStatus])
+  @@index([province])
+  @@index([name])
+  @@index([createdAt])
   @@index([salesCount])
   @@index([totalRevenue])
   @@index([lastTransactionAt])

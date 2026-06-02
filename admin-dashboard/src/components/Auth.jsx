@@ -14,16 +14,16 @@ const styles = `
   @import url('https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;1,9..40,300&display=swap');
 
   :root {
-    --bg:      #0a0a0f;
-    --surface: #111118;
-    --card:    #16161f;
-    --border:  rgba(255,255,255,0.08);
-    --accent:  #e8709a;
-    --accent2: #f5a3c7;
-    --gold:    #f5c842;
-    --text:    #f0eff5;
-    --muted:   #6b6a7a;
-    --success: #2ecc71;
+    --bg:      #FFF7FA;
+    --surface: #FFFFFF;
+    --card:    #FFFFFF;
+    --border:  rgba(255, 184, 206, 0.55);
+    --accent:  #FF5C93;
+    --accent2: #FFB8CE;
+    --gold:    #FFB562;
+    --text:    #5A4A4A;
+    --muted:   #8C7676;
+    --success: #6BCB77;
   }
 
   * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -43,7 +43,7 @@ const styles = `
 
   .auth-orb { position: absolute; border-radius: 50%; filter: blur(80px); pointer-events: none; opacity: .18; }
   .auth-orb-1 { width: 420px; height: 420px; background: var(--accent); top: -120px; left: -120px; }
-  .auth-orb-2 { width: 320px; height: 320px; background: #b06fc4; bottom: -80px; right: -80px; }
+  .auth-orb-2 { width: 320px; height: 320px; background: #FFB562; bottom: -80px; right: -80px; }
   .auth-orb-3 { width: 200px; height: 200px; background: var(--accent2); top: 50%; left: 50%; transform: translate(-50%, -50%); opacity: .08; }
 
   /* แถบลายจุดไอซิ่งแทนแถบฟิล์ม */
@@ -52,7 +52,7 @@ const styles = `
   .auth-card {
     background: var(--card); border: 1px solid var(--border); border-radius: 28px;
     width: 100%; max-width: 440px; overflow: hidden;
-    box-shadow: 0 32px 80px rgba(0,0,0,.6), 0 0 0 1px rgba(255,255,255,.04);
+    box-shadow: 0 32px 80px rgba(255, 92, 147, 0.18), 0 0 0 1px rgba(255, 247, 250, 0.55);
     position: relative; z-index: 1;
     animation: cardIn .4s cubic-bezier(.16,1,.3,1) both;
   }
@@ -79,8 +79,8 @@ const styles = `
 
   .auth-alert { display: flex; align-items: flex-start; gap: 10px; padding: 12px 14px; border-radius: 12px; font-size: 13px; margin-bottom: 20px; animation: alertIn .2s ease both; }
   @keyframes alertIn { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: none; } }
-  .auth-alert-error   { background: rgba(232,112,154,.1);  border: 1px solid rgba(232,112,154,.25); color: #fca5a5; }
-  .auth-alert-success { background: rgba(46,204,113,.1); border: 1px solid rgba(46,204,113,.25); color: #86efac; }
+  .auth-alert-error   { background: rgba(232,112,154,.1);  border: 1px solid rgba(232,112,154,.25); color: #FF6B6B; }
+  .auth-alert-success { background: rgba(46,204,113,.1); border: 1px solid rgba(46,204,113,.25); color: #3FA850; }
   .auth-alert-dot { width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0; margin-top: 5px; }
   .auth-alert-error .auth-alert-dot { background: var(--accent); }
   .auth-alert-success .auth-alert-dot { background: var(--success); }
@@ -120,7 +120,7 @@ const styles = `
   .auth-profile-email { font-size: 17px; font-weight: 600; color: var(--text); margin-bottom: 12px; word-break: break-all; }
   .auth-role-badge { display: inline-flex; align-items: center; gap: 5px; padding: 4px 14px; border-radius: 20px; font-size: 11px; font-weight: 700; letter-spacing: .8px; text-transform: uppercase; margin-bottom: 8px; }
   .auth-role-admin { background: rgba(232,112,154,.15); color: var(--accent); border: 1px solid rgba(232,112,154,.3); }
-  .auth-role-user  { background: rgba(176,111,196,.15); color: #d8a8ec; border: 1px solid rgba(176,111,196,.3); }
+  .auth-role-user  { background: rgba(176,111,196,.15); color: #C8A4F0; border: 1px solid rgba(176,111,196,.3); }
   .auth-uid { font-size: 11px; color: var(--muted); font-family: 'Courier New', monospace; background: var(--surface); padding: 4px 10px; border-radius: 6px; border: 1px solid var(--border); }
   .auth-profile-info { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 20px; display: flex; flex-direction: column; align-items: center; gap: 8px; margin-bottom: 20px; }
 
@@ -128,7 +128,7 @@ const styles = `
   .auth-outline-btn:hover { border-color: var(--accent); color: var(--accent); }
 
   .auth-nav-links { display: flex; gap: 8px; margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--border); flex-wrap: wrap; }
-  .auth-nav-btn { flex: 1; min-width: 120px; display: flex; align-items: center; justify-content: center; gap: 6px; padding: 10px 14px; border-radius: 10px; background: rgba(255,255,255,.04); border: 1px solid var(--border); color: var(--muted); font-size: 13px; font-weight: 500; cursor: pointer; transition: all .2s; font-family: 'DM Sans', sans-serif; white-space: nowrap; }
+  .auth-nav-btn { flex: 1; min-width: 120px; display: flex; align-items: center; justify-content: center; gap: 6px; padding: 10px 14px; border-radius: 10px; background: rgba(255, 247, 250, 0.55); border: 1px solid var(--border); color: var(--muted); font-size: 13px; font-weight: 500; cursor: pointer; transition: all .2s; font-family: 'DM Sans', sans-serif; white-space: nowrap; }
   .auth-nav-btn:hover { border-color: var(--accent); color: var(--accent); background: rgba(232,112,154,.06); }
 `;
 

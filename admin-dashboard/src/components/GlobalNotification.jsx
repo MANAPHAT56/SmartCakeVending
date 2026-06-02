@@ -1,109 +1,108 @@
+// GlobalNotification.jsx — Cake Bin themed (logic unchanged)
 import React from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
+import { AnimatePresence, motion } from 'framer-motion';
+import { CheckCircle2, AlertCircle, X } from 'lucide-react';
 import { useNotif } from '../NotifContext';
-import { CheckCircle, AlertCircle, X } from 'lucide-react';
 
 const GlobalNotification = () => {
   const { notifications, videoNotifications, removeNotification, clearVideoNotification } = useNotif();
   const navigate = useNavigate();
   const videoNotifList = Object.values(videoNotifications);
 
-  const portalTarget = document.getElementById('portal-root');
+  const portalTarget = typeof document !== 'undefined' ? document.getElementById('portal-root') : null;
   if (!portalTarget) return null;
 
   return createPortal(
-    <>
-      {/* ✅ pointer-events-none บน wrapper, แต่ none บน card */}
+    <div
+      style={{ zIndex: 99999, pointerEvents: 'none' }}
+      className="fixed inset-0"
+    >
       <div
-        style={{ zIndex: 99999, pointerEvents: 'none' }}
-        className="fixed inset-0"
+        style={{ pointerEvents: 'auto' }}
+        className="absolute right-3 top-3 w-[min(360px,calc(100vw-24px))] space-y-2 sm:right-4 sm:top-4"
       >
-        <div
-          style={{ pointerEvents: 'auto' }}
-          className="absolute top-4 right-4 space-y-2 w-80"
-        >
+        <AnimatePresence initial={false}>
           {videoNotifList.map((notif) => (
-            <div
+            <motion.div
               key={notif.videoId}
-              className={`bg-white rounded-lg shadow-lg border-l-4 p-4 animate-slideIn
-                ${notif.status === 'completed' ? 'border-green-500' : 'border-red-500'}`}
+              initial={{ opacity: 0, x: 80, scale: 0.95 }}
+              animate={{ opacity: 1, x: 0, scale: 1 }}
+              exit={{ opacity: 0, x: 80, scale: 0.9 }}
+              transition={{ type: 'spring', damping: 22, stiffness: 280 }}
+              className={`cb-card flex items-start gap-3 p-4 ${
+                notif.status === 'completed'
+                  ? 'border-l-4 !border-l-cb-success'
+                  : 'border-l-4 !border-l-cb-error'
+              }`}
             >
-              <div className="flex items-start">
-                <div className="flex-shrink-0">
-                  {notif.status === 'completed'
-                    ? <CheckCircle className="w-5 h-5 text-green-500" />
-                    : <AlertCircle className="w-5 h-5 text-red-500" />}
-                </div>
-                <div className="ml-3 flex-1">
-                  <p className="text-sm font-medium text-gray-900">
-                    {notif.status === 'completed' ? 'อัปโหลดสำเร็จ' : 'อัปโหลดล้มเหลว'}
-                  </p>
-                  <p className="mt-1 text-sm text-gray-500">
-                    วิดีโอ "{notif.title}"{' '}
-                    {notif.status === 'completed' ? 'พร้อมรับชมแล้ว' : 'ไม่สามารถประมวลผลได้'}
-                  </p>
-                  {notif.videoId && notif.status === 'completed' && (
-                    <button
-                      onClick={() => navigate(`/videoDetails/${notif.videoId}`)}
-                      className="mt-2 text-sm text-blue-600 hover:text-blue-800 font-medium"
-                    >
-                      ดูวิดีโอ →
-                    </button>
-                  )}
-                </div>
-                <button
-                  onClick={() => clearVideoNotification(notif.videoId)}
-                  className="ml-4 flex-shrink-0 text-gray-400 hover:text-gray-600"
-                >
-                  <X className="w-4 h-4" />
-                </button>
+              <div className="mt-0.5 flex-shrink-0">
+                {notif.status === 'completed'
+                  ? <CheckCircle2 className="h-5 w-5 text-cb-success" />
+                  : <AlertCircle  className="h-5 w-5 text-cb-error" />}
               </div>
-            </div>
+              <div className="flex-1 min-w-0">
+                <p className="text-sm font-bold text-cb-ink">
+                  {notif.status === 'completed' ? '🎉 สำเร็จแล้ว' : 'อัปโหลดล้มเหลว'}
+                </p>
+                <p className="mt-0.5 text-sm text-cb-ink-soft">
+                  "{notif.title}" {notif.status === 'completed' ? 'พร้อมใช้งานแล้ว' : 'ไม่สามารถประมวลผลได้'}
+                </p>
+                {notif.videoId && notif.status === 'completed' && (
+                  <button
+                    onClick={() => navigate(`/videoDetails/${notif.videoId}`)}
+                    className="mt-2 text-sm font-bold text-cb-primary-deep hover:underline"
+                  >
+                    ดูรายละเอียด →
+                  </button>
+                )}
+              </div>
+              <button
+                onClick={() => clearVideoNotification(notif.videoId)}
+                className="ml-1 flex-shrink-0 rounded-full p-1 text-cb-ink-faint transition hover:bg-cb-bg-soft hover:text-cb-ink"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </motion.div>
           ))}
 
           {notifications.map((notif) => (
-            <div
+            <motion.div
               key={notif.id}
-              className={`bg-white rounded-lg shadow-lg border-l-4 p-4 animate-slideIn
-                ${notif.type === 'error' ? 'border-red-500' :
-                  notif.type === 'success' ? 'border-green-500' : 'border-blue-500'}`}
+              initial={{ opacity: 0, x: 80, scale: 0.95 }}
+              animate={{ opacity: 1, x: 0, scale: 1 }}
+              exit={{ opacity: 0, x: 80, scale: 0.9 }}
+              transition={{ type: 'spring', damping: 22, stiffness: 280 }}
+              className={`cb-card flex items-start gap-3 p-4 ${
+                notif.type === 'error'
+                  ? 'border-l-4 !border-l-cb-error'
+                  : notif.type === 'success'
+                    ? 'border-l-4 !border-l-cb-success'
+                    : 'border-l-4 !border-l-cb-primary'
+              }`}
             >
-              <div className="flex justify-between items-start">
-                <div className="flex items-start gap-3">
-                  <div className="flex-shrink-0 mt-0.5">
-                    {notif.type === 'error'
-                      ? <AlertCircle className="w-5 h-5 text-red-500" />
-                      : <CheckCircle className="w-5 h-5 text-green-500" />}
-                  </div>
-                  <div>
-                    <p className="text-sm font-medium text-gray-900">{notif.title}</p>
-                    {notif.message && (
-                      <p className="text-sm text-gray-500 mt-0.5">{notif.message}</p>
-                    )}
-                  </div>
-                </div>
-                <button
-                  onClick={() => removeNotification(notif.id)}
-                  className="ml-4 flex-shrink-0 text-gray-400 hover:text-gray-600"
-                >
-                  <X className="w-4 h-4" />
-                </button>
+              <div className="mt-0.5 flex-shrink-0">
+                {notif.type === 'error'
+                  ? <AlertCircle  className="h-5 w-5 text-cb-error" />
+                  : <CheckCircle2 className="h-5 w-5 text-cb-success" />}
               </div>
-            </div>
+              <div className="flex-1 min-w-0">
+                <p className="text-sm font-bold text-cb-ink">{notif.title}</p>
+                {notif.message && <p className="mt-0.5 text-sm text-cb-ink-soft">{notif.message}</p>}
+              </div>
+              <button
+                onClick={() => removeNotification(notif.id)}
+                className="ml-1 flex-shrink-0 rounded-full p-1 text-cb-ink-faint transition hover:bg-cb-bg-soft hover:text-cb-ink"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </motion.div>
           ))}
-        </div>
+        </AnimatePresence>
       </div>
-
-      <style>{`
-        @keyframes slideIn {
-          from { transform: translateX(100%); opacity: 0; }
-          to   { transform: translateX(0);    opacity: 1; }
-        }
-        .animate-slideIn { animation: slideIn 0.3s ease-out; }
-      `}</style>
-    </>,
-    portalTarget  // ✅ mount ที่ #portal-root นอก #root ทั้งหมด
+    </div>,
+    portalTarget,
   );
 };
 

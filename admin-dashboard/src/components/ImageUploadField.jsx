@@ -1,27 +1,27 @@
-// ImageUploadField.jsx
+// ImageUploadField.jsx — Cake Bin themed (props/logic unchanged)
 import { useRef } from 'react';
+import { ImagePlus, Loader2 } from 'lucide-react';
 
 export default function ImageUploadField({ previewUrl, onFileSelect, uploading, error }) {
   const inputRef = useRef(null);
 
   return (
     <div className="space-y-2">
-      <label className="block text-sm font-medium text-slate-700">รูปสินค้า</label>
+      <label className="block text-sm font-bold text-cb-ink">รูปสินค้า 🍰</label>
 
       <div className="flex flex-col gap-4 sm:flex-row sm:items-start">
-        {/* Preview box — ใหญ่ขึ้นบน mobile, เล็กลงบน sm+ */}
-        <div className="h-32 w-32 flex-shrink-0 self-center overflow-hidden rounded-lg border border-slate-200 bg-slate-50 sm:h-24 sm:w-24 sm:self-start">
+        <div className="h-32 w-32 flex-shrink-0 self-center overflow-hidden rounded-3xl border-2 border-dashed border-cb-secondary bg-cb-bg-soft sm:h-28 sm:w-28 sm:self-start">
           {previewUrl ? (
             <img src={previewUrl} alt="Preview" className="h-full w-full object-cover" />
           ) : (
-            <div className="flex h-full w-full items-center justify-center">
-              <span className="text-xs text-slate-400">ไม่มีรูป</span>
+            <div className="flex h-full w-full flex-col items-center justify-center gap-1 text-cb-ink-faint">
+              <ImagePlus className="h-6 w-6" />
+              <span className="text-[10px] font-medium">ยังไม่มีรูป</span>
             </div>
           )}
         </div>
 
         <div className="flex flex-1 flex-col gap-2">
-          {/* Hidden real file input */}
           <input
             ref={inputRef}
             type="file"
@@ -31,20 +31,21 @@ export default function ImageUploadField({ previewUrl, onFileSelect, uploading, 
             className="sr-only"
           />
 
-          {/* Custom button — iOS Safari safe */}
           <button
             type="button"
             disabled={uploading}
             onClick={() => inputRef.current?.click()}
-            className="touch-manipulation rounded-lg border border-slate-300 bg-white px-4 py-3 text-sm font-medium text-slate-700 active:bg-slate-100 disabled:opacity-60 sm:py-2"
+            className="cb-btn cb-btn-secondary touch-manipulation disabled:opacity-60"
           >
-            {uploading ? 'กำลังอัปโหลด...' : 'เลือกรูปภาพ'}
+            {uploading
+              ? (<><Loader2 className="h-4 w-4 animate-spin" /> กำลังอัปโหลด...</>)
+              : (<><ImagePlus className="h-4 w-4" /> เลือกรูปภาพ</>)}
           </button>
 
-          <p className="text-xs text-slate-400">PNG, JPG, WEBP</p>
+          <p className="text-xs text-cb-ink-faint">PNG, JPG, WEBP · max ~5MB</p>
 
-          {uploading && <p className="text-sm text-indigo-600">กำลังอัปโหลดไป S3...</p>}
-          {error && <p className="text-sm text-red-600">{error}</p>}
+          {uploading && <p className="text-sm text-cb-primary-deep">กำลังอัปโหลดไป S3...</p>}
+          {error      && <p className="text-sm text-cb-error">{error}</p>}
         </div>
       </div>
     </div>
