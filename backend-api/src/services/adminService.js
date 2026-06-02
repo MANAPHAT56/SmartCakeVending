@@ -318,7 +318,7 @@ export async function getAdminMachineSlots(machineId) {
   };
 }
 
-export async function updateMachineSlot(machineId, slotNumber, payload) {
+export async function updateMachineSlot(machineId, slotNumber, payload, auditContext) {
   if (!Number.isInteger(machineId) || machineId < 1) {
     throw createError('machineId must be a positive integer', 400, 'VALIDATION_ERROR');
   }
@@ -327,6 +327,7 @@ export async function updateMachineSlot(machineId, slotNumber, payload) {
   }
 
   const { product_id, name, price, description, image_url, stock_quantity } = payload;
+  const { userId, ipAddress, userAgent } = auditContext || {};
 
   const machine = await prisma.machine.findUnique({ where: { id: machineId } });
   if (!machine) throw createError(`Machine with id ${machineId} not found`, 404, 'MACHINE_NOT_FOUND');
@@ -339,9 +340,9 @@ export async function updateMachineSlot(machineId, slotNumber, payload) {
 
   return await prisma.$transaction(async (tx) => {
     let product;
+    let isNewProduct = false; // Flag สำหรับเช็คว่ามีการสร้างสินค้าใหม่
 
     if (product_id) {
-      // ตรวจสอบว่าสินค้านี้ยังไม่ถูก soft delete
       const existing = await tx.product.findFirst({
         where: { id: product_id, isDeleted: false },
       });
@@ -370,6 +371,19 @@ export async function updateMachineSlot(machineId, slotNumber, payload) {
           imageUrl:    image_url?.trim()   || null,
         },
       });
+      isNewProduct = true; // กำหนดค่าเป็น true เมื่อสร้างสำเร็จ
+    }
+
+    // 1. Log Create Product (ทำก่อนอัปเดต Slot และทำเฉพาะกรณีสร้างใหม่)
+    if (isNewProduct && auditContext) {
+      await logProductCreated({
+        userId,
+        productId: product.id,
+        name:      product.name,
+        price:     Number(product.price),
+        ipAddress,
+        userAgent,
+      }, tx); // ควรส่ง tx ไปให้ logger ด้วยหาก logger บันทึกลง database เดียวกัน
     }
 
     const slot = await tx.slot.upsert({
@@ -387,6 +401,20 @@ export async function updateMachineSlot(machineId, slotNumber, payload) {
       include: { product: true },
     });
 
+    // 2. Log Update Slot (ทำทีหลังสุด)
+    if (auditContext) {
+      await logSlotUpdated({
+        userId,
+        machineId,
+        slotNumber,
+        productId: product.id,
+        oldStock:  existingSlot?.stockQuantity ?? 0,
+        newStock:  slot.stockQuantity,
+        ipAddress,
+        userAgent,
+      }, tx);
+    }
+
     return {
       id:             slot.id,
       slot_number:    slot.slotNumber,
@@ -402,7 +430,6 @@ export async function updateMachineSlot(machineId, slotNumber, payload) {
     };
   });
 }
-
 export async function updateMachineStatus(machineId, newStatus) {
   if (!['ACTIVE', 'INACTIVE', 'MAINTENANCE'].includes(newStatus)) {
     const err = new Error('Invalid status. Must be ACTIVE, INACTIVE or MAINTENANCE');
