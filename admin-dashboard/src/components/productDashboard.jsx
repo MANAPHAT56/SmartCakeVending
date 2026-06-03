@@ -306,16 +306,19 @@ function ProductCard({ product, onEdit, onDelete, onRestore }) {
 
 // ─── Main Dashboard ───────────────────────────────────────────────────────────
 export default function ProductDashboard() {
-  const [products,    setProducts]    = useState([]);
-  const [loading,     setLoading]     = useState(true);
-  const [error,       setError]       = useState(null);
-  const [search,      setSearch]      = useState('');
-  const [page,        setPage]        = useState(1);
-  const [meta,        setMeta]        = useState({ totalPages: 1, total: 0, limit: 12 });
-  const [showDeleted, setShowDeleted] = useState(false);
-  const [sortBy, setSortBy] = useState('created_at');
-  const [sortOrder, setSortOrder] = useState('desc');
-  const [modal,       setModal]       = useState(null); // null | 'create' | product-object
+  const [products,      setProducts]      = useState([]);
+  const [loading,       setLoading]       = useState(true);
+  const [error,         setError]         = useState(null);
+  const [notification,  setNotification]  = useState(null);
+  const [confirmAction, setConfirmAction] = useState(null);
+  const [confirmLoading, setConfirmLoading] = useState(false);
+  const [search,        setSearch]        = useState('');
+  const [page,          setPage]          = useState(1);
+  const [meta,          setMeta]          = useState({ totalPages: 1, total: 0, limit: 12 });
+  const [showDeleted,   setShowDeleted]   = useState(false);
+  const [sortBy,        setSortBy]        = useState('created_at');
+  const [sortOrder,     setSortOrder]     = useState('desc');
+  const [modal,         setModal]         = useState(null); // null | 'create' | product-object
 
   const loadProducts = async (currentPage, searchQuery, includeDeleted, sort, order) => {
     try {
@@ -347,24 +350,54 @@ export default function ProductDashboard() {
     return () => clearTimeout(timer);
   }, [search]);
 
-  const handleDelete = async (id) => {
-    if (!window.confirm('ต้องการลบสินค้าชิ้นนี้ใช่หรือไม่?\n(ประวัติธุรกรรมจะยังคงอยู่ครบถ้วน)')) return;
-    try {
-      await deleteProduct(id);
-      loadProducts(page, search, showDeleted, sortBy, sortOrder);
-    } catch (err) {
-      alert('ลบสินค้าไม่สำเร็จ: ' + err.message);
-    }
+  useEffect(() => {
+    if (!notification) return undefined;
+    const timer = setTimeout(() => setNotification(null), 4000);
+    return () => clearTimeout(timer);
+  }, [notification]);
+
+  const handleDelete = (id) => {
+    setConfirmAction({
+      type: 'delete',
+      id,
+      title: 'ลบสินค้า',
+      description: 'ต้องการลบสินค้าชิ้นนี้ใช่หรือไม่?\n(ประวัติธุรกรรมจะยังคงอยู่ครบถ้วน)',
+      execute: async () => {
+        setConfirmLoading(true);
+        try {
+          await deleteProduct(id);
+          setNotification('ลบสินค้าเรียบร้อยแล้ว');
+          loadProducts(page, search, showDeleted, sortBy, sortOrder);
+        } catch (err) {
+          setError('ลบสินค้าไม่สำเร็จ: ' + err.message);
+        } finally {
+          setConfirmLoading(false);
+          setConfirmAction(null);
+        }
+      },
+    });
   };
 
-  const handleRestore = async (id) => {
-    if (!window.confirm('ต้องการกู้คืนสินค้าชิ้นนี้ใช่หรือไม่?')) return;
-    try {
-      await restoreProduct(id);
-      loadProducts(page, search, showDeleted, sortBy, sortOrder);
-    } catch (err) {
-      alert('กู้คืนสินค้าไม่สำเร็จ: ' + err.message);
-    }
+  const handleRestore = (id) => {
+    setConfirmAction({
+      type: 'restore',
+      id,
+      title: 'กู้คืนสินค้า',
+      description: 'ต้องการกู้คืนสินค้าชิ้นนี้ใช่หรือไม่?',
+      execute: async () => {
+        setConfirmLoading(true);
+        try {
+          await restoreProduct(id);
+          setNotification('กู้คืนสินค้าสำเร็จ');
+          loadProducts(page, search, showDeleted, sortBy, sortOrder);
+        } catch (err) {
+          setError('กู้คืนสินค้าไม่สำเร็จ: ' + err.message);
+        } finally {
+          setConfirmLoading(false);
+          setConfirmAction(null);
+        }
+      },
+    });
   };
 
   const handleModalSaved = () => {

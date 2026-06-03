@@ -19,7 +19,7 @@ router.use('/auth', authRoutes);
 router.use('/notifications',authenticateToken,requireAdmin, notificationRoutes);
 router.use('/machines', machineRoutes);
 router.use('/checkout', checkoutRoutes);
-router.use('/transactions', transactionRoutes);
+router.use('/transactions', authenticateToken, requireAdmin, transactionRoutes);
 router.use('/products', productRoutes);
 router.use('/analytics', analyticsRoutes);
 // ดักสิทธิ์เฉพาะแอดมินเหมือนเดิม
