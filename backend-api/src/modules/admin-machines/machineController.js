@@ -378,11 +378,17 @@ export async function updateMachineSlot(req, res, next) {
       include: { product: true },
     });
 
+    const auditContext = {
+      userId: req.user?.id,
+      ipAddress: req.ip,
+      userAgent: req.headers['user-agent'],
+    };
+
     const slot = await updateMachineSlotAllocation(machine.id, slotNumber, {
       ...req.body,
       product_id: productId == null || productId === '' ? undefined : Number(productId),
       stock_quantity: req.body.stock_quantity ?? req.body.stockQuantity,
-    });
+    }, auditContext);
 
     await logSlotUpdated({
       userId: req.user.id,

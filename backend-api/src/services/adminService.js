@@ -371,7 +371,7 @@ export async function updateMachineSlot(machineId, slotNumber, payload, auditCon
         },
       });
       console.log(`[AUDIT] Product created with id ${product.id} as part of slot update for machine ${machineId} slot ${slotNumber}`);
-      console.log(auditContext);
+      console.log("auditContext: " + JSON.stringify(auditContext));
       // บันทึก Log กรณีสร้างสินค้าใหม่ (อยู่ใน transaction เดียวกัน)
       if (auditContext) {
         await logProductCreated({
