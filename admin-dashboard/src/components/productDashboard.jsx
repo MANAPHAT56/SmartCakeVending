@@ -405,6 +405,11 @@ export default function ProductDashboard() {
     loadProducts(page, search, showDeleted, sortBy, sortOrder);
   };
 
+  const confirmButtonLabel = confirmAction?.type === 'delete' ? 'ลบสินค้า' : 'กู้คืนสินค้า';
+  const confirmButtonClass = confirmAction?.type === 'delete'
+    ? 'flex-1 rounded-lg bg-red-600 py-2.5 text-sm font-semibold text-white hover:bg-red-700 transition disabled:opacity-40 disabled:cursor-not-allowed'
+    : 'flex-1 rounded-lg bg-emerald-600 py-2.5 text-sm font-semibold text-white hover:bg-emerald-700 transition disabled:opacity-40 disabled:cursor-not-allowed';
+
   return (
     <div className="min-h-screen cb-page-bg">
       <Navbar />
@@ -416,6 +421,35 @@ export default function ProductDashboard() {
           onClose={() => setModal(null)}
           onSaved={handleModalSaved}
         />
+      )}
+
+      {confirmAction && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 backdrop-blur-sm">
+          <div className="w-full max-w-md overflow-hidden rounded-2xl bg-white shadow-2xl">
+            <div className="p-6">
+              <h3 className="text-lg font-bold text-cb-ink">{confirmAction.title}</h3>
+              <p className="mt-3 whitespace-pre-line text-sm text-cb-ink-soft">{confirmAction.description}</p>
+            </div>
+            <div className="flex gap-3 bg-cb-bg-soft px-6 py-4">
+              <button
+                type="button"
+                onClick={() => setConfirmAction(null)}
+                className="flex-1 rounded-lg border-2 border-cb-secondary bg-white py-2.5 text-sm font-medium text-cb-ink hover:bg-cb-bg-soft transition"
+                disabled={confirmLoading}
+              >
+                ยกเลิก
+              </button>
+              <button
+                type="button"
+                onClick={confirmAction.execute}
+                disabled={confirmLoading}
+                className={confirmButtonClass}
+              >
+                {confirmLoading ? 'กำลังดำเนินการ...' : confirmButtonLabel}
+              </button>
+            </div>
+          </div>
+        </div>
       )}
 
       <main className="mx-auto max-w-7xl px-4 py-6 pb-24">
@@ -438,6 +472,12 @@ export default function ProductDashboard() {
             เพิ่มสินค้าใหม่
           </button>
         </div>
+
+        {notification && (
+          <div className="mb-4 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-700 shadow-sm">
+            {notification}
+          </div>
+        )}
 
         {/* Search + filter bar */}
         <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-center">

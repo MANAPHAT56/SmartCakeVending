@@ -26,6 +26,9 @@ export default function MachineListPage() {
   const [pagination, setPagination] = useState({ page: 1, limit: 12, total: 0, totalPages: 1 });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  const [notification, setNotification] = useState(null);
+  const [confirmAction, setConfirmAction] = useState(null);
+  const [confirmLoading, setConfirmLoading] = useState(false);
   const [liveStatus, setLiveStatus] = useState({});
 
   const load = useCallback(async () => {
@@ -54,6 +57,12 @@ export default function MachineListPage() {
 
   useEffect(() => { load(); }, [load]);
 
+  useEffect(() => {
+    if (!notification) return undefined;
+    const timer = setTimeout(() => setNotification(null), 4000);
+    return () => clearTimeout(timer);
+  }, [notification]);
+
   useAdminStream((event) => {
     const key = sseMachineKey(event);
     if (!key) return;
@@ -75,19 +84,80 @@ export default function MachineListPage() {
   }
 
   async function handleDelete(machine) {
-    if (!confirm(`Delete ${machine.name}?`)) return;
-    await deleteMachine(machine.machine_uuid);
-    await load();
+    setConfirmAction({
+      title: 'ลบเครื่อง',
+      description: `ต้องการลบ ${machine.name} ใช่หรือไม่?\n(ข้อมูลย้อนหลังจะยังคงอยู่)`,
+      actionLabel: 'ลบเครื่อง',
+      actionType: 'delete',
+      execute: async () => {
+        setConfirmLoading(true);
+        try {
+          await deleteMachine(machine.machine_uuid);
+          setNotification('ลบเครื่องสำเร็จ');
+          await load();
+        } catch (err) {
+          setError(err.message || 'ไม่สามารถลบเครื่องได้');
+        } finally {
+          setConfirmLoading(false);
+          setConfirmAction(null);
+        }
+      },
+    });
   }
 
   async function handleRestore(machine) {
-    await restoreMachine(machine.machine_uuid);
-    await load();
+    setConfirmAction({
+      title: 'กู้คืนเครื่อง',
+      description: `ต้องการกู้คืน ${machine.name} ใช่หรือไม่?`,
+      actionLabel: 'กู้คืนเครื่อง',
+      actionType: 'restore',
+      execute: async () => {
+        setConfirmLoading(true);
+        try {
+          await restoreMachine(machine.machine_uuid);
+          setNotification('กู้คืนเครื่องสำเร็จ');
+          await load();
+        } catch (err) {
+          setError(err.message || 'ไม่สามารถกู้คืนเครื่องได้');
+        } finally {
+          setConfirmLoading(false);
+          setConfirmAction(null);
+        }
+      },
+    });
   }
 
   return (
     <div className="min-h-screen cb-page-bg">
       <Navbar />
+      {confirmAction && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 backdrop-blur-sm">
+          <div className="w-full max-w-lg overflow-hidden rounded-3xl bg-white shadow-2xl">
+            <div className="p-6">
+              <h2 className="text-xl font-bold text-cb-ink">{confirmAction.title}</h2>
+              <p className="mt-3 whitespace-pre-line text-sm text-cb-ink-soft">{confirmAction.description}</p>
+            </div>
+            <div className="flex flex-col gap-3 border-t border-cb-secondary/10 bg-cb-bg-soft px-6 py-4 sm:flex-row">
+              <button
+                type="button"
+                onClick={() => setConfirmAction(null)}
+                disabled={confirmLoading}
+                className="flex-1 rounded-2xl border border-cb-secondary/70 bg-white px-4 py-3 text-sm font-semibold text-cb-ink hover:bg-cb-bg-soft transition"
+              >
+                ยกเลิก
+              </button>
+              <button
+                type="button"
+                onClick={confirmAction.execute}
+                disabled={confirmLoading}
+                className={`flex-1 rounded-2xl px-4 py-3 text-sm font-semibold text-white transition ${confirmAction.actionType === 'delete' ? 'bg-red-600 hover:bg-red-700' : 'bg-emerald-600 hover:bg-emerald-700'} disabled:opacity-50 disabled:cursor-not-allowed`}
+              >
+                {confirmLoading ? 'กำลังดำเนินการ...' : confirmAction.actionLabel}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
       <header className="border-b border-cb-secondary/60 bg-white/85 px-4 py-5 backdrop-blur sm:px-6">
         <div className="mx-auto flex max-w-7xl flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <div>
@@ -141,7 +211,12 @@ export default function MachineListPage() {
       </section>
 
       <main className="mx-auto max-w-7xl p-4 pb-24 sm:p-6 sm:pb-24">
-        {error && <div className="rounded-lg bg-red-50 p-4 text-sm text-red-700 ring-1 ring-red-200">{error}</div>}
+        {notification && (
+          <div className="mb-4 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-700 shadow-sm">
+            {notification}
+          </div>
+        )}
+        {error && <div className="mb-4 rounded-lg bg-red-50 p-4 text-sm text-red-700 ring-1 ring-red-200">{error}</div>}
         {loading && <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{Array.from({ length: 6 }).map((_, i) => <div key={i} className="h-64 animate-pulse rounded-lg bg-cb-secondary" />)}</div>}
         {!loading && !error && machines.length === 0 && <div className="rounded-lg border border-cb-secondary bg-white p-8 text-center text-cb-ink-soft">No machines found.</div>}
         {!loading && !error && machines.length > 0 && (
