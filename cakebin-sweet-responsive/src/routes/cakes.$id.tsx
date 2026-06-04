@@ -58,12 +58,20 @@ function CakeDetail() {
 
       <article className="px-4 sm:px-6 lg:px-10 pt-6 sm:pt-10">
         <div className="mx-auto max-w-7xl">
-          <Link
-            to="/cakes"
+          <button
+            type="button"
+            onClick={() => {
+              try {
+                if (window.history.length > 1) window.history.back();
+                else window.location.href = "/cakes";
+              } catch {
+                window.location.href = "/cakes";
+              }
+            }}
             className="inline-flex items-center gap-2 text-foreground/60 hover:text-accent font-semibold text-sm"
           >
             <ArrowLeft className="size-4" /> กลับไปเมนูทั้งหมด
-          </Link>
+          </button>
 
           <div className="mt-6 grid lg:grid-cols-2 gap-8 lg:gap-14">
             <motion.div initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} className="relative">

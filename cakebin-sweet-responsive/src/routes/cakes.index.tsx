@@ -52,10 +52,38 @@ function getVisiblePages(currentPage: number, totalPages: number) {
 }
 
 function CakesPage() {
-  const [q, setQ] = useState("");
-  const [search, setSearch] = useState("");
-  const [page, setPage] = useState(1);
-  const [sortKey, setSortKey] = useState<SortKey>("newest");
+  // Initialize input and filters from URL so returning restores state
+  const [q, setQ] = useState(() => {
+    try {
+      return new URLSearchParams(window.location.search).get("q") ?? "";
+    } catch {
+      return "";
+    }
+  });
+  const [search, setSearch] = useState(() => {
+    try {
+      return new URLSearchParams(window.location.search).get("q") ?? "";
+    } catch {
+      return "";
+    }
+  });
+  // Initialize page from URL `?page=` so returning from detail preserves pagination
+  const [page, setPage] = useState(() => {
+    try {
+      const p = Number(new URLSearchParams(window.location.search).get("page"));
+      return Number.isFinite(p) && p > 0 ? Math.max(1, Math.floor(p)) : 1;
+    } catch {
+      return 1;
+    }
+  });
+  const [sortKey, setSortKey] = useState<SortKey>(() => {
+    try {
+      const s = new URLSearchParams(window.location.search).get("sort");
+      return (s as SortKey) ?? "newest";
+    } catch {
+      return "newest";
+    }
+  });
   const sort = sortOptions[sortKey];
   const { cakes, meta, loading, error, reload } = useProducts({
     page,
@@ -75,6 +103,29 @@ function CakesPage() {
       setPage(meta.totalPages);
     }
   }, [meta?.totalPages, page]);
+
+  // Keep page, search and sort in the URL so navigation back/forward restores filters
+  useEffect(() => {
+    try {
+      const params = new URLSearchParams(window.location.search);
+      if (page <= 1) params.delete("page");
+      else params.set("page", String(page));
+
+      if (search && search.trim() !== "") params.set("q", search.trim());
+      else params.delete("q");
+
+      // Only persist sort when it's not the default to keep URLs clean
+      if (sortKey && sortKey !== "newest") params.set("sort", sortKey);
+      else params.delete("sort");
+
+      const searchStr = params.toString();
+      const newUrl = searchStr ? `${window.location.pathname}?${searchStr}` : window.location.pathname;
+      // Use replaceState so browser history isn't polluted when switching pages within list
+      window.history.replaceState(null, "", newUrl);
+    } catch {
+      // ignore URL sync errors
+    }
+  }, [page, search, sortKey]);
 
   const goToPage = (nextPage: number) => {
     setPage(Math.min(Math.max(nextPage, 1), totalPages));
