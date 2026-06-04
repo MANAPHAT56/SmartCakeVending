@@ -97,6 +97,7 @@ export async function handlePaymentIntentSucceeded(paymentIntent) {
         machine_id: machineId,
         slot_number: slotNumber,
       });
+      throw createError('Out of stock', 400, 'OUT_OF_STOCK');
     } else {
       await tx.slot.update({
         where: { id: slot.id },

@@ -45,13 +45,18 @@ export default function MachineDashboard({ embedded = false }) {
   const [confirmOpen, setConfirmOpen]       = useState(false);
   const [showStatusModal, setShowStatusModal] = useState(false);
   const [selectedNewStatus, setSelectedNewStatus] = useState(null);
+  const [refreshing, setRefreshing]           = useState(false);
 
   const [liveConnection, setLiveConnection] = useState(null);
   const [liveOperational, setLiveOperational] = useState(null);
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (isRefresh = false) => {
     try {
-      setLoading(true);
+      if (isRefresh) {
+        setRefreshing(true);
+      } else {
+        setLoading(true);
+      }
       setError(null);
       const result = await fetchMachineSlots(machineUuid);
       setData(result);
@@ -59,10 +64,11 @@ export default function MachineDashboard({ embedded = false }) {
       setError(err.message);
     } finally {
       setLoading(false);
+      setRefreshing(false);
     }
   }, [machineUuid]);
 
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => { load(false); }, [load]);
 
   useEffect(() => {
     setConfirmOpen(false);
@@ -99,7 +105,7 @@ export default function MachineDashboard({ embedded = false }) {
     try {
       setUpdatingStatus(true);
       await updateMachineStatusApi(machineUuid, selectedNewStatus);
-      await load();
+      await load(true);
     } catch (err) {
       alert(`เปลี่ยนสถานะไม่สำเร็จ: ${err.message}`);
     } finally {
@@ -149,6 +155,12 @@ export default function MachineDashboard({ embedded = false }) {
             <div>
               <h1 className="text-2xl font-bold text-cb-ink flex items-center gap-2 flex-wrap">
                 {data?.machine?.name ?? '—'}
+                {refreshing && (
+                  <svg className="h-4 w-4 animate-spin text-cb-ink-soft" fill="none" viewBox="0 0 24 24">
+                    <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                    <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z" />
+                  </svg>
+                )}
 
                 {data?.machine && (
                   <span className={`text-xs px-2 py-1 rounded-full border font-medium ${
@@ -268,7 +280,7 @@ export default function MachineDashboard({ embedded = false }) {
           {error && (
             <div className="rounded-lg bg-red-50 p-4 text-red-700">
               {error}
-              <button type="button" onClick={load} className="ml-3 underline">ลองใหม่</button>
+              <button type="button" onClick={() => load(false)} className="ml-3 underline">ลองใหม่</button>
             </div>
           )}
 
@@ -277,7 +289,7 @@ export default function MachineDashboard({ embedded = false }) {
               key={`slot-${selectedSlot.slot_number}-${selectedSlot.product?.id ?? 'empty'}`}
               machineUuid={machineUuid}
               slot={selectedSlot}
-              onSaved={load}
+              onSaved={() => load(true)}
             />
           )}
 

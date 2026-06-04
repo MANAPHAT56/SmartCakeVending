@@ -1,6 +1,6 @@
 
 // NotificationsPage.jsx
-import { useEffect, useState, useCallback } from 'react';
+import { useEffect, useState, useCallback, useRef } from 'react';
 import {
   fetchNotifications,
   markNotificationRead,
@@ -447,6 +447,8 @@ export default function NotificationsPage() {
   const [error, setError] = useState(null);
 
   const [page, setPage] = useState(1);
+  const [refreshing, setRefreshing] = useState(false);
+  const initialLoadDone = useRef(false);
 
   const [actionLoading, setActionLoading] = useState(false);
 
@@ -468,8 +470,12 @@ export default function NotificationsPage() {
 
   // ─────────────────────────────────────────────────────────
 
-  const load = useCallback(async () => {
-    setLoading(true);
+  const load = useCallback(async (isRefresh = false) => {
+    if (isRefresh) {
+      setRefreshing(true);
+    } else {
+      setLoading(true);
+    }
     setError(null);
 
     try {
@@ -505,12 +511,15 @@ export default function NotificationsPage() {
       }
     } finally {
       setLoading(false);
+      setRefreshing(false);
     }
   }, [filters, page]);
 
   useEffect(() => {
     const timer = setTimeout(() => {
-      load();
+      const isRefresh = initialLoadDone.current;
+      load(isRefresh);
+      initialLoadDone.current = true;
     }, 300);
 
     return () => clearTimeout(timer);
@@ -717,15 +726,23 @@ export default function NotificationsPage() {
           }}
         >
           <div>
-            <h1
-              style={{
-                fontSize: 24,
-                fontWeight: 700,
-                margin: 0,
-              }}
-            >
-              การแจ้งเตือน
-            </h1>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <h1
+                style={{
+                  fontSize: 24,
+                  fontWeight: 700,
+                  margin: 0,
+                }}
+              >
+                การแจ้งเตือน
+              </h1>
+              {refreshing && (
+                <svg className="h-5 w-5 animate-spin text-cb-ink-soft" fill="none" viewBox="0 0 24 24">
+                  <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                  <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z" />
+                </svg>
+              )}
+            </div>
 
             <p
               style={{

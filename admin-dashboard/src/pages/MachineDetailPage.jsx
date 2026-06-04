@@ -68,10 +68,10 @@ export default function MachineDetailPage() {
   }, [activeTab, machineUuid]);
 
   useMachineStream(machineUuid, (event) => {
-    if (event.type !== 'machine_status' && event.type !== 'connection_status') return;
+    if (event.type !== 'machine_status' && event.type !== 'connection_status' && event.type !== 'telemetry_update') return;
     setMachine((prev) => {
       if (!prev) return prev;
-      return {
+      const updated = {
         ...prev,
         connection_status: event.connectionStatus ?? prev.connection_status,
         connectionStatus: event.connectionStatus ?? prev.connectionStatus,
@@ -80,6 +80,21 @@ export default function MachineDetailPage() {
         last_seen_at: event.lastSeenAt ?? event.last_seen_at ?? prev.last_seen_at,
         lastSeenAt: event.lastSeenAt ?? event.last_seen_at ?? prev.lastSeenAt,
       };
+
+      if (event.telemetry) {
+        updated.telemetry = {
+          ...(prev.telemetry || {}),
+          ...event.telemetry,
+          firmware_version: event.telemetry.firmwareVersion ?? event.telemetry.firmware_version ?? prev.telemetry?.firmware_version,
+          hardware_version: event.telemetry.hardwareVersion ?? event.telemetry.hardware_version ?? prev.telemetry?.hardware_version,
+          restart_count: event.telemetry.restartCount ?? event.telemetry.restart_count ?? prev.telemetry?.restart_count,
+          free_heap: event.telemetry.freeHeap ?? event.telemetry.free_heap ?? prev.telemetry?.free_heap,
+          uptime_seconds: event.telemetry.uptimeSeconds ?? event.telemetry.uptime_seconds ?? prev.telemetry?.uptime_seconds,
+          signal_type: event.telemetry.signalType ?? event.telemetry.signal_type ?? prev.telemetry?.signal_type,
+        };
+      }
+
+      return updated;
     });
   });
 

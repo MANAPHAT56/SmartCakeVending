@@ -319,10 +319,16 @@ export default function ProductDashboard() {
   const [sortBy,        setSortBy]        = useState('created_at');
   const [sortOrder,     setSortOrder]     = useState('desc');
   const [modal,         setModal]         = useState(null); // null | 'create' | product-object
+  const [refreshing,    setRefreshing]    = useState(false);
+  const initialLoadDone = useRef(false);
 
-  const loadProducts = async (currentPage, searchQuery, includeDeleted, sort, order) => {
+  const loadProducts = async (currentPage, searchQuery, includeDeleted, sort, order, isRefresh = false) => {
     try {
-      setLoading(true);
+      if (isRefresh) {
+        setRefreshing(true);
+      } else {
+        setLoading(true);
+      }
       setError(null);
       const result = await fetchProducts(currentPage, 12, searchQuery, includeDeleted, {
         sortBy: sort,
@@ -334,18 +340,23 @@ export default function ProductDashboard() {
       setError(err.message || 'เกิดข้อผิดพลาดในการโหลดข้อมูลสินค้า');
     } finally {
       setLoading(false);
+      setRefreshing(false);
     }
   };
 
   // โหลดเมื่อ page หรือ showDeleted เปลี่ยน
   useEffect(() => {
-    loadProducts(page, search, showDeleted, sortBy, sortOrder);
+    const isRefresh = initialLoadDone.current;
+    loadProducts(page, search, showDeleted, sortBy, sortOrder, isRefresh);
+    initialLoadDone.current = true;
   }, [page, showDeleted, sortBy, sortOrder]);
 
   useEffect(() => {
     const timer = setTimeout(() => {
       setPage(1);
-      loadProducts(1, search, showDeleted, sortBy, sortOrder);
+      const isRefresh = initialLoadDone.current;
+      loadProducts(1, search, showDeleted, sortBy, sortOrder, isRefresh);
+      initialLoadDone.current = true;
     }, 500);
     return () => clearTimeout(timer);
   }, [search]);
@@ -367,7 +378,7 @@ export default function ProductDashboard() {
         try {
           await deleteProduct(id);
           setNotification('ลบสินค้าเรียบร้อยแล้ว');
-          loadProducts(page, search, showDeleted, sortBy, sortOrder);
+          loadProducts(page, search, showDeleted, sortBy, sortOrder, true);
         } catch (err) {
           setError('ลบสินค้าไม่สำเร็จ: ' + err.message);
         } finally {
@@ -389,7 +400,7 @@ export default function ProductDashboard() {
         try {
           await restoreProduct(id);
           setNotification('กู้คืนสินค้าสำเร็จ');
-          loadProducts(page, search, showDeleted, sortBy, sortOrder);
+          loadProducts(page, search, showDeleted, sortBy, sortOrder, true);
         } catch (err) {
           setError('กู้คืนสินค้าไม่สำเร็จ: ' + err.message);
         } finally {
@@ -402,7 +413,7 @@ export default function ProductDashboard() {
 
   const handleModalSaved = () => {
     setModal(null);
-    loadProducts(page, search, showDeleted, sortBy, sortOrder);
+    loadProducts(page, search, showDeleted, sortBy, sortOrder, true);
   };
 
   const confirmButtonLabel = confirmAction?.type === 'delete' ? 'ลบสินค้า' : 'กู้คืนสินค้า';
@@ -457,7 +468,15 @@ export default function ProductDashboard() {
         {/* Header */}
         <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <h1 className="text-xl font-bold text-cb-ink">คลังสินค้า</h1>
+            <div className="flex items-center gap-3">
+              <h1 className="text-xl font-bold text-cb-ink">คลังสินค้า</h1>
+              {refreshing && (
+                <svg className="h-4 w-4 animate-spin text-cb-ink-soft" fill="none" viewBox="0 0 24 24">
+                  <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                  <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z" />
+                </svg>
+              )}
+            </div>
             <p className="text-xs text-cb-ink-faint mt-0.5">
               {meta.total > 0 ? `${meta.total} รายการ` : 'จัดการสินค้าสำหรับตู้เวนดิ้ง'}
             </p>

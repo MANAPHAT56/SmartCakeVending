@@ -1,11 +1,91 @@
-import { useCallback, useEffect, useState } from 'react';
-import { Plus, Search } from 'lucide-react';
+import { useCallback, useEffect, useState, useRef } from 'react';
+import { Plus, Search, Loader2 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { deleteMachine, fetchMachines, restoreMachine } from '../api/adminApi';
 import { useAdminStream } from '../hooks/useAdminStream';
 import Navbar from '../components/Navbar';
 import MachineCard from '../components/machines/MachineCard';
 import { sseMachineKey } from '../utils/machineRef';
+
+const THAI_PROVINCES = [
+  'กรุงเทพมหานคร',
+  'กระบี่',
+  'กาญจนบุรี',
+  'กาฬสินธุ์',
+  'กำแพงเพชร',
+  'ขอนแก่น',
+  'จันทบุรี',
+  'ฉะเชิงเทรา',
+  'ชลบุรี',
+  'ชัยนาท',
+  'ชัยภูมิ',
+  'ชุมพร',
+  'เชียงราย',
+  'เชียงใหม่',
+  'ตรัง',
+  'ตราด',
+  'ตาก',
+  'นครนายก',
+  'นครปฐม',
+  'นครพนม',
+  'นครราชสีมา',
+  'นครศรีธรรมราช',
+  'นครสวรรค์',
+  'นนทบุรี',
+  'นราธิวาส',
+  'น่าน',
+  'บึงกาฬ',
+  'บุรีรัมย์',
+  'ปทุมธานี',
+  'ประจวบคีรีขันธ์',
+  'ปราจีนบุรี',
+  'ปัตตานี',
+  'พระนครศรีอยุธยา',
+  'พังงา',
+  'พัทลุง',
+  'พิจิตร',
+  'พิษณุโลก',
+  'เพชรบุรี',
+  'เพชรบูรณ์',
+  'แพร่',
+  'พะเยา',
+  'ภูเก็ต',
+  'มหาสารคาม',
+  'มุกดาหาร',
+  'แม่ฮ่องสอน',
+  'ยะลา',
+  'ยโสธร',
+  'ร้อยเอ็ด',
+  'ระนอง',
+  'ระยอง',
+  'ราชบุรี',
+  'ลพบุรี',
+  'ลำปาง',
+  'ลำพูน',
+  'เลย',
+  'ศรีสะเกษ',
+  'สกลนคร',
+  'สงขลา',
+  'สตูล',
+  'สมุทรปราการ',
+  'สมุทรสงคราม',
+  'สมุทรสาคร',
+  'สระแก้ว',
+  'สระบุรี',
+  'สิงห์บุรี',
+  'สุโขทัย',
+  'สุพรรณบุรี',
+  'สุราษฎร์ธานี',
+  'สุรินทร์',
+  'หนองคาย',
+  'หนองบัวลำภู',
+  'อ่างทอง',
+  'อำนาจเจริญ',
+  'อุดรธานี',
+  'อุตรดิตถ์',
+  'อุทัยธานี',
+  'อุบลราชธานี',
+];
 
 const DEFAULT_FILTERS = {
   search: '',
@@ -30,10 +110,16 @@ export default function MachineListPage() {
   const [confirmAction, setConfirmAction] = useState(null);
   const [confirmLoading, setConfirmLoading] = useState(false);
   const [liveStatus, setLiveStatus] = useState({});
+  const [refreshing, setRefreshing] = useState(false);
+  const initialLoadDone = useRef(false);
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (isRefresh = false) => {
     try {
-      setLoading(true);
+      if (isRefresh) {
+        setRefreshing(true);
+      } else {
+        setLoading(true);
+      }
       setError(null);
       const result = await fetchMachines({
         page,
@@ -52,10 +138,15 @@ export default function MachineListPage() {
       setError(err.message);
     } finally {
       setLoading(false);
+      setRefreshing(false);
     }
   }, [filters, page, limit]);
 
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    const isRefresh = initialLoadDone.current;
+    load(isRefresh);
+    initialLoadDone.current = true;
+  }, [load]);
 
   useEffect(() => {
     if (!notification) return undefined;
@@ -94,7 +185,7 @@ export default function MachineListPage() {
         try {
           await deleteMachine(machine.machine_uuid);
           setNotification('ลบเครื่องสำเร็จ');
-          await load();
+          await load(true);
         } catch (err) {
           setError(err.message || 'ไม่สามารถลบเครื่องได้');
         } finally {
@@ -116,7 +207,7 @@ export default function MachineListPage() {
         try {
           await restoreMachine(machine.machine_uuid);
           setNotification('กู้คืนเครื่องสำเร็จ');
-          await load();
+          await load(true);
         } catch (err) {
           setError(err.message || 'ไม่สามารถกู้คืนเครื่องได้');
         } finally {
@@ -161,7 +252,10 @@ export default function MachineListPage() {
       <header className="border-b border-cb-secondary/60 bg-white/85 px-4 py-5 backdrop-blur sm:px-6">
         <div className="mx-auto flex max-w-7xl flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <div>
-            <h1 className="text-2xl font-bold text-cb-ink">Machine Management</h1>
+            <div className="flex items-center gap-3">
+              <h1 className="text-2xl font-bold text-cb-ink">Machine Management</h1>
+              {refreshing && <Loader2 className="h-5 w-5 animate-spin text-cb-ink-soft" />}
+            </div>
             <p className="text-sm text-cb-ink-soft">{pagination.total} machines</p>
           </div>
           <button type="button" onClick={() => navigate('/machines/new')} className="inline-flex items-center justify-center gap-2 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700">
@@ -177,7 +271,14 @@ export default function MachineListPage() {
             <Search className="pointer-events-none absolute left-3 top-2.5 text-cb-ink-faint" size={16} />
             <input value={filters.search} onChange={(e) => updateFilter('search', e.target.value)} placeholder="Search name, location, province, firmware, carrier" className="w-full rounded-lg border-2 border-cb-secondary py-2 pl-9 pr-3 text-sm" />
           </label>
-          <input value={filters.province} onChange={(e) => updateFilter('province', e.target.value)} placeholder="Province" className="rounded-lg border-2 border-cb-secondary px-3 py-2 text-sm" />
+          <select value={filters.province} onChange={(e) => updateFilter('province', e.target.value)} className="rounded-lg border-2 border-cb-secondary bg-white px-3 py-2 text-sm">
+            <option value="">All provinces</option>
+            {THAI_PROVINCES.map((province) => (
+              <option key={province} value={province}>
+                {province}
+              </option>
+            ))}
+          </select>
           <select value={filters.status} onChange={(e) => updateFilter('status', e.target.value)} className="rounded-lg border-2 border-cb-secondary bg-white px-3 py-2 text-sm">
             <option value="">All service</option>
             <option value="ACTIVE">ACTIVE</option>

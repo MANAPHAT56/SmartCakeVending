@@ -1,10 +1,11 @@
+import { memo } from "react";
 import { motion } from "framer-motion";
 import type { KioskProduct } from "@/types/kiosk";
 import { ProductImage } from "./ProductImage";
 
 type Props = { product: KioskProduct; onSelect: (p: KioskProduct) => void; index: number };
 
-export function ProductCard({ product, onSelect, index }: Props) {
+export const ProductCard = memo(function ProductCard({ product, onSelect, index }: Props) {
   const disabled = !product.available;
   return (
     <motion.button
@@ -55,4 +56,4 @@ export function ProductCard({ product, onSelect, index }: Props) {
       </div>
     </motion.button>
   );
-}
+});
