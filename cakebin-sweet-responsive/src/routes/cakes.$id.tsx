@@ -28,7 +28,7 @@ export const Route = createFileRoute("/cakes/$id")({
           { title: `${loaderData.cake.name} — Cake Bin` },
           { name: "description", content: loaderData.cake.description || loaderData.cake.tagline },
           { property: "og:title", content: `${loaderData.cake.name} — Cake Bin` },
-          // { property: "og:description", content: loaderData.cake.description || loaderData.cake.tagline },
+          { property: "og:description", content: loaderData.cake.description || loaderData.cake.tagline },
         ]
       : [],
   }), 
@@ -74,7 +74,7 @@ function CakeDetail() {
 
             <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.1 }}>
               <h1 className="font-display font-bold text-4xl sm:text-5xl lg:text-6xl text-balance">{cake.name}</h1>
-              <p className="mt-2 text-lg text-foreground/70">{cake.tagline}</p>
+              {/* <p className="mt-2 text-lg text-foreground/70">{cake.tagline}</p> */}
 
               <p className="mt-5 font-display font-bold text-3xl sm:text-4xl text-accent">฿{cake.price}</p>
 

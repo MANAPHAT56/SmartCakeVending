@@ -22,11 +22,7 @@ export const ProductCard = memo(function ProductCard({ product, onSelect, index 
       <span className="absolute left-3 top-3 z-10 rounded-full bg-card/90 px-3 py-1 text-xs font-bold text-foreground shadow-md">
         #{product.slotNumber}
       </span>
-      {product.available && product.stockQuantity <= 2 && (
-        <span className="absolute right-3 top-3 z-10 rounded-full bg-accent px-3 py-1 text-xs font-bold text-accent-foreground shadow-md">
-          Low stock
-        </span>
-      )}
+      {/* Low stock badge removed per request */}
       {disabled && (
         <span className="absolute right-3 top-3 z-10 rounded-full bg-destructive px-3 py-1 text-xs font-bold text-destructive-foreground">
           Sold out
