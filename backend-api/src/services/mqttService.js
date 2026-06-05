@@ -40,7 +40,7 @@ function buildConnectOptions() {
   const options = {
     clientId:
       process.env.MQTT_CLIENT_ID ??
-      'vending-backend-api',
+      'vending-backend-api-development',
 
     clean: true,
 

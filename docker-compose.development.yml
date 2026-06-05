@@ -89,7 +89,7 @@ services:
       - ./sweet-moment-kiosk/.env.example
     environment:
       VITE_PROXY_API_TARGET: http://backend:3000
-      VITE_MACHINE_UUID: ${VITE_MACHINE_UUID:-e61fbe0f-5e30-11f1-8582-2607e299e739}
+      VITE_MACHINE_UUID: ${VITE_MACHINE_UUID:-7ca902e7-e6bd-4858-bd63-f77186c433f7}
     ports:
       - "${KIOSK_PORT:-5173}:5173"
     volumes:

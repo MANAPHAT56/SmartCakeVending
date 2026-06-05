@@ -504,7 +504,9 @@ export default function TransactionsPage() {
 
             {/* Pagination */}
             {pagination && pagination.total_pages > 1 && (
-              <Pagination pagination={pagination} onPageChange={setPage} />
+              <div className="pb-20">
+                <Pagination pagination={pagination} onPageChange={setPage} />
+              </div>
             )}
           </>
         )}

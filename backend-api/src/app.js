@@ -13,14 +13,20 @@ const allowedOrigins = process.env.CORS_ORIGIN ? process.env.CORS_ORIGIN.split('
 // 2. แก้ไข CORS ให้รองรับการรับ-ส่ง Cookie (Credentials)
 app.use(cors({
   origin: function (origin, callback) {
-    // อนุญาตถ้า origin นั้นอยู่ในลิสต์ หรือถ้าเป็น request ภายใน (ไม่มี origin) ให้ผ่าน
     if (!origin || allowedOrigins.indexOf(origin) !== -1) {
       callback(null, true);
     } else {
       callback(new Error('Not allowed by CORS'));
     }
   },
-  methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
+  methods: [
+    'GET',
+    'POST',
+    'PUT',
+    'PATCH',
+    'DELETE',
+    'OPTIONS'
+  ],
   credentials: true
 }));
 

@@ -1,18 +1,18 @@
-import { useMemo, useState } from "react";
+import { useMemo, useState, useEffect } from "react";
 import { Loader2, RefreshCw } from "lucide-react";
 import { HeroBanner } from "./HeroBanner";
 import { FloatingDecorations } from "./FloatingDecorations";
 import { ProductGrid } from "./ProductGrid";
 import { ProductDetailModal } from "./ProductDetailModal";
 import { QrPaymentModal } from "./QrPaymentModal";
+import { RegisterKioskPage } from "./RegisterKioskPage";
 import type { KioskProduct } from "@/types/kiosk";
 import { useMachineSlots } from "@/hooks/useMachineSlots";
 import { usePaymentFlow } from "@/hooks/usePaymentFlow";
 import { slotsToKioskProducts } from "@/lib/slots";
+import { getMachineId } from "@/lib/device";
 
-const machineUuid = (import.meta.env.VITE_MACHINE_UUID ?? "").trim();
-
-export function HomePage() {
+function KioskMain({ machineUuid }: { machineUuid: string }) {
   const [selected, setSelected] = useState<KioskProduct | null>(null);
   const { data, loading, error, reload } = useMachineSlots(machineUuid);
   const pay = usePaymentFlow(machineUuid);
@@ -21,19 +21,6 @@ export function HomePage() {
     () => (data ? slotsToKioskProducts(data.slots) : []),
     [data],
   );
-
-  if (!machineUuid) {
-    return (
-      <main className="grid h-screen place-items-center p-8 text-center">
-        <p className="text-lg font-semibold text-destructive">
-          ไม่ได้ตั้งค่า VITE_MACHINE_UUID สำหรับตู้นี้
-        </p>
-        <p className="mt-2 text-sm text-muted-foreground">
-          คัดลอก machine_uuid จากระบบ admin ใส่ในไฟล์ .env
-        </p>
-      </main>
-    );
-  }
 
   return (
     <main className="kiosk-safe-bottom relative flex h-screen w-screen flex-col overflow-hidden">
@@ -89,4 +76,32 @@ export function HomePage() {
       />
     </main>
   );
+}
+
+export function HomePage() {
+  const [machineId, setMachineIdState] = useState<string | null>(null);
+  const [isInitializing, setIsInitializing] = useState(true);
+
+  useEffect(() => {
+    // Check for registered machine on mount
+    const savedId = getMachineId();
+    if (savedId) {
+      setMachineIdState(savedId);
+    }
+    setIsInitializing(false);
+  }, []);
+
+  if (isInitializing) {
+    return (
+      <div className="flex h-screen w-screen items-center justify-center bg-background">
+        <Loader2 className="h-10 w-10 animate-spin text-primary" />
+      </div>
+    );
+  }
+
+  if (!machineId) {
+    return <RegisterKioskPage onSuccess={setMachineIdState} />;
+  }
+
+  return <KioskMain machineUuid={machineId} />;
 }
