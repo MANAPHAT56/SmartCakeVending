@@ -1,5 +1,4 @@
-const IMAGE_URL_BASE = process.env.IMAGE_URL_BASE
-  || process.env.AWS_S3_PUBLIC_URL_BASE
+const IMAGE_URL_BASE =  process.env.AWS_S3_PUBLIC_URL_BASE
   || 'https://images.banklongcake.co';
 
 function normalizeImageKey(imageUrlOrKey) {
@@ -18,12 +17,14 @@ function normalizeImageKey(imageUrlOrKey) {
     }
   }
 
-  if (/^[^/]+\//.test(trimmed) && trimmed.includes('.')) {
+  const firstSegment = trimmed.split('/')[0];
+  const looksLikeHost = firstSegment.includes('.') && trimmed.includes('/');
+  if (looksLikeHost) {
     try {
       const corrected = trimmed.startsWith('http') ? trimmed : `https://${trimmed}`;
       const url = new URL(corrected);
       return url.pathname.replace(/^\//, '');
-    } catch (_) {
+    } catch (error) {
       return trimmed.replace(/^\//, '');
     }
   }
@@ -42,11 +43,13 @@ function buildPublicImageUrl(imageKeyOrUrl) {
     return trimmed;
   }
 
-  if (/^[^/]+\//.test(trimmed) && trimmed.includes('.')) {
+  const firstSegment = trimmed.split('/')[0];
+  const looksLikeHost = firstSegment.includes('.') && trimmed.includes('/');
+  if (looksLikeHost) {
     try {
       const url = new URL(trimmed.startsWith('http') ? trimmed : `https://${trimmed}`);
       return url.toString();
-    } catch (_) {
+    } catch (error) {
       return `${IMAGE_URL_BASE.replace(/\/$/, '')}/${trimmed.replace(/^\//, '')}`;
     }
   }
