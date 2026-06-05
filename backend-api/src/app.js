@@ -9,11 +9,19 @@ import { errorHandler, notFoundHandler } from './middleware/errorHandler.js';
 const app = express();
 
 app.set('trust proxy', true);
-
+const allowedOrigins = process.env.CORS_ORIGIN ? process.env.CORS_ORIGIN.split(',') : [];
 // 2. แก้ไข CORS ให้รองรับการรับ-ส่ง Cookie (Credentials)
 app.use(cors({
-  origin: process.env.FRONTEND_URL ?? 'http://localhost:5174', // ระบุ URL ของ Frontend (ห้ามใส่ '*')
-  credentials: true // อนุญาตให้ยิงขอ/รับ Cookie ข้ามโดเมนได้
+  origin: function (origin, callback) {
+    // อนุญาตถ้า origin นั้นอยู่ในลิสต์ หรือถ้าเป็น request ภายใน (ไม่มี origin) ให้ผ่าน
+    if (!origin || allowedOrigins.indexOf(origin) !== -1) {
+      callback(null, true);
+    } else {
+      callback(new Error('Not allowed by CORS'));
+    }
+  },
+  methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
+  credentials: true
 }));
 
 app.use(accessLogMiddleware);
