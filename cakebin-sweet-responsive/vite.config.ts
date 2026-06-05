@@ -5,6 +5,7 @@ import tailwindcss from '@tailwindcss/vite' // 👈 1. เพิ่มตัว�
 import { tanstackRouter } from '@tanstack/router-plugin/vite' // 👈 2. เพิ่มตัวจัดการเส้นทางของ TanStack เข้ามา
 
 export default defineConfig({
+  base: process.env.VITE_BASE_PATH || '/',
   plugins: [
     tanstackRouter(), // 💡 ต้องวางไว้ก่อน react() เพื่อให้ระบบสร้างไฟล์ route อัตโนมัติได้ถูกต้อง
     react(), 
