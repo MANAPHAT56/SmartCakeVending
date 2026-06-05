@@ -433,10 +433,8 @@ export default function AuthSystem() {
     setLoading(p => ({ ...p, login: true }));
     clearAlerts();
     try {
-      const res = await fetch('/api/auth/login', {
+      const res = await apiFetch('/api/auth/login', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        credentials: 'include',
         body: JSON.stringify(loginForm),
       });
       const data = await res.json();

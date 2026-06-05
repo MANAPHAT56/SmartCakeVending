@@ -6,6 +6,7 @@ import { Cake } from 'lucide-react';
 import { triggerGlobalStopWatching } from './NotifContext';
 
 const AuthContext = createContext();
+const API_BASE = import.meta.env.VITE_API_BASE_URL ?? '';
 
 // ── Global logout callback (ให้ apiClient เรียกได้) ──────
 let _globalLogout = null;
@@ -20,14 +21,14 @@ export const AuthProvider = ({ children }) => {
   const logout = useCallback(async () => {
     try {
       triggerGlobalStopWatching();
-      await fetch('/api/auth/logout', { method: 'POST', credentials: 'include' });
+      await fetch(`${API_BASE}/api/auth/logout`, { method: 'POST', credentials: 'include' });
     } catch (_) { /* no-op */ }
     setUser(null);
     navigate('/login', { replace: true });
   }, [navigate]);
 
   useEffect(() => {
-    fetch('/api/auth/verify', { credentials: 'include' })
+    fetch(`${API_BASE}/api/auth/verify`, { credentials: 'include' })
       .then(res => {
         if (res.status === 401) throw new Error('NOT_LOGGED_IN');
         if (!res.ok)            throw new Error('VERIFY_FAILED');
