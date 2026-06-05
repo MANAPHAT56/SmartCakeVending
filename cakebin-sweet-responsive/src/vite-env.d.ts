@@ -5,7 +5,7 @@ interface ImportMetaEnv {
   readonly VITE_REFRESH_MS: string;
   readonly VITE_PROXY_API_TARGET: string;
   readonly VITE_CONTACT_FACEBOOK_URL: string;
-  readonly VITE_CONTACT_LINE_URL: string;
+  readonly VITE_CONTACT_PHONE: string;
 }
 
 interface ImportMeta {

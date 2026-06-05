@@ -1,8 +1,12 @@
 import { Link } from "@tanstack/react-router";
-import { Instagram, Facebook, Twitter, Heart } from "lucide-react";
+import { Facebook, Phone, Heart } from "lucide-react";
 import mascot from "@/assets/mascot.png";
 
 export function SiteFooter() {
+  // ดึงค่าจาก Environment Variables
+  const facebookUrl = import.meta.env.VITE_CONTACT_FACEBOOK_URL || "#";
+  const phoneNumber = import.meta.env.VITE_CONTACT_PHONE || "";
+
   return (
     <footer className="mt-24 bg-gradient-to-b from-transparent to-secondary/60 border-t border-secondary/60">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-10 py-14 grid gap-10 md:grid-cols-4">
@@ -16,19 +20,31 @@ export function SiteFooter() {
           <p className="mt-4 max-w-sm text-foreground/70">
             เค้กสดใหม่ทุกวัน ตลอด 24 ชั่วโมง จากครัวของเราสู่ตู้ บ้านกล่องเค้ก ใกล้บ้านคุณ
           </p>
+          
+          {/* โซเชียลและช่องทางการติดต่อ */}
           <div className="mt-5 flex gap-2">
-            {[Instagram, Facebook, Twitter].map((Icon, i) => (
+            <a
+              href={facebookUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label="Facebook"
+              className="size-11 grid place-items-center rounded-full bg-card shadow-card text-accent hover:scale-110 transition-transform"
+            >
+              <Facebook className="size-5" />
+            </a>
+            
+            {phoneNumber && (
               <a
-                key={i}
-                href="#"
-                aria-label="โซเชียลมีเดีย"
+                href={`tel:${phoneNumber}`}
+                aria-label="โทรศัพท์"
                 className="size-11 grid place-items-center rounded-full bg-card shadow-card text-accent hover:scale-110 transition-transform"
               >
-                <Icon className="size-5" />
+                <Phone className="size-5" />
               </a>
-            ))}
+            )}
           </div>
         </div>
+        
         <div>
           <h4 className="font-display font-bold mb-3">เมนู</h4>
           <ul className="space-y-2 text-foreground/70">
@@ -49,6 +65,7 @@ export function SiteFooter() {
             </li>
           </ul>
         </div>
+        
         <div>
           <h4 className="font-display font-bold mb-3">แบรนด์</h4>
           <ul className="space-y-2 text-foreground/70">
@@ -70,6 +87,7 @@ export function SiteFooter() {
           </ul>
         </div>
       </div>
+      
       <div className="border-t border-secondary/60">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-10 py-5 text-sm text-foreground/60 flex flex-wrap gap-2 justify-between items-center">
           <p>© {new Date().getFullYear()} บ้านกล่องเค้ก สงวนลิขสิทธิ์</p>

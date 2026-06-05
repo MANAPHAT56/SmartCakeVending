@@ -107,7 +107,7 @@ services:
       VITE_PROXY_API_TARGET: http://backend:3000
       VITE_MACHINE_ID: ${VITE_MACHINE_ID:-1}
       VITE_CONTACT_FACEBOOK_URL: https://web.facebook.com/idline0934251247
-      VITE_CONTACT_LINE_URL: https://lin.ee/p5gczij
+      VITE_CONTACT_PHONE: 0934251247
     ports:
       - "${CUSTOMER_PORT:-5175}:5173"
     volumes:
