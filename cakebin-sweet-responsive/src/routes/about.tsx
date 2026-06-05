@@ -8,13 +8,13 @@ import mascot from "@/assets/mascot.png";
 export const Route = createFileRoute("/about")({
   head: () => ({
     meta: [
-      { title: "เรื่องราวของเรา — Cake Bin" },
+      { title: "เรื่องราวของเรา — บ้านกล่องเค้ก" },
       {
         name: "description",
-        content: "จากตู้สีชมพูตู้เดียว สู่เครือข่าย Cake Bin ทั่วกรุงเทพฯ เบเกอรีสดใหม่ 24 ชม.",
+        content: "จากตู้สีชมพูตู้เดียว สู่เครือข่าย บ้านกล่องเค้ก ทั่วกรุงเทพฯ เบเกอรีสดใหม่ 24 ชม.",
       },
-      { property: "og:title", content: "เรื่องราวของเรา — Cake Bin" },
-      { property: "og:description", content: "จากตู้สีชมพูตู้เดียว สู่เครือข่าย Cake Bin" },
+      { property: "og:title", content: "เรื่องราวของเรา — บ้านกล่องเค้ก" },
+      { property: "og:description", content: "จากตู้สีชมพูตู้เดียว สู่เครือข่าย บ้านกล่องเค้ก" },
     ],
   }),
   component: AboutPage,
@@ -35,7 +35,7 @@ function AboutPage() {
         <div className="mx-auto max-w-5xl text-center">
           <motion.img
             src={mascot}
-            alt="มาสคอต Cake Bin"
+            alt="มาสคอต บ้านกล่องเค้ก"
             width={240}
             height={240}
             className="mx-auto size-40 sm:size-56"
@@ -72,7 +72,7 @@ function AboutPage() {
 
         <div className="mx-auto max-w-3xl mt-20 bg-gradient-pink rounded-3xl p-10 text-center text-primary-foreground shadow-bubble">
           <h2 className="font-display font-bold text-3xl sm:text-4xl">มาทักทายกัน 🍓</h2>
-          <p className="mt-3 max-w-xl mx-auto">หาตู้ Cake Bin ใกล้บ้าน แล้วพบมาสคอตของเราตัวจริง</p>
+          <p className="mt-3 max-w-xl mx-auto">หาตู้ บ้านกล่องเค้ก ใกล้บ้าน แล้วพบมาสคอตของเราตัวจริง</p>
           <Link to="/locations" className="bubble-btn-soft mt-6">
             ค้นหาตู้
           </Link>

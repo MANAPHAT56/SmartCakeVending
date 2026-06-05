@@ -89,12 +89,12 @@ const THAI_PROVINCES = [
 export const Route = createFileRoute("/locations/")({
   head: () => ({
     meta: [
-      { title: "ค้นหาตู้ Cake Bin — จุดตั้งตู้" },
+      { title: "ค้นหาตู้ บ้านกล่องเค้ก — จุดตั้งตู้" },
       {
         name: "description",
-        content: "ค้นหาตู้ Cake Bin ตามชื่อ สถานที่ จังหวัด และสถานะออนไลน์ ก่อนเดินทางไปซื้อ",
+        content: "ค้นหาตู้ บ้านกล่องเค้ก ตามชื่อ สถานที่ จังหวัด และสถานะออนไลน์ ก่อนเดินทางไปซื้อ",
       },
-      { property: "og:title", content: "ค้นหาตู้ Cake Bin" },
+      { property: "og:title", content: "ค้นหาตู้ บ้านกล่องเค้ก" },
       { property: "og:description", content: "ดูตู้ทั้งหมด ค้นหาตามจังหวัด และเช็กสต็อกสินค้าในแต่ละตู้" },
     ],
   }),

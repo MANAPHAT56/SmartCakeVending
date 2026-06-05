@@ -25,9 +25,9 @@ export const Route = createFileRoute("/cakes/$id")({
   head: ({ loaderData }) => ({
     meta: loaderData
       ? [
-          { title: `${loaderData.cake.name} — Cake Bin` },
+          { title: `${loaderData.cake.name} — บ้านกล่องเค้ก` },
           { name: "description", content: loaderData.cake.description || loaderData.cake.tagline },
-          { property: "og:title", content: `${loaderData.cake.name} — Cake Bin` },
+          { property: "og:title", content: `${loaderData.cake.name} — บ้านกล่องเค้ก` },
           { property: "og:description", content: loaderData.cake.description || loaderData.cake.tagline },
         ]
       : [],

@@ -28,7 +28,7 @@ export function ProductImage({ src, alt, className, imageClassName }: Props) {
         aria-hidden={showImage && isLoaded}
       >
         <span className="rounded-full bg-card/75 px-3 py-1 text-xs font-bold text-muted-foreground shadow-sm">
-          Cake Bin
+          บ้านกล่องเค้ก
         </span>
         <span className="text-[11px] font-semibold text-muted-foreground/80">
           No image

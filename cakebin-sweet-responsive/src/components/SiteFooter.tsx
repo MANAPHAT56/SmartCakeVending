@@ -10,11 +10,11 @@ export function SiteFooter() {
           <div className="flex items-center gap-3">
             <img src={mascot} alt="" width={56} height={56} className="size-14" />
             <span className="font-display font-bold text-2xl">
-              Cake <span className="text-accent">Bin</span>
+              บ้านกล่อง<span className="text-accent">เค้ก</span>
             </span>
           </div>
           <p className="mt-4 max-w-sm text-foreground/70">
-            เค้กสดใหม่ทุกวัน ตลอด 24 ชั่วโมง จากครัวของเราสู่ตู้ Cake Bin ใกล้บ้านคุณ
+            เค้กสดใหม่ทุกวัน ตลอด 24 ชั่วโมง จากครัวของเราสู่ตู้ บ้านกล่องเค้ก ใกล้บ้านคุณ
           </p>
           <div className="mt-5 flex gap-2">
             {[Instagram, Facebook, Twitter].map((Icon, i) => (
@@ -72,7 +72,7 @@ export function SiteFooter() {
       </div>
       <div className="border-t border-secondary/60">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-10 py-5 text-sm text-foreground/60 flex flex-wrap gap-2 justify-between items-center">
-          <p>© {new Date().getFullYear()} Cake Bin สงวนลิขสิทธิ์</p>
+          <p>© {new Date().getFullYear()} บ้านกล่องเค้ก สงวนลิขสิทธิ์</p>
           <p className="inline-flex items-center gap-1">
             อบด้วย <Heart className="size-4 fill-accent text-accent" /> ที่กรุงเทพฯ
           </p>

@@ -81,7 +81,7 @@ function RootComponent() {
   return (
     <QueryClientProvider client={queryClient}>
       <main className="min-h-screen flex flex-col">
-        {/* หน้าเว็บย่อยๆ ทั้งหมดของ Cake Bin จะมาเรนเดอร์ลงตรงนี้ */}
+        {/* หน้าเว็บย่อยๆ ทั้งหมดของ บ้านกล่องเค้ก จะมาเรนเดอร์ลงตรงนี้ */}
         <Outlet />
       </main>
     </QueryClientProvider>

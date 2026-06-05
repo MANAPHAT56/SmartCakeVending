@@ -24,7 +24,7 @@ export function productToCake(product: ApiProduct): Cake {
     id: String(product.id),
     productId: product.id,
     name: product.name,
-    tagline: firstSentence(description) || "เบเกอรีพรีเมียมจาก Cake Bin",
+    tagline: firstSentence(description) || "เบเกอรีพรีเมียมจาก บ้านกล่องเค้ก",
     price: product.price,
     image: product.image_url?.trim() ?? "",
     description,

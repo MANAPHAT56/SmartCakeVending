@@ -65,7 +65,7 @@ export function HomePage() {
       </div>
 
       <footer className="relative z-10 shrink-0 px-8 pb-3 pt-2 text-center text-xs font-medium text-muted-foreground">
-        © Cake Bin · Tap a cake to view details · Need help? Press the assist button
+        © บ้านกล่องเค้ก · Tap a cake to view details · Need help? Press the assist button
       </footer>
 
       <ProductDetailModal

@@ -19,14 +19,14 @@ export function SiteHeader() {
         <Link to="/" className="flex items-center gap-2 group">
           <motion.img
             src={mascot}
-            alt="มาสคอต Cake Bin"
+            alt="มาสคอต บ้านกล่องเค้ก"
             width={48}
             height={48}
             className="size-10 sm:size-12 drop-shadow-[0_4px_10px_rgba(255,92,147,0.35)]"
             whileHover={{ rotate: [-5, 5, -5, 0], transition: { duration: 0.6 } }}
           />
           <span className="font-display font-bold text-xl sm:text-2xl tracking-tight">
-            Cake <span className="text-accent">Bin</span>
+            บ้านกล่อง<span className="text-accent">เค้ก</span>
           </span>
         </Link>
 

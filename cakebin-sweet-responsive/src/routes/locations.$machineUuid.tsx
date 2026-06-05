@@ -31,7 +31,7 @@ export const Route = createFileRoute("/locations/$machineUuid")({
   head: ({ loaderData }) => ({
     meta: loaderData
       ? [
-          { title: `${loaderData.slotsData.machine.name} — สต็อกตู้ Cake Bin` },
+          { title: `${loaderData.slotsData.machine.name} — สต็อกตู้ บ้านกล่องเค้ก` },
           {
             name: "description",
             content: `ดูสินค้าและสต็อกในตู้ ${loaderData.slotsData.machine.name} · ${loaderData.slotsData.machine.location}`,

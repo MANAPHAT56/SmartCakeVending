@@ -17,13 +17,13 @@ import {
 export const Route = createFileRoute("/cakes/")({
   head: () => ({
     meta: [
-      { title: "เค้กทั้งหมด — Cake Bin" },
+      { title: "เค้กทั้งหมด — บ้านกล่องเค้ก" },
       {
         name: "description",
-        content: "เลือกดูเมนูเค้กจาก Cake Bin อัปเดตจากระบบสินค้าจริง",
+        content: "เลือกดูเมนูเค้กจาก บ้านกล่องเค้ก อัปเดตจากระบบสินค้าจริง",
       },
-      { property: "og:title", content: "เค้กทั้งหมด — Cake Bin" },
-      { property: "og:description", content: "เมนูเค้ก Cake Bin" },
+      { property: "og:title", content: "เค้กทั้งหมด — บ้านกล่องเค้ก" },
+      { property: "og:description", content: "เมนูเค้ก บ้านกล่องเค้ก" },
     ],
   }),
   component: CakesPage,
@@ -141,7 +141,7 @@ function CakesPage() {
             <h1 className="mt-2 font-display font-bold text-4xl sm:text-5xl lg:text-6xl text-balance">
               เค้กทุกแบบ สดใหม่ทุกวัน
             </h1>
-            <p className="mt-3 text-foreground/70">ซื้อและชำระเงินได้ที่หน้าตู้ Cake Bin เท่านั้น</p>
+            <p className="mt-3 text-foreground/70">ซื้อและชำระเงินได้ที่หน้าตู้ บ้านกล่องเค้ก เท่านั้น</p>
           </motion.div>
 
           {error && (

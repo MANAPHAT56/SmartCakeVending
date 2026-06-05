@@ -65,7 +65,7 @@ export function BuyAtKioskDialog({
             className="bg-card rounded-3xl w-full max-w-md shadow-bubble border-4 border-secondary overflow-hidden"
           >
             <div className="flex items-center justify-between p-4 sm:p-5 border-b border-secondary/60">
-              <h3 className="font-display font-bold text-lg">ซื้อที่หน้าตู้ Cake Bin</h3>
+              <h3 className="font-display font-bold text-lg">ซื้อที่หน้าตู้ บ้านกล่องเค้ก</h3>
               <button
                 type="button"
                 onClick={onClose}
@@ -89,7 +89,7 @@ export function BuyAtKioskDialog({
 
               <p className="text-center text-foreground/80 leading-relaxed">
                 โปรด<strong className="text-foreground"> สแกนและชำระเงินที่หน้าตู้ </strong>
-                Cake Bin เท่านั้น
+                บ้านกล่องเค้ก เท่านั้น
                 <br />
                 <span className="text-sm text-foreground/60">เว็บไซต์นี้ใช้ดูเมนูและรายละเอียดสินค้า</span>
               </p>

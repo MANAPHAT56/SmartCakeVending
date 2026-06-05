@@ -14,12 +14,12 @@ import sticker from "@/assets/sticker-strawberry.png";
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "Cake Bin — เค้กสดใหม่ ตลอด 24 ชม." },
+      { title: "บ้านกล่องเค้ก — เค้กสดใหม่ ตลอด 24 ชม." },
       {
         name: "description",
         content: "ตู้เวนดิ้งเค้กพรีเมียมสไตล์คาวาอิ สต็อกอัปเดตจากระบบจริง เปิด 24 ชั่วโมง",
       },
-      { property: "og:title", content: "Cake Bin — เค้กสดใหม่ ตลอด 24 ชม." },
+      { property: "og:title", content: "บ้านกล่องเค้ก — เค้กสดใหม่ ตลอด 24 ชม." },
       { property: "og:description", content: "ตู้เวนดิ้งเค้กพรีเมียม สต็อกอัปเดตแบบเรียลไทม์" },
     ],
   }),

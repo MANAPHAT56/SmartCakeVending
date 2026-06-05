@@ -55,7 +55,7 @@ export function ProductDetailModal({ product, onClose, onBuy }: Props) {
             <div className="flex min-h-0 flex-col gap-4 p-7">
               <div className="min-h-0 flex-1 overflow-y-auto pr-2 scrollbar-hide">
                 <p className="text-sm font-semibold uppercase tracking-wider text-accent">
-                  Cake Bin · Premium
+                  บ้านกล่องเค้ก · Premium
                 </p>
                 <h2 className="mt-1 font-display text-3xl text-foreground">{product.name}</h2>
                 <div className="mt-3 flex items-baseline gap-2">

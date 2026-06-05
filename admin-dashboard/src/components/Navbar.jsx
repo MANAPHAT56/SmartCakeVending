@@ -64,9 +64,9 @@ function Brand() {
       >
         <Cake className="h-5 w-5 text-white" />
       </motion.div>
-      <div className="leading-tight">
+        <div className="leading-tight">
         <p className="font-display text-base font-extrabold text-cb-ink">
-          Cake <span className="cb-gradient-text">Bin</span>
+          บ้านกล่อง<span className="cb-gradient-text">เค้ก</span>
         </p>
         <p className="hidden text-[10px] font-semibold uppercase tracking-wider text-cb-ink-faint sm:block">
           Admin Studio
@@ -142,7 +142,7 @@ export default function Navbar() {
           <button
             onClick={() => navigate('/machines')}
             className="flex-shrink-0"
-            aria-label="Cake Bin Home"
+            aria-label="บ้านกล่องเค้ก Home"
           >
             <Brand />
           </button>
