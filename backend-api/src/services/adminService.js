@@ -6,7 +6,7 @@ import {
   MACHINE_SELECT_ADMIN,
 } from '../utils/resolveMachine.js';
 import { applyLatestTelemetry, getLatestTelemetry, getLatestTelemetryMap } from './telemetryService.js';
-import { logProductCreated } from '../utils/audit-log.js';
+import { buildPublicImageUrl, normalizeImageKey } from '../utils/imageUrl.js';
 const MACHINE_STATUSES = ['ACTIVE', 'INACTIVE', 'MAINTENANCE'];
 const CONNECTION_STATUSES = ['ONLINE', 'STALE', 'OFFLINE'];
 const OPERATIONAL_STATES = [
@@ -188,7 +188,7 @@ export async function getAdminMachineSlots(machineId) {
           id:          slot.product.id,
           name:        slot.product.name,
           price:       Number(slot.product.price),
-          image_url:   slot.product.imageUrl,
+          image_url:   buildPublicImageUrl(slot.product.imageUrl),
           description: slot.product.description,
         }
       : null;
@@ -247,7 +247,7 @@ export async function updateMachineSlot(machineId, slotNumber, payload, auditCon
           name:        name?.trim()       || undefined,
           price:       price !== undefined ? Number(price) : undefined,
           description: description?.trim() || undefined,
-          imageUrl:    image_url?.trim()   || undefined,
+          imageUrl:    normalizeImageKey(image_url?.trim() || undefined),
         },
       });
     } else {
@@ -259,20 +259,9 @@ export async function updateMachineSlot(machineId, slotNumber, payload, auditCon
           name:        name.trim(),
           price:       Number(price),
           description: description?.trim() || null,
-          imageUrl:    image_url?.trim()   || null,
+          imageUrl:    normalizeImageKey(image_url?.trim() || null),
         },
       });
-
-      if (auditContext) {
-        await logProductCreated({
-          userId,
-          productId: product.id,
-          name:      product.name,
-          price:     Number(product.price),
-          ipAddress,
-          userAgent,
-        }, tx);
-      }
     }
 
     const slot = await tx.slot.upsert({
@@ -299,7 +288,7 @@ export async function updateMachineSlot(machineId, slotNumber, payload, auditCon
         id:          slot.product.id,
         name:        slot.product.name,
         price:       Number(slot.product.price),
-        image_url:   slot.product.imageUrl,
+        image_url:   buildPublicImageUrl(slot.product.imageUrl),
         description: slot.product.description,
       },
     };

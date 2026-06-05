@@ -1,5 +1,5 @@
 import { prisma } from '../lib/prisma.js';
-import { formatProductPublic, resolveProductOrderBy } from '../utils/productDto.js';
+import { formatProductPublic, normalizeProductImageKey, resolveProductOrderBy } from '../utils/productDto.js';
 
 const productService = {
   getAllProducts: async (
@@ -86,7 +86,7 @@ const productService = {
       data: {
         name: data.name,
         price: data.price,
-        imageUrl: data.imageUrl || data.image_url,
+        imageUrl: normalizeProductImageKey(data.imageUrl || data.image_url),
         description: data.description,
       },
     });
@@ -109,7 +109,7 @@ const productService = {
       data: {
         name: data.name,
         price: data.price,
-        imageUrl: data.imageUrl || data.image_url,
+        imageUrl: normalizeProductImageKey(data.imageUrl || data.image_url),
         description: data.description,
       },
     });
