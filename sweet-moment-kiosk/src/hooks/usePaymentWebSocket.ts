@@ -39,6 +39,7 @@ export function usePaymentWebSocket(transactionId: number | null | undefined, en
         payment_status?: string;
         message?: string;
       };
+
       try {
         message = JSON.parse(event.data);
       } catch {
@@ -47,6 +48,12 @@ export function usePaymentWebSocket(transactionId: number | null | undefined, en
 
       if (message.type === "error") {
         setConnectionError(message.message ?? "WebSocket error");
+        return;
+      }
+
+      if (message.type === "mobile.switch_to_kiosk" && message.transaction_id === transactionId) {
+        setPaymentStatus("SWITCH_TO_KIOSK");
+        setConnectionError(null);
         return;
       }
 
@@ -62,7 +69,7 @@ export function usePaymentWebSocket(transactionId: number | null | undefined, en
 
     ws.onerror = () => {
       if (!closed) {
-        setConnectionError("ไม่สามารถเชื่อมต่อรอการชำระเงินได้");
+        setConnectionError("Unable to connect to payment updates");
       }
     };
 

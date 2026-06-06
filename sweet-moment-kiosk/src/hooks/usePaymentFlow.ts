@@ -1,95 +1,105 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { createCheckout } from "@/lib/api/client";
-import { usePaymentWebSocket } from "@/hooks/usePaymentWebSocket";
-import type { CheckoutResult, KioskProduct } from "@/types/kiosk";
+import type { Product } from "@/data/products";
 import type { PayState } from "@/components/QrPaymentModal";
+import { createCheckout } from "@/lib/api/client";
+import type { CheckoutResult } from "@/types/kiosk";
+import { usePaymentWebSocket } from "./usePaymentWebSocket";
 
-export function usePaymentFlow(machineUuid: string) {
-  const [product, setProduct] = useState<KioskProduct | null>(null);
-  const [state, setState] = useState<PayState>("idle");
+export function usePaymentFlow(machineUuid: string | null) {
+  const [product, setProduct] = useState<Product | null>(null);
+  const [state, setState] = useState<PayState>("waiting");
   const [checkout, setCheckout] = useState<CheckoutResult | null>(null);
-  const [checkoutError, setCheckoutError] = useState<string | null>(null);
-  const checkoutRequestRef = useRef(0);
+  const [starting, setStarting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const requestRef = useRef(0);
   const { paymentStatus, connectionError } = usePaymentWebSocket(
     checkout?.transaction_id,
-    Boolean(product && checkout?.transaction_id && state === "waiting"),
-  );
-
-  useEffect(() => {
-    if (!paymentStatus) return undefined;
-
-    if (paymentStatus === "SUCCEEDED") {
-      setState("success");
-      const dispensingTimer = window.setTimeout(() => setState("dispensing"), 1200);
-      const completeTimer = window.setTimeout(() => setState("complete"), 4200);
-      const closeTimer = window.setTimeout(() => {
-        setProduct(null);
-        setState("idle");
-        setCheckout(null);
-        setCheckoutError(null);
-      }, 7200);
-
-      return () => {
-        window.clearTimeout(dispensingTimer);
-        window.clearTimeout(completeTimer);
-        window.clearTimeout(closeTimer);
-      };
-    }
-
-    if (paymentStatus === "FAILED" || paymentStatus === "CANCELLED") {
-      setState("failed");
-    }
-
-    return undefined;
-  }, [paymentStatus]);
-
-  const start = useCallback(
-    async (p: KioskProduct) => {
-      const requestId = ++checkoutRequestRef.current;
-      setProduct(p);
-      setState("loading");
-      setCheckout(null);
-      setCheckoutError(null);
-
-      try {
-        const result = await createCheckout(machineUuid, p.slotNumber);
-        if (checkoutRequestRef.current !== requestId) return null;
-        setCheckout(result);
-        setState("waiting");
-        return result;
-      } catch (err) {
-        if (checkoutRequestRef.current !== requestId) return null;
-        const message = err instanceof Error ? err.message : "Unable to create payment QR";
-        setCheckoutError(message);
-        setState("failed");
-        return null;
-      }
-    },
-    [machineUuid],
+    Boolean(checkout?.transaction_id && product && state === "waiting"),
   );
 
   const cancel = useCallback(() => {
-    checkoutRequestRef.current += 1;
+    requestRef.current += 1;
     setProduct(null);
-    setState("idle");
     setCheckout(null);
-    setCheckoutError(null);
+    setState("waiting");
+    setError(null);
   }, []);
 
+  const start = useCallback(async (p: Product) => {
+    const slotNumber = p.slotNumber ?? p.id;
+    const requestId = requestRef.current + 1;
+    requestRef.current = requestId;
+
+    setStarting(true);
+    setError(null);
+    setProduct(p);
+    setCheckout(null);
+    setState("waiting");
+
+    try {
+      if (!machineUuid) {
+        throw new Error("Missing kiosk machine UUID");
+      }
+
+      const result = await createCheckout(machineUuid, slotNumber);
+      if (requestRef.current !== requestId) return;
+      setCheckout(result);
+    } catch (err) {
+      if (requestRef.current !== requestId) return;
+      setProduct(null);
+      setState("waiting");
+      setError(err instanceof Error ? err.message : "Unable to create payment");
+    } finally {
+      if (requestRef.current === requestId) {
+        setStarting(false);
+      }
+    }
+  }, [machineUuid]);
+
+  const startFromCheckout = useCallback((p: Product, result: CheckoutResult) => {
+    requestRef.current += 1;
+    setError(null);
+    setStarting(false);
+    setProduct(p);
+    setCheckout(result);
+    setState("waiting");
+  }, []);
+
+  const simulatePaid = useCallback(() => setState("success"), []);
   const refresh = useCallback(() => {
     if (product) {
       void start(product);
     }
   }, [product, start]);
 
+  useEffect(() => {
+    if (paymentStatus === "SUCCEEDED") {
+      setState("success");
+    }
+
+    if (paymentStatus === "FAILED" || paymentStatus === "CANCELLED") {
+      setError("Payment was not completed");
+      cancel();
+    }
+  }, [paymentStatus, cancel]);
+
+  useEffect(() => {
+    if (!product || state !== "success") return;
+    const timer = window.setTimeout(() => cancel(), 10000);
+    return () => window.clearTimeout(timer);
+  }, [state, product, cancel]);
+
   return {
     product,
     state,
     checkout,
-    checkoutError,
+    starting,
+    error,
     connectionError,
     start,
+    startFromCheckout,
     cancel,
     refresh,
+    simulatePaid,
   };
 }

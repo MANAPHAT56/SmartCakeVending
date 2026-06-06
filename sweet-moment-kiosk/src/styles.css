@@ -1,7 +1,6 @@
 @import "tailwindcss" source(none);
+@source "../src";
 @import "tw-animate-css";
-
-@source ".";
 
 @custom-variant dark (&:is(.dark *));
 
@@ -109,9 +108,6 @@
 }
 
 @layer utilities {
-  .kiosk-safe-bottom {
-    padding-bottom: max(1.25rem, env(safe-area-inset-bottom, 0px));
-  }
   .text-shadow-soft { text-shadow: 0 2px 8px color-mix(in oklab, var(--primary) 30%, transparent); }
   .scrollbar-hide::-webkit-scrollbar { display: none; }
   .scrollbar-hide { scrollbar-width: none; }

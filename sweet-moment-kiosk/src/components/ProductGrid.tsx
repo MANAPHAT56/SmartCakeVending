@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import type { KioskProduct } from "@/types/kiosk";
+import type { Product } from "@/data/products";
 import { ProductCard } from "./ProductCard";
 
 const PAGE_SIZE = 8;
@@ -10,8 +10,8 @@ export function ProductGrid({
   products,
   onSelect,
 }: {
-  products: KioskProduct[];
-  onSelect: (p: KioskProduct) => void;
+  products: Product[];
+  onSelect: (p: Product) => void;
 }) {
   const [page, setPage] = useState(0);
   const totalPages = Math.ceil(products.length / PAGE_SIZE);
@@ -19,15 +19,15 @@ export function ProductGrid({
   const visible = products.slice(start, start + PAGE_SIZE);
 
   return (
-    <section className="flex min-h-0 flex-1 flex-col gap-y-4 px-6 pt-1">
-      <div className="relative mb-4 flex min-h-0 flex-1">
+    <section className="relative flex min-h-0 flex-1 flex-col px-6">
+      <div className="relative flex flex-1 items-center">
         <PagerButton
           dir="left"
           disabled={page === 0}
           onClick={() => setPage((p) => Math.max(0, p - 1))}
         />
 
-        <div className="min-h-0 flex-1 px-2">
+        <div className="flex-1 px-2">
           <AnimatePresence mode="wait">
             <motion.div
               key={page}
@@ -35,10 +35,10 @@ export function ProductGrid({
               animate={{ opacity: 1, x: 0 }}
               exit={{ opacity: 0, x: -30 }}
               transition={{ duration: 0.25 }}
-              className="grid h-full min-h-0 grid-cols-4 grid-rows-2 gap-4 pb-2"
+              className="grid h-full grid-cols-4 grid-rows-2 gap-4"
             >
               {visible.map((p, i) => (
-                <ProductCard key={`${p.slotNumber}-${p.id}`} product={p} onSelect={onSelect} index={i} />
+                <ProductCard key={p.id} product={p} onSelect={onSelect} index={i} />
               ))}
             </motion.div>
           </AnimatePresence>
@@ -51,7 +51,8 @@ export function ProductGrid({
         />
       </div>
 
-      <div className="mb-8 flex shrink-0 items-center justify-center gap-2 pt-4">
+      {/* dots */}
+      <div className="flex items-center justify-center gap-2 py-3">
         {Array.from({ length: totalPages }).map((_, i) => (
           <button
             key={i}
@@ -83,7 +84,7 @@ function PagerButton({
       onClick={onClick}
       disabled={disabled}
       aria-label={dir === "left" ? "Previous" : "Next"}
-      className="z-10 flex h-[72px] w-[72px] shrink-0 self-center items-center justify-center rounded-full bg-card text-foreground shadow-[var(--shadow-card)] transition disabled:opacity-30"
+      className="z-10 flex h-[72px] w-[72px] shrink-0 items-center justify-center rounded-full bg-card text-foreground shadow-[var(--shadow-card)] transition disabled:opacity-30"
     >
       <Icon size={32} strokeWidth={2.5} />
     </motion.button>

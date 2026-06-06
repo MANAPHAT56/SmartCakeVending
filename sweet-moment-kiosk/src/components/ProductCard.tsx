@@ -1,11 +1,9 @@
-import { memo } from "react";
 import { motion } from "framer-motion";
-import type { KioskProduct } from "@/types/kiosk";
-import { ProductImage } from "./ProductImage";
+import type { Product } from "@/data/products";
 
-type Props = { product: KioskProduct; onSelect: (p: KioskProduct) => void; index: number };
+type Props = { product: Product; onSelect: (p: Product) => void; index: number };
 
-export const ProductCard = memo(function ProductCard({ product, onSelect, index }: Props) {
+export function ProductCard({ product, onSelect, index }: Props) {
   const disabled = !product.available;
   return (
     <motion.button
@@ -17,29 +15,37 @@ export const ProductCard = memo(function ProductCard({ product, onSelect, index 
       whileHover={!disabled ? { y: -4 } : {}}
       whileTap={!disabled ? { scale: 0.97 } : {}}
       disabled={disabled}
-      className="group relative flex h-full min-h-0 flex-col overflow-hidden rounded-3xl bg-card text-left shadow-[var(--shadow-card)] outline-none ring-accent transition focus-visible:ring-4 disabled:opacity-60"
+      className="group relative flex flex-col overflow-hidden rounded-3xl bg-card text-left shadow-[var(--shadow-card)] outline-none ring-accent transition focus-visible:ring-4 disabled:opacity-60"
     >
-      <span className="absolute left-3 top-3 z-10 rounded-full bg-card/90 px-3 py-1 text-xs font-bold text-foreground shadow-md">
-        #{product.slotNumber}
-      </span>
-      {/* Low stock badge removed per request */}
+      {product.tag && (
+        <span className="absolute left-3 top-3 z-10 rounded-full bg-accent px-3 py-1 text-xs font-bold text-accent-foreground shadow-md">
+          {product.tag}
+        </span>
+      )}
       {disabled && (
         <span className="absolute right-3 top-3 z-10 rounded-full bg-destructive px-3 py-1 text-xs font-bold text-destructive-foreground">
           Sold out
         </span>
       )}
 
-      <div className="relative aspect-[4/3] w-full shrink-0 overflow-hidden">
-        <ProductImage src={product.imageUrl} alt={product.name} className="h-full w-full" />
-        <div className="pointer-events-none absolute inset-x-0 bottom-0 z-[1] h-12 bg-gradient-to-t from-black/15 to-transparent" />
+      <div className="relative aspect-square overflow-hidden bg-secondary">
+        <motion.img
+          src={product.imageUrl}
+          alt={product.name}
+          className="h-full w-full object-cover"
+          whileHover={!disabled ? { scale: 1.08 } : {}}
+          transition={{ duration: 0.4 }}
+          loading="lazy"
+        />
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-black/20 to-transparent" />
       </div>
 
-      <div className="flex shrink-0 items-center justify-between gap-2 px-4 py-3">
+      <div className="flex flex-1 items-center justify-between gap-2 px-4 py-3">
         <div className="min-w-0">
           <h3 className="truncate text-base font-bold text-foreground">{product.name}</h3>
           <div className="mt-0.5 flex items-center gap-1.5">
             <span
-              className={`h-2 w-2 shrink-0 rounded-full ${product.available ? "bg-success" : "bg-destructive"}`}
+              className={`h-2 w-2 rounded-full ${product.available ? "bg-success" : "bg-destructive"}`}
             />
             <span className="text-xs font-medium text-muted-foreground">
               {product.available ? "In stock" : "Unavailable"}
@@ -52,4 +58,4 @@ export const ProductCard = memo(function ProductCard({ product, onSelect, index 
       </div>
     </motion.button>
   );
-});
+}

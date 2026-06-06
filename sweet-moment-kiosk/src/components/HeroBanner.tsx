@@ -1,15 +1,9 @@
 import { motion } from "framer-motion";
-import { Clock, Sparkles } from "lucide-react";
+import { Clock, Smartphone, Sparkles } from "lucide-react";
 
-export function HeroBanner({
-  machineName,
-  isOnline,
-}: {
-  machineName?: string;
-  isOnline?: boolean;
-}) {
+export function HeroBanner({ onMobileOrder }: { onMobileOrder?: () => void }) {
   return (
-    <header className="relative flex shrink-0 items-center justify-between px-8 pb-1 pt-2">
+    <header className="relative flex h-[20vh] min-h-[140px] items-center justify-between px-8 py-4">
       {/* Logo + mascot */}
       <div className="flex items-center gap-4">
         <motion.div
@@ -36,7 +30,6 @@ export function HeroBanner({
             Cake <span className="text-accent">Bin</span>
           </h1>
           <p className="mt-1 text-sm font-medium text-muted-foreground">
-            {machineName ? `${machineName} · ` : ""}
             Fresh Cake Anytime, Anywhere
           </p>
         </div>
@@ -44,6 +37,19 @@ export function HeroBanner({
 
       {/* Promo banner pills */}
       <div className="flex items-center gap-3">
+        {onMobileOrder && (
+          <motion.button
+            type="button"
+            onClick={onMobileOrder}
+            initial={{ opacity: 0, x: 20 }}
+            animate={{ opacity: 1, x: 0 }}
+            transition={{ delay: 0.15 }}
+            className="flex h-12 items-center gap-2 rounded-full bg-card px-5 text-sm font-bold text-foreground shadow-[var(--shadow-soft)] transition hover:bg-secondary active:scale-95"
+          >
+            <Smartphone size={18} className="text-accent" />
+            Order by phone
+          </motion.button>
+        )}
         <motion.div
           initial={{ opacity: 0, x: 20 }}
           animate={{ opacity: 1, x: 0 }}
@@ -60,9 +66,7 @@ export function HeroBanner({
           className="flex items-center gap-2 rounded-full bg-gradient-primary px-4 py-2 text-primary-foreground shadow-[var(--shadow-soft)]"
         >
           <Clock size={16} />
-          <span className="text-sm font-bold">
-            {isOnline === false ? "Machine offline" : "Available 24 Hours"}
-          </span>
+          <span className="text-sm font-bold">Available 24 Hours</span>
         </motion.div>
       </div>
     </header>

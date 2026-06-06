@@ -34,7 +34,7 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   const payload = await response.json().catch(() => ({}));
 
   if (!response.ok || payload.success === false) {
-    const message = payload.error?.message ?? `Request failed (${response.status})`;
+    const message = payload.error?.message ?? payload.message ?? `Request failed (${response.status})`;
     const error = new Error(message) as Error & { code?: string; status?: number };
     error.code = payload.error?.code;
     error.status = response.status;
@@ -58,4 +58,28 @@ export function createCheckout(machineUuid: string, slotNumber: number) {
       slot_number: slotNumber,
     }),
   });
+}
+
+export function createMobileSession(machineUuid: string, slotNumber: number) {
+  return request<CheckoutResult>("/api/mobile", {
+    method: "POST",
+    body: JSON.stringify({
+      machine_uuid: machineUuid,
+      slot_number: slotNumber,
+    }),
+  });
+}
+
+export function simulateMobileSwitchToKiosk(transactionId: number) {
+  return request<{ delivered: boolean }>(
+    `/api/mobile/${encodeURIComponent(String(transactionId))}/switch-to-kiosk`,
+    { method: "POST" },
+  );
+}
+
+export function simulateMobilePaySuccess(transactionId: number) {
+  return request<unknown>(
+    `/api/mobile/${encodeURIComponent(String(transactionId))}/pay-success`,
+    { method: "POST" },
+  );
 }

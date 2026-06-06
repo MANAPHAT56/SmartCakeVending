@@ -31,17 +31,21 @@ export type KioskProduct = {
   price: number;
   imageUrl: string;
   description: string;
+  ingredients: string;
+  storage: string;
+  freshness: string;
   available: boolean;
   stockQuantity: number;
 };
 
 export type CheckoutResult = {
   transaction_id: number;
-  payment_intent_id: string;
-  client_secret: string;
+  payment_intent_id?: string;
+  client_secret?: string;
   amount: number;
   currency: string;
   payment_status: string;
+  qr_url?: string;
   promptpay: {
     image_url_png: string | null;
     image_url_svg: string | null;
