@@ -1,5 +1,6 @@
 import { prisma } from '../lib/prisma.js';
 import { formatMachineCustomerSlots } from '../utils/resolveMachine.js';
+import { buildPublicImageUrl } from '../utils/imageUrl.js';
 
 const SLOT_COUNT = 12;
 
@@ -13,7 +14,7 @@ function formatProduct(product) {
     id:          product.id,
     name:        product.name,
     price:       Number(product.price),
-    image_url:   product.imageUrl,
+    image_url:   buildPublicImageUrl(product.imageUrl),
     description: product.description,
   };
 }

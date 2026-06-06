@@ -8,83 +8,16 @@ import MachineCard from '../components/machines/MachineCard';
 import { sseMachineKey } from '../utils/machineRef';
 
 const THAI_PROVINCES = [
-  'กรุงเทพมหานคร',
-  'กระบี่',
-  'กาญจนบุรี',
-  'กาฬสินธุ์',
-  'กำแพงเพชร',
-  'ขอนแก่น',
-  'จันทบุรี',
-  'ฉะเชิงเทรา',
-  'ชลบุรี',
-  'ชัยนาท',
-  'ชัยภูมิ',
-  'ชุมพร',
-  'เชียงราย',
-  'เชียงใหม่',
-  'ตรัง',
-  'ตราด',
-  'ตาก',
-  'นครนายก',
-  'นครปฐม',
-  'นครพนม',
-  'นครราชสีมา',
-  'นครศรีธรรมราช',
-  'นครสวรรค์',
-  'นนทบุรี',
-  'นราธิวาส',
-  'น่าน',
-  'บึงกาฬ',
-  'บุรีรัมย์',
-  'ปทุมธานี',
-  'ประจวบคีรีขันธ์',
-  'ปราจีนบุรี',
-  'ปัตตานี',
-  'พระนครศรีอยุธยา',
-  'พังงา',
-  'พัทลุง',
-  'พิจิตร',
-  'พิษณุโลก',
-  'เพชรบุรี',
-  'เพชรบูรณ์',
-  'แพร่',
-  'พะเยา',
-  'ภูเก็ต',
-  'มหาสารคาม',
-  'มุกดาหาร',
-  'แม่ฮ่องสอน',
-  'ยะลา',
-  'ยโสธร',
-  'ร้อยเอ็ด',
-  'ระนอง',
-  'ระยอง',
-  'ราชบุรี',
-  'ลพบุรี',
-  'ลำปาง',
-  'ลำพูน',
-  'เลย',
-  'ศรีสะเกษ',
-  'สกลนคร',
-  'สงขลา',
-  'สตูล',
-  'สมุทรปราการ',
-  'สมุทรสงคราม',
-  'สมุทรสาคร',
-  'สระแก้ว',
-  'สระบุรี',
-  'สิงห์บุรี',
-  'สุโขทัย',
-  'สุพรรณบุรี',
-  'สุราษฎร์ธานี',
-  'สุรินทร์',
-  'หนองคาย',
-  'หนองบัวลำภู',
-  'อ่างทอง',
-  'อำนาจเจริญ',
-  'อุดรธานี',
-  'อุตรดิตถ์',
-  'อุทัยธานี',
-  'อุบลราชธานี',
+  'กรุงเทพมหานคร','กระบี่','กาญจนบุรี','กาฬสินธุ์','กำแพงเพชร','ขอนแก่น','จันทบุรี','ฉะเชิงเทรา',
+  'ชลบุรี','ชัยนาท','ชัยภูมิ','ชุมพร','เชียงราย','เชียงใหม่','ตรัง','ตราด','ตาก','นครนายก',
+  'นครปฐม','นครพนม','นครราชสีมา','นครศรีธรรมราช','นครสวรรค์','นนทบุรี','นราธิวาส','น่าน',
+  'บึงกาฬ','บุรีรัมย์','ปทุมธานี','ประจวบคีรีขันธ์','ปราจีนบุรี','ปัตตานี','พระนครศรีอยุธยา',
+  'พังงา','พัทลุง','พิจิตร','พิษณุโลก','เพชรบุรี','เพชรบูรณ์','แพร่','พะเยา','ภูเก็ต',
+  'มหาสารคาม','มุกดาหาร','แม่ฮ่องสอน','ยะลา','ยโสธร','ร้อยเอ็ด','ระนอง','ระยอง','ราชบุรี',
+  'ลพบุรี','ลำปาง','ลำพูน','เลย','ศรีสะเกษ','สกลนคร','สงขลา','สตูล','สมุทรปราการ',
+  'สมุทรสงคราม','สมุทรสาคร','สระแก้ว','สระบุรี','สิงห์บุรี','สุโขทัย','สุพรรณบุรี',
+  'สุราษฎร์ธานี','สุรินทร์','หนองคาย','หนองบัวลำภู','อ่างทอง','อำนาจเจริญ','อุดรธานี',
+  'อุตรดิตถ์','อุทัยธานี','อุบลราชธานี',
 ];
 
 const DEFAULT_FILTERS = {
@@ -96,6 +29,55 @@ const DEFAULT_FILTERS = {
   sortOrder: 'desc',
   include_deleted: false,
 };
+
+// ─── Pagination ───────────────────────────────────────────────────────────────
+
+function Pagination({ page, totalPages, total, limit, onChange }) {
+  if (totalPages <= 1) return null;
+
+  const from = (page - 1) * limit + 1;
+  const to   = Math.min(page * limit, total);
+
+  const pages = Array.from({ length: Math.min(5, totalPages) }, (_, i) => {
+    if (totalPages <= 5) return i + 1;
+    if (page <= 3) return i + 1;
+    if (page >= totalPages - 2) return totalPages - 4 + i;
+    return page - 2 + i;
+  });
+
+  const btnBase =
+    'rounded-xl px-2.5 py-1.5 text-sm text-cb-ink-soft hover:bg-cb-bg-soft disabled:opacity-30 disabled:cursor-not-allowed transition-colors';
+
+  return (
+    <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between mt-6 pb-20 sm:pb-8">
+      <p className="text-sm text-cb-ink-soft">
+        แสดง <span className="font-medium text-cb-ink">{from}–{to}</span> จาก{' '}
+        <span className="font-medium text-cb-ink">{total.toLocaleString()}</span> เครื่อง
+      </p>
+      <div className="flex items-center gap-1">
+        <button type="button" onClick={() => onChange(1)} disabled={page === 1} className={btnBase}>«</button>
+        <button type="button" onClick={() => onChange(page - 1)} disabled={page === 1} className={btnBase}>‹</button>
+
+        {pages.map((p) => (
+          <button
+            key={p}
+            type="button"
+            onClick={() => onChange(p)}
+            className={`rounded-xl min-w-[34px] px-2.5 py-1.5 text-sm font-medium transition-colors
+              ${p === page ? 'cb-btn cb-btn-primary' : 'text-cb-ink-soft hover:bg-cb-bg-soft'}`}
+          >
+            {p}
+          </button>
+        ))}
+
+        <button type="button" onClick={() => onChange(page + 1)} disabled={page === totalPages} className={btnBase}>›</button>
+        <button type="button" onClick={() => onChange(totalPages)} disabled={page === totalPages} className={btnBase}>»</button>
+      </div>
+    </div>
+  );
+}
+
+// ─── Page ─────────────────────────────────────────────────────────────────────
 
 export default function MachineListPage() {
   const navigate = useNavigate();
@@ -115,15 +97,11 @@ export default function MachineListPage() {
 
   const load = useCallback(async (isRefresh = false) => {
     try {
-      if (isRefresh) {
-        setRefreshing(true);
-      } else {
-        setLoading(true);
-      }
+      if (isRefresh) setRefreshing(true);
+      else setLoading(true);
       setError(null);
       const result = await fetchMachines({
-        page,
-        limit,
+        page, limit,
         search: filters.search,
         province: filters.province,
         status: filters.status,
@@ -221,6 +199,7 @@ export default function MachineListPage() {
   return (
     <div className="min-h-screen cb-page-bg">
       <Navbar />
+
       {confirmAction && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 backdrop-blur-sm">
           <div className="w-full max-w-lg overflow-hidden rounded-3xl bg-white shadow-2xl">
@@ -241,7 +220,9 @@ export default function MachineListPage() {
                 type="button"
                 onClick={confirmAction.execute}
                 disabled={confirmLoading}
-                className={`flex-1 rounded-2xl px-4 py-3 text-sm font-semibold text-white transition ${confirmAction.actionType === 'delete' ? 'bg-red-600 hover:bg-red-700' : 'bg-emerald-600 hover:bg-emerald-700'} disabled:opacity-50 disabled:cursor-not-allowed`}
+                className={`flex-1 rounded-2xl px-4 py-3 text-sm font-semibold text-white transition ${
+                  confirmAction.actionType === 'delete' ? 'bg-red-600 hover:bg-red-700' : 'bg-emerald-600 hover:bg-emerald-700'
+                } disabled:opacity-50 disabled:cursor-not-allowed`}
               >
                 {confirmLoading ? 'กำลังดำเนินการ...' : confirmAction.actionLabel}
               </button>
@@ -249,6 +230,7 @@ export default function MachineListPage() {
           </div>
         </div>
       )}
+
       <header className="border-b border-cb-secondary/60 bg-white/85 px-4 py-5 backdrop-blur sm:px-6">
         <div className="mx-auto flex max-w-7xl flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <div>
@@ -258,7 +240,11 @@ export default function MachineListPage() {
             </div>
             <p className="text-sm text-cb-ink-soft">{pagination.total} machines</p>
           </div>
-          <button type="button" onClick={() => navigate('/machines/new')} className="inline-flex items-center justify-center gap-2 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700">
+          <button
+            type="button"
+            onClick={() => navigate('/machines/new')}
+            className="inline-flex items-center justify-center gap-2 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700"
+          >
             <Plus size={16} />
             New machine
           </button>
@@ -269,15 +255,16 @@ export default function MachineListPage() {
         <div className="mx-auto grid max-w-7xl gap-3 lg:grid-cols-[1fr_160px_170px_170px_160px_130px]">
           <label className="relative">
             <Search className="pointer-events-none absolute left-3 top-2.5 text-cb-ink-faint" size={16} />
-            <input value={filters.search} onChange={(e) => updateFilter('search', e.target.value)} placeholder="Search name, location, province, firmware, carrier" className="w-full rounded-lg border-2 border-cb-secondary py-2 pl-9 pr-3 text-sm" />
+            <input
+              value={filters.search}
+              onChange={(e) => updateFilter('search', e.target.value)}
+              placeholder="Search name, location, province, firmware, carrier"
+              className="w-full rounded-lg border-2 border-cb-secondary py-2 pl-9 pr-3 text-sm"
+            />
           </label>
           <select value={filters.province} onChange={(e) => updateFilter('province', e.target.value)} className="rounded-lg border-2 border-cb-secondary bg-white px-3 py-2 text-sm">
             <option value="">All provinces</option>
-            {THAI_PROVINCES.map((province) => (
-              <option key={province} value={province}>
-                {province}
-              </option>
-            ))}
+            {THAI_PROVINCES.map((province) => <option key={province} value={province}>{province}</option>)}
           </select>
           <select value={filters.status} onChange={(e) => updateFilter('status', e.target.value)} className="rounded-lg border-2 border-cb-secondary bg-white px-3 py-2 text-sm">
             <option value="">All service</option>
@@ -311,15 +298,28 @@ export default function MachineListPage() {
         </div>
       </section>
 
-      <main className="mx-auto max-w-7xl p-4 pb-24 sm:p-6 sm:pb-24">
+      <main className="mx-auto max-w-7xl p-4 sm:p-6">
         {notification && (
           <div className="mb-4 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-700 shadow-sm">
             {notification}
           </div>
         )}
         {error && <div className="mb-4 rounded-lg bg-red-50 p-4 text-sm text-red-700 ring-1 ring-red-200">{error}</div>}
-        {loading && <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{Array.from({ length: 6 }).map((_, i) => <div key={i} className="h-64 animate-pulse rounded-lg bg-cb-secondary" />)}</div>}
-        {!loading && !error && machines.length === 0 && <div className="rounded-lg border border-cb-secondary bg-white p-8 text-center text-cb-ink-soft">No machines found.</div>}
+
+        {loading && (
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {Array.from({ length: 6 }).map((_, i) => (
+              <div key={i} className="h-64 animate-pulse rounded-lg bg-cb-secondary" />
+            ))}
+          </div>
+        )}
+
+        {!loading && !error && machines.length === 0 && (
+          <div className="rounded-lg border border-cb-secondary bg-white p-8 text-center text-cb-ink-soft">
+            No machines found.
+          </div>
+        )}
+
         {!loading && !error && machines.length > 0 && (
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {machines.map((machine) => (
@@ -336,16 +336,29 @@ export default function MachineListPage() {
           </div>
         )}
 
-        <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <select value={limit} onChange={(e) => { setPage(1); setLimit(Number(e.target.value)); }} className="rounded-lg border-2 border-cb-secondary bg-white px-3 py-2 text-sm">
-            {[6, 12, 24, 48].map((value) => <option key={value} value={value}>{value} per page</option>)}
-          </select>
-          <div className="flex items-center justify-end gap-2">
-            <button type="button" disabled={page <= 1} onClick={() => setPage((p) => p - 1)} className="rounded-lg border border-cb-secondary bg-white px-3 py-2 text-sm disabled:opacity-50">Prev</button>
-            <span className="text-sm text-cb-ink-soft">Page {pagination.page} of {pagination.totalPages || 1}</span>
-            <button type="button" disabled={page >= (pagination.totalPages || 1)} onClick={() => setPage((p) => p + 1)} className="rounded-lg border border-cb-secondary bg-white px-3 py-2 text-sm disabled:opacity-50">Next</button>
+        {/* ── Per-page selector (ไว้ด้านล่างซ้าย ไม่เกะกะ pagination) ── */}
+        {!loading && !error && machines.length > 0 && (
+          <div className="mt-4 flex items-center gap-2">
+            <span className="text-xs text-cb-ink-soft">แสดงหน้าละ</span>
+            <select
+              value={limit}
+              onChange={(e) => { setPage(1); setLimit(Number(e.target.value)); }}
+              className="rounded-xl border border-cb-secondary/60 bg-white px-2.5 py-1.5 text-sm text-cb-ink-soft hover:bg-cb-bg-soft transition-colors"
+            >
+              {[6, 12, 24, 48].map((value) => (
+                <option key={value} value={value}>{value}</option>
+              ))}
+            </select>
           </div>
-        </div>
+        )}
+
+        <Pagination
+          page={page}
+          totalPages={pagination.totalPages ?? 1}
+          total={pagination.total ?? 0}
+          limit={limit}
+          onChange={setPage}
+        />
       </main>
     </div>
   );

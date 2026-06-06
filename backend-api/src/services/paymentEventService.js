@@ -76,3 +76,22 @@ export function notifyPaymentUpdated(payload) {
 
   return delivered;
 }
+
+export function notifyCustomEvent(transactionId, payload) {
+  const set = subscribersByTransaction.get(transactionId);
+  if (!set || set.size === 0) {
+    return 0;
+  }
+
+  const message = JSON.stringify(payload);
+  let delivered = 0;
+
+  for (const ws of set) {
+    if (ws.readyState === ws.OPEN) {
+      ws.send(message);
+      delivered += 1;
+    }
+  }
+
+  return delivered;
+}

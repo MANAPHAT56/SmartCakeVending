@@ -1,4 +1,3 @@
-
 // NotificationsPage.jsx
 import { useEffect, useState, useCallback, useRef } from 'react';
 import {
@@ -436,6 +435,78 @@ function NotifCard({ notif, onRead, onResolve }) {
 }
 
 // ─────────────────────────────────────────────────────────────
+// Pagination — same style as TransactionsPage
+// ─────────────────────────────────────────────────────────────
+
+function Pagination({ page, totalPages, totalItems, perPage, onChange }) {
+  if (totalPages <= 1) return null;
+
+  const from = (page - 1) * (perPage ?? 20) + 1;
+  const to   = Math.min(page * (perPage ?? 20), totalItems ?? page * (perPage ?? 20));
+
+  const pages = Array.from({ length: Math.min(5, totalPages) }, (_, i) => {
+    if (totalPages <= 5) return i + 1;
+    if (page <= 3) return i + 1;
+    if (page >= totalPages - 2) return totalPages - 4 + i;
+    return page - 2 + i;
+  });
+
+  return (
+    <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between mt-8 pb-20">
+      <p className="text-sm text-cb-ink-soft">
+        {totalItems != null ? (
+          <>
+            แสดง <span className="font-medium text-cb-ink">{from}–{to}</span> จาก{' '}
+            <span className="font-medium text-cb-ink">{totalItems.toLocaleString()}</span> รายการ
+          </>
+        ) : (
+          <>หน้า <span className="font-medium text-cb-ink">{page}</span> จาก <span className="font-medium text-cb-ink">{totalPages}</span></>
+        )}
+      </p>
+      <div className="flex items-center gap-1">
+        <button
+          type="button"
+          onClick={() => onChange(1)}
+          disabled={page === 1}
+          className="rounded-lg px-2.5 py-1.5 text-sm text-cb-ink-soft hover:bg-cb-bg-soft disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
+        >«</button>
+        <button
+          type="button"
+          onClick={() => onChange(page - 1)}
+          disabled={page === 1}
+          className="rounded-lg px-2.5 py-1.5 text-sm text-cb-ink-soft hover:bg-cb-bg-soft disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
+        >‹</button>
+
+        {pages.map(p => (
+          <button
+            key={p}
+            type="button"
+            onClick={() => onChange(p)}
+            className={`rounded-lg min-w-[34px] px-2.5 py-1.5 text-sm font-medium transition-colors
+              ${p === page
+                ? 'cb-btn cb-btn-primary'
+                : 'text-cb-ink-soft hover:bg-cb-bg-soft'}`}
+          >{p}</button>
+        ))}
+
+        <button
+          type="button"
+          onClick={() => onChange(page + 1)}
+          disabled={page === totalPages}
+          className="rounded-lg px-2.5 py-1.5 text-sm text-cb-ink-soft hover:bg-cb-bg-soft disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
+        >›</button>
+        <button
+          type="button"
+          onClick={() => onChange(totalPages)}
+          disabled={page === totalPages}
+          className="rounded-lg px-2.5 py-1.5 text-sm text-cb-ink-soft hover:bg-cb-bg-soft disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
+        >»</button>
+      </div>
+    </div>
+  );
+}
+
+// ─────────────────────────────────────────────────────────────
 // Page
 // ─────────────────────────────────────────────────────────────
 
@@ -467,6 +538,11 @@ export default function NotificationsPage() {
 
     setPage(1);
   }
+
+  // ── Scroll to top on page change ──────────────────────────
+  useEffect(() => {
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, [page]);
 
   // ─────────────────────────────────────────────────────────
 
@@ -525,9 +601,7 @@ export default function NotificationsPage() {
     return () => clearTimeout(timer);
   }, [load]);
 
-  // ─────────────────────────────────────────────────────────
-  // SSE
-  // ─────────────────────────────────────────────────────────
+  // ── SSE ───────────────────────────────────────────────────
 
   useAdminStream((event) => {
     if (event.type === 'notification.updated') {
@@ -565,9 +639,7 @@ export default function NotificationsPage() {
     }
   });
 
-  // ─────────────────────────────────────────────────────────
-  // Actions
-  // ─────────────────────────────────────────────────────────
+  // ── Actions ───────────────────────────────────────────────
 
   async function handleRead(id) {
     try {
@@ -792,6 +864,7 @@ export default function NotificationsPage() {
           maxWidth: 980,
           margin: '0 auto',
           padding: '1.5rem',
+          paddingBottom: 'calc(3.5rem + env(safe-area-inset-bottom, 0px))',
         }}
       >
         {/* Metrics */}
@@ -1179,89 +1252,15 @@ export default function NotificationsPage() {
 
         {/* Pagination */}
 
-        {!loading &&
-          meta &&
-          meta.totalPages > 1 && (
-            <div
-              style={{
-                ...sectionCard,
-
-                display: 'flex',
-                justifyContent: 'center',
-                alignItems: 'center',
-                gap: 14,
-
-                marginTop: '2rem',
-              }}
-            >
-              <button
-                onClick={() =>
-                  setPage((p) =>
-                    Math.max(1, p - 1),
-                  )
-                }
-                disabled={page === 1}
-                style={{
-                  padding: '8px 14px',
-
-                  borderRadius: 14,
-
-                  border:
-                    '1px solid var(--color-border-secondary)',
-
-                  background:
-                    'var(--color-background-primary)',
-
-                  cursor:
-                    page === 1
-                      ? 'not-allowed'
-                      : 'pointer',
-                }}
-              >
-                ก่อนหน้า
-              </button>
-
-              <span
-                style={{
-                  fontSize: 14,
-                  color:
-                    'var(--color-text-secondary)',
-                }}
-              >
-                หน้า {page} / {meta.totalPages}
-              </span>
-
-              <button
-                onClick={() =>
-                  setPage((p) =>
-                    Math.min(
-                      meta.totalPages,
-                      p + 1,
-                    ),
-                  )
-                }
-                disabled={page === meta.totalPages}
-                style={{
-                  padding: '8px 14px',
-
-                  borderRadius: 14,
-
-                  border:
-                    '1px solid var(--color-border-secondary)',
-
-                  background:
-                    'var(--color-background-primary)',
-
-                  cursor:
-                    page === meta.totalPages
-                      ? 'not-allowed'
-                      : 'pointer',
-                }}
-              >
-                ถัดไป
-              </button>
-            </div>
-          )}
+        {!loading && meta && meta.totalPages > 1 && (
+          <Pagination
+            page={page}
+            totalPages={meta.totalPages}
+            totalItems={meta.total}
+            perPage={20}
+            onChange={(p) => setPage(p)}
+          />
+        )}
       </main>
     </div>
   );

@@ -10,6 +10,8 @@ import notificationRoutes from './notificationRoutes.js';
 import { authenticateToken, requireAdmin } from '../middleware/authMiddleware.js';
 import productRoutes from './productRoutes.js';
 import analyticsRoutes from './analyticsRoutes.js';
+import mobileRoutes from './mobileRoutes.js';
+
 const router = Router();
 
 router.use(sseRouter);
@@ -19,6 +21,7 @@ router.use('/auth', authRoutes);
 router.use('/notifications',authenticateToken,requireAdmin, notificationRoutes);
 router.use('/machines', machineRoutes);
 router.use('/checkout', checkoutRoutes);
+router.use('/mobile', mobileRoutes);
 router.use('/transactions', authenticateToken, requireAdmin, transactionRoutes);
 router.use('/products', productRoutes);
 router.use('/analytics', analyticsRoutes);
