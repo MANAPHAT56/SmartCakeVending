@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { getPaymentWebSocketUrl } from "@/lib/api";
+import { th } from "@/i18n/th";
 
 const TERMINAL_STATUSES = new Set(["SUCCEEDED", "FAILED", "CANCELLED"]);
 
@@ -47,7 +48,7 @@ export function usePaymentWebSocket(transactionId: number | null | undefined, en
       }
 
       if (message.type === "error") {
-        setConnectionError(message.message ?? "WebSocket error");
+        setConnectionError(message.message ?? th.wsError);
         return;
       }
 
@@ -72,7 +73,7 @@ export function usePaymentWebSocket(transactionId: number | null | undefined, en
 
     ws.onerror = () => {
       if (!closed) {
-        setConnectionError("Unable to connect to payment updates");
+        setConnectionError(th.wsConnectFailed);
       }
     };
 

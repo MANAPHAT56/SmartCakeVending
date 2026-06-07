@@ -2,6 +2,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { CheckCircle2, PackageCheck } from "lucide-react";
 import { useEffect } from "react";
 import type { MachineProduct } from "@/data/machines";
+import { th } from "@/i18n/th";
 
 type Props = {
   product: MachineProduct;
@@ -50,30 +51,30 @@ export function SuccessModal({ product, machineId, timestamp, onClose }: Props) 
             </motion.div>
 
             <h3 className="mt-4 font-display font-bold text-2xl">ชำระเงินสำเร็จ</h3>
-            <p className="text-foreground/60 text-sm mt-1">ขอบคุณที่ใช้บริการ Cake Bin</p>
+            <p className="text-foreground/60 text-sm mt-1">{th.thankYou}</p>
 
             <div className="mt-5 rounded-2xl bg-secondary/40 p-4 text-left grid grid-cols-2 gap-y-2 gap-x-3 text-sm">
-              <span className="text-foreground/60">สินค้า</span>
+              <span className="text-foreground/60">{th.product}</span>
               <span className="font-bold text-right truncate">{product.name}</span>
-              <span className="text-foreground/60">ราคา</span>
+              <span className="text-foreground/60">{th.price}</span>
               <span className="font-bold text-right text-accent">฿{product.price}</span>
-              <span className="text-foreground/60">หมายเลขตู้</span>
+              <span className="text-foreground/60">{th.machineId}</span>
               <span className="font-bold text-right">#{machineId}</span>
-              <span className="text-foreground/60">ช่องสินค้า</span>
+              <span className="text-foreground/60">{th.productSlot}</span>
               <span className="font-bold text-right">{product.slot}</span>
-              <span className="text-foreground/60">เวลาทำรายการ</span>
+              <span className="text-foreground/60">{th.transactionTime}</span>
               <span className="font-bold text-right">{time}</span>
             </div>
 
             <div className="mt-5 rounded-2xl bg-primary/10 border-2 border-primary/30 p-4 flex items-center gap-3 text-left">
               <PackageCheck className="size-6 text-accent shrink-0" />
               <p className="text-sm font-semibold text-foreground/80">
-                กำลังจ่ายสินค้า กรุณารอรับสินค้าที่ช่องรับสินค้า
+                {th.dispensing}
               </p>
             </div>
 
             <button onClick={onClose} className="bubble-btn justify-center w-full mt-5">
-              กลับหน้าสินค้า
+              {th.backToProducts}
             </button>
           </div>
         </motion.div>

@@ -1,19 +1,19 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { HomePage } from "@/components/HomePage";
+import { th } from "@/i18n/th";
 
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "Cake Bin · Fresh Cake Anytime, Anywhere" },
+      { title: `${th.brand} · เค้กสดพร้อมเสิร์ฟทุกเวลา` },
       {
         name: "description",
-        content:
-          "Cake Bin premium cake vending kiosk. Pick a cake, scan, and enjoy — freshly made daily, available 24 hours.",
+        content: `${th.brand} ตู้คีออสก์สั่งเค้กพรีเมียม แตะเลือก สแกนจ่าย รับเค้กสดทำใหม่ทุกวัน พร้อมให้บริการ 24 ชั่วโมง`,
       },
-      { property: "og:title", content: "Cake Bin · Premium Cake Vending" },
+      { property: "og:title", content: `${th.brand} · ตู้จำหน่ายเค้กอัตโนมัติ` },
       {
         property: "og:description",
-        content: "Fresh cake anytime, anywhere — premium vending kiosk experience.",
+        content: "เค้กสดพร้อมเสิร์ฟทุกเวลา ทุกที่ — ประสบการณ์สั่งเค้กแบบตู้คีออสก์พรีเมียม",
       },
     ],
   }),

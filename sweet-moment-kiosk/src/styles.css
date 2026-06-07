@@ -101,6 +101,8 @@
     font-family: var(--font-sans);
     -webkit-font-smoothing: antialiased;
     overflow: hidden;
+    overflow-x: hidden;
+    max-width: 100vw;
     user-select: none;
     -webkit-tap-highlight-color: transparent;
   }
@@ -113,4 +115,28 @@
   .scrollbar-hide { scrollbar-width: none; }
   .bg-gradient-primary { background: linear-gradient(135deg, var(--primary), var(--accent)); }
   .bg-gradient-soft { background: linear-gradient(180deg, var(--secondary), var(--background)); }
+
+  .kiosk-grid-section {
+    padding: 16px 24px;
+    padding-bottom: max(16px, env(safe-area-inset-bottom, 0px));
+    padding-left: max(24px, env(safe-area-inset-left, 0px));
+    padding-right: max(24px, env(safe-area-inset-right, 0px));
+  }
+
+  .kiosk-grid-viewport {
+    overflow: hidden;
+    padding: 4px;
+  }
+
+  .kiosk-product-grid {
+    display: grid;
+    gap: 16px;
+    height: 100%;
+    width: 100%;
+    overflow: hidden;
+  }
+
+  .kiosk-safe-bottom {
+    padding-bottom: max(1.5rem, env(safe-area-inset-bottom, 0px));
+  }
 }

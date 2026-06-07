@@ -157,3 +157,20 @@ export async function switchToKiosk(req, res, next) {
     next(err);
   }
 }
+
+export async function cancelSwitchToKiosk(req, res, next) {
+  try {
+    const session = await getActiveMobileSessionById(req.params.sessionId);
+
+    const delivered = notifyCustomEvent(session.transactionId, {
+      type: 'KIOSK_SWITCH_CANCELLED',
+      session_id: session.id,
+      transaction_id: session.transactionId,
+      at: new Date().toISOString(),
+    });
+
+    return success(res, { delivered: delivered > 0 });
+  } catch (err) {
+    next(err);
+  }
+}

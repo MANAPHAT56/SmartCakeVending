@@ -4,6 +4,7 @@ import type { PayState } from "@/components/QrPaymentModal";
 import { createCheckout } from "@/lib/api/client";
 import type { CheckoutResult } from "@/types/kiosk";
 import { usePaymentWebSocket } from "./usePaymentWebSocket";
+import { th } from "@/i18n/th";
 
 export function usePaymentFlow(machineUuid: string | null) {
   const [product, setProduct] = useState<Product | null>(null);
@@ -38,7 +39,7 @@ export function usePaymentFlow(machineUuid: string | null) {
 
     try {
       if (!machineUuid) {
-        throw new Error("Missing kiosk machine UUID");
+        throw new Error(th.missingMachineUuid);
       }
 
       const result = await createCheckout(machineUuid, slotNumber);
@@ -48,7 +49,7 @@ export function usePaymentFlow(machineUuid: string | null) {
       if (requestRef.current !== requestId) return;
       setProduct(null);
       setState("waiting");
-      setError(err instanceof Error ? err.message : "Unable to create payment");
+      setError(err instanceof Error ? err.message : th.createPaymentFailed);
     } finally {
       if (requestRef.current === requestId) {
         setStarting(false);
@@ -78,7 +79,7 @@ export function usePaymentFlow(machineUuid: string | null) {
     }
 
     if (paymentStatus === "FAILED" || paymentStatus === "CANCELLED") {
-      setError("Payment was not completed");
+      setError(th.paymentNotCompleted);
       cancel();
     }
   }, [paymentStatus, cancel]);

@@ -1,4 +1,5 @@
 import type { ApiSlot, KioskProduct } from "@/types/kiosk";
+import { th } from "@/i18n/th";
 
 export function slotsToKioskProducts(slots: ApiSlot[]): KioskProduct[] {
   return slots
@@ -10,9 +11,9 @@ export function slotsToKioskProducts(slots: ApiSlot[]): KioskProduct[] {
       price: slot.product.price,
       imageUrl: slot.product.image_url?.trim() ?? "",
       description: slot.product.description?.trim() ?? "",
-      ingredients: "See product label",
-      storage: "Keep refrigerated",
-      freshness: "Available now",
+      ingredients: th.seeProductLabel,
+      storage: th.keepRefrigerated,
+      freshness: th.madeToday,
       available: slot.stock_quantity > 0,
       stockQuantity: slot.stock_quantity,
     }));

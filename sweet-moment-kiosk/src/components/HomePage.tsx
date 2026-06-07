@@ -12,6 +12,7 @@ import { usePaymentFlow } from "@/hooks/usePaymentFlow";
 import { getKioskSecret, getMachineId } from "@/lib/device";
 import { slotsToKioskProducts } from "@/lib/slots";
 import { kioskLogin } from "@/lib/api/client";
+import { th } from "@/i18n/th";
 
 const envMachineUuid = import.meta.env.VITE_MACHINE_UUID?.trim() || null;
 
@@ -49,7 +50,7 @@ export function HomePage() {
         if (!cancelled) setAuthState("ready");
       } catch (err) {
         if (!cancelled) {
-          setAuthError(err instanceof Error ? err.message : "เข้าสู่ระบบตู้ไม่สำเร็จ");
+          setAuthError(err instanceof Error ? err.message : th.loginFailed);
           setAuthState("register");
         }
       }
@@ -64,7 +65,7 @@ export function HomePage() {
   if (authState === "checking") {
     return (
       <main className="flex h-screen w-screen items-center justify-center bg-background text-lg font-bold text-foreground">
-        กำลังตรวจสอบการลงทะเบียนตู้...
+        {th.checkingRegistration}
       </main>
     );
   }
@@ -79,19 +80,19 @@ export function HomePage() {
   }
 
   return (
-    <main className="relative flex h-screen w-screen flex-col overflow-hidden">
+    <main className="relative flex h-screen w-screen max-w-[100vw] flex-col overflow-hidden">
       <FloatingDecorations />
       <HeroBanner onMobileOrder={() => setMobileOpen(true)} />
       <ProductGrid products={products} onSelect={setSelected} />
 
-      <footer className="shrink-0 px-8 pb-3 pt-1 text-center text-xs font-medium text-muted-foreground">
+      <footer className="kiosk-safe-bottom shrink-0 px-6 pb-4 pt-2 text-center text-xs font-medium text-muted-foreground">
         {authError
-          ? `สถานะการลงทะเบียน: ${authError}`
+          ? th.registrationStatus(authError)
           : slots.error
-            ? `ซิงก์สต็อกไม่สำเร็จ: ${slots.error}`
-            : "แตะสินค้าเพื่อดูรายละเอียด"}
+            ? th.syncStockFailed(slots.error)
+            : th.tapToView}
         {" · "}
-        {machineUuid ? "ตู้พร้อมใช้งาน" : "ยังไม่ได้เลือกตู้"}
+        {machineUuid ? th.machineReady : th.machineNotSelected}
       </footer>
 
       <ProductDetailModal

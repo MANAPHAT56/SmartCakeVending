@@ -1,5 +1,6 @@
 import { motion } from "framer-motion";
 import type { Cake } from "@/types/api";
+import { th } from "@/i18n/th";
 import { CakeImage } from "./CakeImage";
 
 type Props = {
@@ -17,17 +18,17 @@ export function CakeCard({ cake, index = 0, onSelect }: Props) {
       transition={{ duration: 0.35, delay: (index % 8) * 0.04 }}
       onClick={() => cake.available && onSelect(cake)}
       disabled={!cake.available}
-      className="group block w-full overflow-hidden rounded-3xl border-2 border-secondary/40 bg-card text-left shadow-card transition-all active:scale-[0.98] disabled:opacity-60"
+      className="group block h-full w-full overflow-hidden rounded-3xl border-2 border-secondary/40 bg-card text-left shadow-card transition-all active:scale-[0.98] disabled:opacity-60"
     >
       <div className="relative">
         <CakeImage src={cake.image} alt={cake.name} className="aspect-square w-full" />
         {!cake.available && (
           <span className="absolute right-3 top-3 rounded-full bg-destructive px-3 py-1 text-xs font-bold text-destructive-foreground">
-            Sold out
+            {th.soldOut}
           </span>
         )}
         <span className="absolute left-3 top-3 rounded-full bg-card/95 px-3 py-1 text-xs font-bold text-accent shadow-soft">
-          Slot {cake.slotNumber}
+          {th.slot(cake.slotNumber)}
         </span>
       </div>
       <div className="p-4">
@@ -42,9 +43,7 @@ export function CakeCard({ cake, index = 0, onSelect }: Props) {
             ฿{cake.price}
           </p>
         </div>
-        <p className="mt-3 text-right text-xs font-bold text-accent">
-          ดูรายละเอียด →
-        </p>
+        <p className="mt-3 text-right text-xs font-bold text-accent">{th.viewDetails}</p>
       </div>
     </motion.button>
   );

@@ -4,6 +4,7 @@ import { useDeviceRegistration } from "../hooks/useDeviceRegistration";
 import { FloatingDecorations } from "./FloatingDecorations";
 import { searchUnregisteredMachines } from "@/lib/api/client";
 import type { MachineRegistrationCandidate } from "@/types/kiosk";
+import { th } from "@/i18n/th";
 
 interface RegisterKioskPageProps {
   machineUuid: string | null;
@@ -36,8 +37,8 @@ export function RegisterKioskPage({ machineUuid, onSuccess }: RegisterKioskPageP
     machineUuid
       ? {
           machine_uuid: machineUuid,
-          name: "This kiosk",
-          location: "Stored machine UUID",
+          name: th.thisKiosk,
+          location: th.storedMachineUuid,
         }
       : null,
   );
@@ -84,7 +85,7 @@ export function RegisterKioskPage({ machineUuid, onSuccess }: RegisterKioskPageP
         }
       } catch (err) {
         if (!cancelled) {
-          setMachineError(err instanceof Error ? err.message : "Unable to search machines");
+          setMachineError(err instanceof Error ? err.message : th.searchMachinesFailed);
         }
       } finally {
         if (!cancelled) {
@@ -163,14 +164,12 @@ export function RegisterKioskPage({ machineUuid, onSuccess }: RegisterKioskPageP
             <MonitorSmartphone className="h-10 w-10" />
           </div>
           <h1 className="text-3xl font-bold tracking-tight text-foreground">
-            Register kiosk
+            {th.registerTitle}
           </h1>
-          <p className="text-sm text-muted-foreground">
-            Search and choose an unregistered machine, then enter the admin registration code.
-          </p>
+          <p className="text-sm text-muted-foreground">{th.registerDesc}</p>
           {selectedMachineUuid && (
             <p className="rounded-full bg-secondary px-3 py-1 text-xs font-semibold text-muted-foreground">
-              Machine UUID: {selectedMachineUuid}
+              {th.machineUuid(selectedMachineUuid)}
             </p>
           )}
         </div>
@@ -193,7 +192,7 @@ export function RegisterKioskPage({ machineUuid, onSuccess }: RegisterKioskPageP
           ) : (
             <>
               <div className="rounded-2xl bg-primary/10 p-4 text-sm font-semibold text-primary">
-                Selected machine: {selectedMachine.name}
+                {th.selectedMachine(selectedMachine.name)}
                 <button
                   type="button"
                   onClick={() => {
@@ -203,7 +202,7 @@ export function RegisterKioskPage({ machineUuid, onSuccess }: RegisterKioskPageP
                   disabled={locked || Boolean(machineUuid)}
                   className="ml-3 font-bold underline disabled:opacity-50"
                 >
-                  Change
+                  {th.changeMachine}
                 </button>
               </div>
 
@@ -215,21 +214,25 @@ export function RegisterKioskPage({ machineUuid, onSuccess }: RegisterKioskPageP
 
               {state === "pending" && (
                 <div className="rounded-xl bg-primary/10 p-4 text-center text-sm font-semibold text-primary">
-                  Registration request sent. Waiting for admin approval{requestId ? ` #${requestId}` : ""}.
+                  {th.registrationPending(requestId ? String(requestId) : null)}
                 </div>
               )}
 
               <div className="space-y-2">
                 <label className="text-sm font-semibold text-foreground">
-                  Registration Code
+                  {th.registrationCode}
                 </label>
                 <div className="relative">
                   <KeySquare className="absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-muted-foreground" />
                   <div
-                    aria-label="Registration Code"
+                    aria-label={th.registrationCode}
                     className="min-h-[60px] w-full rounded-xl border border-input bg-background py-3 pl-10 pr-4 text-center text-2xl font-bold tracking-widest text-foreground"
                   >
-                    {code || <span className="text-muted-foreground/50">ABCD-1234</span>}
+                    {code || (
+                      <span className="text-muted-foreground/50">
+                        {th.registrationCodePlaceholder}
+                      </span>
+                    )}
                   </div>
                 </div>
               </div>
@@ -253,7 +256,7 @@ export function RegisterKioskPage({ machineUuid, onSuccess }: RegisterKioskPageP
                   className="col-span-3 flex h-12 items-center justify-center gap-2 rounded-xl bg-card text-sm font-bold text-foreground shadow-sm transition active:scale-95 disabled:opacity-40"
                 >
                   <Delete className="h-4 w-4" />
-                  Delete
+                  {th.delete}
                 </button>
                 <button
                   type="button"
@@ -262,7 +265,7 @@ export function RegisterKioskPage({ machineUuid, onSuccess }: RegisterKioskPageP
                   className="col-span-3 flex h-12 items-center justify-center gap-2 rounded-xl bg-card text-sm font-bold text-destructive shadow-sm transition active:scale-95 disabled:opacity-40"
                 >
                   <X className="h-4 w-4" />
-                  Clear
+                  {th.clear}
                 </button>
               </div>
 
@@ -274,14 +277,14 @@ export function RegisterKioskPage({ machineUuid, onSuccess }: RegisterKioskPageP
                 {state === "verifying" ? (
                   <>
                     <Loader2 className="h-5 w-5 animate-spin" />
-                    Sending request...
+                    {th.sendingRequest}
                   </>
                 ) : state === "success" ? (
-                  "Registered"
+                  th.registered
                 ) : state === "pending" ? (
-                  "Waiting for approval"
+                  th.waitingApproval
                 ) : (
-                  "Submit registration request"
+                  th.submitRegistration
                 )}
               </button>
             </>
@@ -313,13 +316,13 @@ function MachinePicker({
 }) {
   return (
     <div className="flex flex-col gap-3">
-      <label className="text-sm font-semibold text-foreground">
-        Machine name or UUID
-      </label>
+      <label className="text-sm font-semibold text-foreground">{th.machineSearchLabel}</label>
       <div className="relative">
         <Search className="absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-muted-foreground" />
         <div className="min-h-[52px] w-full rounded-xl border border-input bg-background py-3 pl-10 pr-4 text-lg font-bold text-foreground">
-          {search || <span className="text-muted-foreground/50">Search machine name or UUID</span>}
+          {search || (
+            <span className="text-muted-foreground/50">{th.machineSearchPlaceholder}</span>
+          )}
         </div>
       </div>
 
@@ -341,7 +344,7 @@ function MachinePicker({
           className="col-span-3 flex h-11 items-center justify-center gap-2 rounded-xl bg-card text-sm font-bold text-foreground shadow-sm transition active:scale-95 disabled:opacity-40"
         >
           <Delete className="h-4 w-4" />
-          Delete
+          {th.delete}
         </button>
         <button
           type="button"
@@ -350,7 +353,7 @@ function MachinePicker({
           className="col-span-3 flex h-11 items-center justify-center gap-2 rounded-xl bg-card text-sm font-bold text-destructive shadow-sm transition active:scale-95 disabled:opacity-40"
         >
           <X className="h-4 w-4" />
-          Clear
+          {th.clear}
         </button>
       </div>
 
@@ -358,13 +361,13 @@ function MachinePicker({
         {loading ? (
           <div className="flex items-center justify-center gap-2 py-8 text-sm font-bold text-muted-foreground">
             <Loader2 className="h-4 w-4 animate-spin" />
-            Searching machines...
+            {th.searchingMachines}
           </div>
         ) : error ? (
           <p className="py-4 text-center text-sm font-bold text-destructive">{error}</p>
         ) : machines.length === 0 ? (
           <p className="py-4 text-center text-sm font-bold text-muted-foreground">
-            No unregistered machines found.
+            {th.noMachinesFound}
           </p>
         ) : (
           machines.map((machine) => {

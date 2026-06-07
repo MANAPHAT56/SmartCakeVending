@@ -3,14 +3,15 @@ import { useEffect, useState } from "react";
 import { MobileShell } from "@/components/MobileShell";
 import { StatusBlock } from "@/components/StatusBlock";
 import { fetchCurrentMobileSession } from "@/lib/api";
+import { th } from "@/i18n/th";
 
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "Cake Bin Mobile Session" },
+      { title: `${th.brand} · เซสชันมือถือ` },
       {
         name: "description",
-        content: "Mobile checkout session for Cake Bin kiosk orders.",
+        content: `เซสชันสั่งซื้อผ่านมือถือสำหรับตู้ ${th.brand}`,
       },
     ],
   }),
@@ -51,11 +52,7 @@ function MobileSessionGate() {
     <MobileShell page={{ name: "catalog" }}>
       <StatusBlock
         state={state === "loading" ? "loading" : "empty"}
-        message={
-          state === "loading"
-            ? "Checking mobile session..."
-            : "Session Expired. Please scan a new QR code at the Kiosk via the mobile menu."
-        }
+        message={state === "loading" ? th.checkingSession : th.sessionExpiredDesc}
       />
     </MobileShell>
   );

@@ -2,6 +2,7 @@ import { useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { X, ShoppingBag, Leaf, Snowflake, Clock } from "lucide-react";
 import type { Product } from "@/data/products";
+import { th } from "@/i18n/th";
 
 type Props = {
   product: Product | null;
@@ -38,13 +39,12 @@ export function ProductDetailModal({ product, onClose, onBuy }: Props) {
           >
             <button
               onClick={onClose}
-              aria-label="Close"
+              aria-label={th.close}
               className="absolute right-5 top-5 z-20 flex h-14 w-14 items-center justify-center rounded-full bg-card text-foreground shadow-[var(--shadow-card)] transition hover:bg-secondary active:scale-95"
             >
               <X size={28} strokeWidth={2.5} />
             </button>
 
-            {/* Left: image */}
             <div className="relative overflow-hidden bg-secondary">
               <img
                 src={product.imageUrl}
@@ -58,16 +58,15 @@ export function ProductDetailModal({ product, onClose, onBuy }: Props) {
               )}
             </div>
 
-            {/* Right: info */}
             <div className="flex min-h-0 flex-col gap-4 p-7">
               <div className="min-h-0 flex-1 overflow-y-auto pr-2 scrollbar-hide">
                 <p className="text-sm font-semibold uppercase tracking-wider text-accent">
-                  Cake Bin · Premium
+                  {th.premium}
                 </p>
                 <h2 className="mt-1 font-display text-3xl text-foreground">{product.name}</h2>
                 <div className="mt-3 flex items-baseline gap-2">
                   <span className="text-4xl font-bold text-accent">฿{product.price}</span>
-                  <span className="text-sm font-medium text-muted-foreground">per piece</span>
+                  <span className="text-sm font-medium text-muted-foreground">{th.perPiece}</span>
                 </div>
 
                 <p className="mt-4 text-[15px] leading-relaxed text-foreground/80">
@@ -75,15 +74,15 @@ export function ProductDetailModal({ product, onClose, onBuy }: Props) {
                 </p>
 
                 <div className="mt-5 grid grid-cols-1 gap-2.5">
-                  <InfoRow icon={<Leaf size={18} />} label="Ingredients" value={product.ingredients} />
-                  <InfoRow icon={<Snowflake size={18} />} label="Storage" value={product.storage} />
-                  <InfoRow icon={<Clock size={18} />} label="Freshness" value={product.freshness} />
+                  <InfoRow icon={<Leaf size={18} />} label={th.ingredients} value={product.ingredients} />
+                  <InfoRow icon={<Snowflake size={18} />} label={th.storage} value={product.storage} />
+                  <InfoRow icon={<Clock size={18} />} label={th.freshness} value={product.freshness} />
                 </div>
 
                 <div className="mt-4 inline-flex items-center gap-2 rounded-full bg-success/15 px-3 py-1.5">
                   <span className="h-2 w-2 rounded-full bg-success" />
                   <span className="text-sm font-semibold text-success">
-                    {product.available ? "Available now" : "Sold out"}
+                    {product.available ? th.availableNow : th.outOfStock}
                   </span>
                 </div>
               </div>
@@ -95,7 +94,7 @@ export function ProductDetailModal({ product, onClose, onBuy }: Props) {
                 className="flex h-[72px] w-full items-center justify-center gap-3 rounded-2xl bg-gradient-primary text-lg font-bold text-primary-foreground shadow-[var(--shadow-glow)] transition disabled:opacity-50"
               >
                 <ShoppingBag size={24} />
-                ซื้อสินค้า · Buy ฿{product.price}
+                {th.buyProduct(product.price)}
               </motion.button>
             </div>
           </motion.div>

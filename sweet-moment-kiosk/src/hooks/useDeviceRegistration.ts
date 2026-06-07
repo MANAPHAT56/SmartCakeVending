@@ -61,10 +61,10 @@ export function useDeviceRegistration(machineUuid: string | null) {
 
     try {
       if (!machineUuid) {
-        throw new Error("ไม่พบ Machine UUID ของตู้นี้");
+        throw new Error("ไม่พบรหัสตู้นี้");
       }
       if (!code.trim()) {
-        throw new Error("กรุณากรอก Registration Code");
+        throw new Error("กรุณากรอกรหัสลงทะเบียน");
       }
 
       const request = await createRegistrationRequest({

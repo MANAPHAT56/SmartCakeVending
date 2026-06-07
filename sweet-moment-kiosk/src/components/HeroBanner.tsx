@@ -1,9 +1,10 @@
 import { motion } from "framer-motion";
 import { CakeSlice, Clock, Smartphone, Sparkles } from "lucide-react";
+import { th } from "@/i18n/th";
 
 export function HeroBanner({ onMobileOrder }: { onMobileOrder?: () => void }) {
   return (
-    <header className="relative z-10 flex h-[18vh] min-h-[132px] shrink-0 items-center justify-between gap-6 px-8 py-4">
+    <header className="relative z-10 flex h-[16vh] min-h-[120px] max-h-[160px] shrink-0 items-center justify-between gap-4 px-6 py-3 portrait:min-h-[108px] portrait:px-4">
       <div className="flex min-w-0 items-center gap-4">
         <motion.div
           initial={{ scale: 0, rotate: -20 }}
@@ -26,7 +27,7 @@ export function HeroBanner({ onMobileOrder }: { onMobileOrder?: () => void }) {
             บ้านกล่อง<span className="text-accent">เค้ก</span>
           </h1>
           <p className="mt-1 text-sm font-medium text-muted-foreground">
-            เค้กสดพร้อมเสิร์ฟทุกเวลา
+            {th.brandTagline}
           </p>
         </div>
       </div>
@@ -42,7 +43,7 @@ export function HeroBanner({ onMobileOrder }: { onMobileOrder?: () => void }) {
             className="flex h-12 items-center gap-2 rounded-full bg-card px-5 text-sm font-bold text-foreground shadow-[var(--shadow-soft)] transition hover:bg-secondary active:scale-95"
           >
             <Smartphone size={18} className="text-accent" />
-            สั่งผ่านมือถือ
+            {th.orderViaMobile}
           </motion.button>
         )}
         <motion.div
@@ -52,7 +53,7 @@ export function HeroBanner({ onMobileOrder }: { onMobileOrder?: () => void }) {
           className="flex items-center gap-2 rounded-full bg-card px-4 py-2 shadow-[var(--shadow-soft)]"
         >
           <Sparkles size={16} className="text-accent" />
-          <span className="text-sm font-bold text-foreground">ทำสดใหม่ทุกวัน</span>
+          <span className="text-sm font-bold text-foreground">{th.freshDaily}</span>
         </motion.div>
         <motion.div
           initial={{ opacity: 0, x: 20 }}
@@ -61,7 +62,7 @@ export function HeroBanner({ onMobileOrder }: { onMobileOrder?: () => void }) {
           className="flex items-center gap-2 rounded-full bg-gradient-primary px-4 py-2 text-primary-foreground shadow-[var(--shadow-soft)]"
         >
           <Clock size={16} />
-          <span className="text-sm font-bold">พร้อมให้บริการ 24 ชั่วโมง</span>
+          <span className="text-sm font-bold">{th.open24h}</span>
         </motion.div>
       </div>
     </header>

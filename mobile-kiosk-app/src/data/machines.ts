@@ -96,7 +96,7 @@ export const getMachine = (id: string): Machine | undefined => {
   return {
     id,
     name: `ตู้เค้ก #${id}`,
-    location: "Cake Bin Vending",
+    location: "ตู้จำหน่าย บ้านกล่องเค้ก",
     status: "online",
     products: Array.from({ length: 14 }).map((_, i) => ({
       id: `${id}-${i + 1}`,

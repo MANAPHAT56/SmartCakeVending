@@ -83,3 +83,10 @@ export function switchSessionToKiosk(sessionId: string) {
     { method: "POST" },
   );
 }
+
+export function cancelSessionKioskSwitch(sessionId: string) {
+  return request<{ delivered: boolean }>(
+    `/api/mobile/sessions/${encodeURIComponent(sessionId)}/cancel-switch-to-kiosk`,
+    { method: "POST" },
+  );
+}

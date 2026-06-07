@@ -2,8 +2,9 @@ import { createFileRoute } from "@tanstack/react-router";
 import { motion } from "framer-motion";
 import {
   CheckCircle2,
-  CreditCard,
+  ChevronRight,
   Home,
+  Loader2,
   Package,
   Smartphone,
   Store,
@@ -11,28 +12,35 @@ import {
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { MobileShell } from "@/components/MobileShell";
+import { ProductDetailModal } from "@/components/ProductDetailModal";
 import { StatusBlock } from "@/components/StatusBlock";
-import {
-  fetchMobileSessionBySecret,
-  switchSessionToKiosk,
-} from "@/lib/api";
+import { fetchMobileSessionBySecret, switchSessionToKiosk, cancelSessionKioskSwitch } from "@/lib/api";
 import { usePaymentWebSocket } from "@/hooks/usePaymentWebSocket";
+import { th } from "@/i18n/th";
 import type { ApiSlot, MobileSessionResponse } from "@/types/api";
 
 export const Route = createFileRoute("/mobile-entry/$secret")({
   head: () => ({
     meta: [
-      { title: "Mobile checkout - Cake Bin" },
+      { title: `${th.brand} · ชำระเงินผ่านมือถือ` },
       {
         name: "description",
-        content: "Choose how to pay for your Cake Bin vending order.",
+        content: `เลือกวิธีชำระเงินสำหรับคำสั่งซื้อจากตู้ ${th.brand}`,
       },
     ],
   }),
   component: MobileEntryPage,
 });
 
-type ViewState = "loading" | "catalog" | "checkout" | "switching" | "paying" | "success" | "expired";
+type ViewState =
+  | "loading"
+  | "catalog"
+  | "detail"
+  | "checkout"
+  | "switching"
+  | "paying"
+  | "success"
+  | "expired";
 
 function MobileEntryPage() {
   const { secret } = Route.useParams();
@@ -88,7 +96,7 @@ function MobileEntryPage() {
     }
 
     if (paymentStatus === "FAILED" || paymentStatus === "CANCELLED") {
-      setError("Payment was not completed. Please scan a new QR code at the kiosk.");
+      setError(th.paymentNotCompleted);
       setView("expired");
     }
   }, [paymentStatus]);
@@ -112,25 +120,45 @@ function MobileEntryPage() {
     };
   }, [view]);
 
+  function handleBack() {
+    if (view === "checkout" || view === "switching" || view === "paying") {
+      if (session && (view === "switching" || view === "paying" || view === "checkout")) {
+        cancelSessionKioskSwitch(session.session_id).catch(() => {});
+      }
+      setView("catalog");
+      return;
+    }
+    if (view === "detail") {
+      setView("catalog");
+    }
+  }
+
   async function handleSwitchToKiosk() {
     if (!session) return;
     setView("switching");
     setError(null);
 
     try {
-      await switchSessionToKiosk(session.session_id);
+      const response = await switchSessionToKiosk(session.session_id);
+      if (!response.delivered) {
+        throw new Error(th.paymentNotCompleted || "ตู้ไม่พร้อมรับคำสั่งซื้อ กรุณาสแกน QR ใหม่ที่หน้าตู้");
+      }
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Unable to switch to kiosk payment");
-      setView("checkout");
+      setError(err instanceof Error ? err.message : th.switchToKioskFailed);
+      if (err instanceof Error && (err.message === th.paymentNotCompleted || err.message.includes("กรุณาสแกน"))) {
+        setView("expired");
+      } else {
+        setView("checkout");
+      }
     }
   }
 
-  async function handlePayOnline() {
+  function handlePayOnline() {
     if (!session) return;
     setError(null);
 
     if (!session.payment?.promptpay?.image_url_png && !session.payment?.promptpay?.image_url_svg) {
-      setError("PromptPay QR is not available for this session. Please scan a new QR code.");
+      setError(th.promptPayUnavailable);
       return;
     }
 
@@ -140,7 +168,7 @@ function MobileEntryPage() {
   if (view === "loading") {
     return (
       <MobileShell page={{ name: "catalog" }}>
-        <StatusBlock state="loading" message="Loading mobile session..." />
+        <StatusBlock state="loading" message={th.loadingSession} />
       </MobileShell>
     );
   }
@@ -156,15 +184,19 @@ function MobileEntryPage() {
   const selectedProduct = selectedSlot?.product;
   const amount = session.transaction.amount ?? selectedProduct?.price ?? 0;
 
+  const shellPage =
+    view === "catalog"
+      ? { name: "catalog" as const }
+      : {
+          name: "detail" as const,
+          slotNumber: selectedSlot?.slot_number ?? session.transaction.slot_number,
+        };
+
   return (
     <MobileShell
       machine={session.machine}
-      page={
-        view === "catalog"
-          ? { name: "catalog" }
-          : { name: "detail", slotNumber: selectedSlot?.slot_number ?? session.transaction.slot_number }
-      }
-      onBack={() => setView("catalog")}
+      page={shellPage}
+      onBack={view !== "catalog" && view !== "success" ? handleBack : undefined}
     >
       {view === "success" ? (
         <SuccessState seconds={successSeconds} onHome={() => setView("expired")} />
@@ -173,32 +205,32 @@ function MobileEntryPage() {
           <OrderSummary slot={selectedSlot} amount={amount} />
           <PromptPayPaymentState session={session} connectionError={connectionError} />
         </section>
-      ) : view === "checkout" || view === "switching" || view === "paying" ? (
+      ) : view === "checkout" || view === "switching" ? (
         <section className="flex flex-1 flex-col gap-4">
           <OrderSummary slot={selectedSlot} amount={amount} />
 
           <div className="mt-auto rounded-3xl border-2 border-secondary bg-card p-4 shadow-card">
             <p className="text-xs font-bold uppercase tracking-wide text-accent">
-              Checkout action
+              {th.checkoutAction}
             </p>
             <h2 className="mt-1 font-display text-2xl font-bold text-foreground">
-              Choose payment method
+              {th.choosePayment}
             </h2>
 
             <div className="mt-5 grid gap-3">
               <button
                 type="button"
-                disabled={view === "paying" || view === "switching"}
+                disabled={view === "switching"}
                 onClick={handlePayOnline}
                 className="bubble-btn flex items-center justify-center gap-2 px-5 text-base disabled:opacity-60"
               >
                 <Smartphone size={20} />
-                ชำระเงินผ่านมือถือทันที
+                {th.payOnMobile}
               </button>
 
               <button
                 type="button"
-                disabled={view === "paying" || view === "switching"}
+                disabled={view === "switching"}
                 onClick={handleSwitchToKiosk}
                 className="bubble-btn-soft flex items-center justify-center gap-2 px-5 text-base disabled:opacity-60"
               >
@@ -207,7 +239,7 @@ function MobileEntryPage() {
                 ) : (
                   <Store size={20} />
                 )}
-                สลับไปจ่ายที่หน้าตู้
+                {th.payAtKiosk}
               </button>
             </div>
 
@@ -220,20 +252,16 @@ function MobileEntryPage() {
         </section>
       ) : (
         <section className="flex flex-1 flex-col gap-4">
-          <OrderSummary slot={selectedSlot} amount={amount} />
-
           <div className="rounded-3xl border-2 border-secondary/60 bg-card p-4 shadow-card">
             <div className="flex items-center justify-between gap-3">
               <div>
                 <p className="text-xs font-bold uppercase tracking-wide text-accent">
-                  Available at this kiosk
+                  {th.availableAtKiosk}
                 </p>
-                <h2 className="font-display text-xl font-bold text-foreground">
-                  Products
-                </h2>
+                <h2 className="font-display text-xl font-bold text-foreground">{th.products}</h2>
               </div>
               <span className="rounded-full bg-secondary px-3 py-1 text-xs font-bold text-accent">
-                {activeSlots.length} in stock
+                {th.inStock(activeSlots.length)}
               </span>
             </div>
 
@@ -242,12 +270,11 @@ function MobileEntryPage() {
                 <button
                   key={slot.slot_number}
                   type="button"
-                  onClick={() => setSelectedSlot(slot)}
-                  className={`flex items-center gap-3 rounded-2xl border-2 p-3 text-left transition ${
-                    selectedSlot?.slot_number === slot.slot_number
-                      ? "border-accent bg-secondary/60"
-                      : "border-secondary/50 bg-card"
-                  }`}
+                  onClick={() => {
+                    setSelectedSlot(slot);
+                    setView("detail");
+                  }}
+                  className="flex items-center gap-3 rounded-2xl border-2 border-secondary/50 bg-card p-3 text-left transition active:scale-[0.99]"
                 >
                   <ProductImage slot={slot} />
                   <div className="min-w-0 flex-1">
@@ -255,28 +282,31 @@ function MobileEntryPage() {
                       {slot.product?.name}
                     </p>
                     <p className="text-xs font-semibold text-foreground/60">
-                      Slot {slot.slot_number} · {slot.stock_quantity} left
+                      {th.slot(slot.slot_number)} · {th.slotLeft(slot.stock_quantity)}
                     </p>
                   </div>
-                  <span className="font-display text-lg font-bold text-accent">
-                    THB {slot.product?.price}
-                  </span>
+                  <div className="flex shrink-0 items-center gap-1">
+                    <span className="font-display text-lg font-bold text-accent">
+                      ฿{slot.product?.price}
+                    </span>
+                    <ChevronRight size={18} className="text-accent" />
+                  </div>
                 </button>
               ))}
             </div>
           </div>
 
-          <button
-            type="button"
-            disabled={!selectedSlot}
-            onClick={() => setView("checkout")}
-            className="bubble-btn mt-auto flex items-center justify-center gap-2 px-5 disabled:opacity-60"
-          >
-            <CreditCard size={20} />
-            Continue to checkout
-          </button>
+          <p className="mt-auto text-center text-xs font-semibold text-foreground/50">
+            {th.tapToViewBeforeBuy}
+          </p>
         </section>
       )}
+
+      <ProductDetailModal
+        slot={view === "detail" ? selectedSlot : null}
+        onClose={() => setView("catalog")}
+        onBuy={() => setView("checkout")}
+      />
     </MobileShell>
   );
 }
@@ -294,31 +324,32 @@ function PromptPayPaymentState({
   return (
     <div className="mt-auto rounded-3xl border-2 border-secondary bg-card p-5 text-center shadow-card">
       <p className="text-xs font-bold uppercase tracking-wide text-accent">
-        PromptPay payment
+        {th.promptPayPayment}
       </p>
       <h2 className="mt-1 font-display text-2xl font-bold text-foreground">
-        Scan with your banking app
+        {th.scanBankingApp}
       </h2>
       <div className="mx-auto mt-5 w-fit rounded-3xl bg-secondary/50 p-3">
         {promptPayImage ? (
           <img
             src={promptPayImage}
-            alt="PromptPay QR"
+            alt={th.promptPayQr}
             width={260}
             height={260}
             className="size-64 rounded-2xl bg-white"
           />
         ) : (
           <div className="grid size-64 place-items-center rounded-2xl bg-white text-sm font-bold text-destructive">
-            QR unavailable
+            {th.qrUnavailable}
           </div>
         )}
       </div>
-      <p className="mt-4 text-sm font-semibold text-foreground/60">
-        Waiting for payment confirmation from backend webhook.
-      </p>
+      <p className="mt-4 text-sm font-semibold text-foreground/60">{th.waitingConfirmation}</p>
       <p className="mt-2 text-xs font-bold text-foreground/50">
-        Transaction #{session.transaction_id} · {session.payment?.status ?? session.transaction.payment_status}
+        {th.transaction(
+          session.transaction_id,
+          session.payment?.status ?? session.transaction.payment_status,
+        )}
       </p>
       {connectionError && (
         <p className="mt-3 text-sm font-bold text-destructive">{connectionError}</p>
@@ -333,16 +364,16 @@ function OrderSummary({ slot, amount }: { slot: ApiSlot | null; amount: number }
       <div className="flex items-center gap-4">
         <ProductImage slot={slot} large />
         <div className="min-w-0 flex-1">
-          <p className="text-xs font-bold uppercase tracking-wide text-accent">Current order</p>
+          <p className="text-xs font-bold uppercase tracking-wide text-accent">{th.currentOrder}</p>
           <h2 className="mt-1 truncate font-display text-xl font-bold text-foreground">
-            {slot?.product?.name ?? "Selected product"}
+            {slot?.product?.name ?? th.selectedProduct}
           </h2>
           <p className="mt-1 flex items-center gap-1 text-xs font-semibold text-foreground/60">
             <Package size={14} />
-            Slot {slot?.slot_number ?? "-"}
+            {th.slot(slot?.slot_number ?? "-")}
           </p>
         </div>
-        <p className="font-display text-2xl font-bold text-accent">THB {amount}</p>
+        <p className="font-display text-2xl font-bold text-accent">฿{amount}</p>
       </div>
     </div>
   );
@@ -381,10 +412,10 @@ function SuccessState({ seconds, onHome }: { seconds: number; onHome: () => void
           <CheckCircle2 size={42} />
         </div>
         <h2 className="mt-4 font-display text-2xl font-bold text-foreground">
-          Payment successful
+          {th.paymentSuccess}
         </h2>
         <p className="mt-2 text-sm font-semibold text-foreground/60">
-          The kiosk is opening the door. Returning home in {seconds}s.
+          {th.kioskOpening(seconds)}
         </p>
         <button
           type="button"
@@ -392,7 +423,7 @@ function SuccessState({ seconds, onHome }: { seconds: number; onHome: () => void
           className="bubble-btn mt-6 inline-flex items-center justify-center gap-2 px-5"
         >
           <Home size={18} />
-          Back to Home
+          {th.backHome}
         </button>
       </motion.div>
     </section>
@@ -407,11 +438,9 @@ function ExpiredState({ message }: { message?: string | null }) {
           <XCircle size={30} />
         </div>
         <h1 className="mt-4 font-display text-2xl font-bold text-foreground">
-          Session Expired
+          {th.sessionExpired}
         </h1>
-        <p className="mt-2 text-sm font-bold text-foreground/70">
-          Please scan a new QR code at the Kiosk via the mobile menu.
-        </p>
+        <p className="mt-2 text-sm font-bold text-foreground/70">{th.sessionExpiredDesc}</p>
         {message && <p className="mt-3 text-xs font-semibold text-destructive">{message}</p>}
       </div>
     </div>

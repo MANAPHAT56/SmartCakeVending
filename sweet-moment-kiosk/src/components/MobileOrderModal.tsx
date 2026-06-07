@@ -5,6 +5,7 @@ import type { Product } from "@/data/products";
 import type { CheckoutResult } from "@/types/kiosk";
 import { createMobileSession } from "@/lib/api/client";
 import { usePaymentWebSocket } from "@/hooks/usePaymentWebSocket";
+import { th } from "@/i18n/th";
 
 type Props = {
   open: boolean;
@@ -39,7 +40,7 @@ export function MobileOrderModal({
     }
 
     if (!machineUuid || !product) {
-      setError("No available product or machine UUID for mobile order");
+      setError(th.noProductOrMachine);
       return;
     }
 
@@ -54,7 +55,7 @@ export function MobileOrderModal({
       })
       .catch((err) => {
         if (!cancelled) {
-          setError(err instanceof Error ? err.message : "Unable to create mobile session");
+          setError(err instanceof Error ? err.message : th.createSessionFailed);
         }
       })
       .finally(() => {
@@ -108,7 +109,7 @@ export function MobileOrderModal({
           >
             <button
               onClick={onClose}
-              aria-label="Close"
+              aria-label={th.close}
               className="absolute right-5 top-5 z-20 flex h-14 w-14 items-center justify-center rounded-full bg-card text-foreground shadow-[var(--shadow-card)] transition hover:bg-secondary active:scale-95"
             >
               <X size={28} strokeWidth={2.5} />
@@ -117,12 +118,10 @@ export function MobileOrderModal({
             <div className="flex flex-col items-center justify-center gap-5 bg-gradient-soft p-7 text-center">
               <div className="flex items-center gap-2 rounded-full bg-card px-4 py-2 shadow-[var(--shadow-soft)]">
                 <Smartphone size={18} className="text-accent" />
-                <span className="text-sm font-bold text-foreground">Order on your phone</span>
+                <span className="text-sm font-bold text-foreground">{th.mobileOrderTitle}</span>
               </div>
 
-              <p className="font-display text-2xl text-foreground">
-                Scan to open the mobile order page
-              </p>
+              <p className="font-display text-2xl text-foreground">{th.scanMobileQr}</p>
 
               <div className="relative rounded-3xl bg-card p-4 shadow-[var(--shadow-glow)]">
                 {loading ? (
@@ -132,7 +131,7 @@ export function MobileOrderModal({
                 ) : qrUrl ? (
                   <img
                     src={qrUrl}
-                    alt="Mobile order QR"
+                    alt={th.mobileOrderQr}
                     width={350}
                     height={350}
                     className="h-[280px] w-[280px] rounded-2xl"
@@ -147,7 +146,7 @@ export function MobileOrderModal({
               <div className="flex items-center gap-2 rounded-full bg-blush px-4 py-2">
                 <Wifi size={16} className="text-accent" />
                 <span className="text-xs font-semibold text-foreground">
-                  Session {transactionId ? `#${transactionId}` : "pending"} · valid 24h
+                  {th.sessionInfo(transactionId ? String(transactionId) : null)}
                 </span>
               </div>
 
@@ -161,28 +160,26 @@ export function MobileOrderModal({
             <div className="flex flex-col justify-center gap-5 p-7">
               <div>
                 <p className="text-xs font-bold uppercase tracking-widest text-accent">
-                  Live mobile session
+                  {th.mobileSessionTitle}
                 </p>
                 <h2 className="mt-2 font-display text-3xl text-foreground">
-                  Waiting for the customer
+                  {th.waitingCustomer}
                 </h2>
                 <p className="mt-3 text-sm font-semibold leading-6 text-muted-foreground">
-                  This kiosk will update automatically after the mobile checkout action.
+                  {th.mobileSessionDesc}
                 </p>
               </div>
 
               <div className="rounded-2xl border-2 border-dashed border-border bg-secondary/50 p-4">
                 <p className="text-xs font-bold uppercase tracking-widest text-muted-foreground">
-                  Session status
+                  {th.sessionStatus}
                 </p>
                 <div className="mt-3 rounded-2xl bg-card px-4 py-3 shadow-[var(--shadow-soft)]">
                   <p className="text-sm font-bold text-foreground">
-                    {transactionId ? `Transaction #${transactionId}` : "Creating secure link"}
+                    {transactionId ? th.transaction(transactionId) : th.creatingLink}
                   </p>
                   <p className="mt-1 text-xs font-semibold text-muted-foreground">
-                    {paymentStatus
-                      ? `Last event: ${paymentStatus}`
-                      : "No mobile action yet"}
+                    {paymentStatus ? th.lastEvent(paymentStatus) : th.noMobileAction}
                   </p>
                 </div>
               </div>

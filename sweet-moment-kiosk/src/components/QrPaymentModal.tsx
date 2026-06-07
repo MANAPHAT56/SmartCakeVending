@@ -3,6 +3,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { Check, Home, Loader2, RefreshCw, X } from "lucide-react";
 import type { Product } from "@/data/products";
 import type { CheckoutResult } from "@/types/kiosk";
+import { th } from "@/i18n/th";
 
 export type PayState = "waiting" | "success" | "dispensing" | "complete";
 
@@ -81,7 +82,7 @@ export function QrPaymentModal({
           >
             <button
               onClick={onClose}
-              aria-label="ปิดหน้าชำระเงิน"
+              aria-label={th.closePayment}
               className="absolute right-5 top-5 z-20 flex h-14 w-14 items-center justify-center rounded-full bg-card text-foreground shadow-[var(--shadow-card)] transition hover:bg-secondary active:scale-95"
             >
               <X size={28} strokeWidth={2.5} />
@@ -96,12 +97,12 @@ export function QrPaymentModal({
                 />
               </div>
               <div className="shrink-0">
-                <p className="text-xs font-bold text-accent">รายการที่เลือก</p>
+                <p className="text-xs font-bold text-accent">{th.selectedItem}</p>
                 <h3 className="mt-1 line-clamp-2 font-display text-2xl text-foreground">
                   {product.name}
                 </h3>
                 <div className="mt-2 flex items-baseline justify-between">
-                  <span className="text-sm font-medium text-muted-foreground">ยอดชำระ</span>
+                  <span className="text-sm font-medium text-muted-foreground">{th.paymentAmount}</span>
                   <span className="text-3xl font-bold text-accent">฿{amount}</span>
                 </div>
               </div>
@@ -117,12 +118,8 @@ export function QrPaymentModal({
                     exit={{ opacity: 0, y: -10 }}
                     className="flex w-full flex-col items-center"
                   >
-                    <p className="font-display text-2xl text-foreground">
-                      สแกน QR พร้อมเพย์เพื่อชำระเงิน
-                    </p>
-                    <p className="mt-1 text-sm text-muted-foreground">
-                      ตู้จะเปลี่ยนสถานะอัตโนมัติเมื่อระบบยืนยันการชำระเงิน
-                    </p>
+                    <p className="font-display text-2xl text-foreground">{th.scanPromptPay}</p>
+                    <p className="mt-1 text-sm text-muted-foreground">{th.autoUpdateOnPay}</p>
 
                     <div className="relative mt-5 rounded-3xl bg-card p-4 shadow-[var(--shadow-glow)]">
                       {starting ? (
@@ -132,14 +129,14 @@ export function QrPaymentModal({
                       ) : promptPayImage ? (
                         <img
                           src={promptPayImage}
-                          alt="QR พร้อมเพย์"
+                          alt={th.promptPayQr}
                           width={350}
                           height={350}
                           className="h-[300px] w-[300px] rounded-2xl bg-white"
                         />
                       ) : (
                         <div className="flex h-[300px] w-[300px] items-center justify-center rounded-2xl bg-secondary p-8 text-sm font-bold text-destructive">
-                          ไม่พบ QR พร้อมเพย์ กรุณาสร้างรายการใหม่
+                          {th.noPromptPayQr}
                         </div>
                       )}
                     </div>
@@ -147,7 +144,7 @@ export function QrPaymentModal({
                     <div className="mt-4 flex items-center gap-2 rounded-full bg-blush px-4 py-2">
                       <Loader2 size={16} className="animate-spin text-accent" />
                       <span className="text-sm font-semibold text-foreground">
-                        รอการชำระเงิน · {mm}:{ss}
+                        {th.waitingPayment(`${mm}:${ss}`)}
                       </span>
                     </div>
 
@@ -159,10 +156,10 @@ export function QrPaymentModal({
 
                     <div className="mt-5 flex gap-3">
                       <ActionButton onClick={onRefresh} icon={<RefreshCw size={18} />}>
-                        สร้าง QR ใหม่
+                        {th.regenerateQr}
                       </ActionButton>
                       <ActionButton onClick={onCancel} variant="ghost">
-                        ยกเลิกรายการ
+                        {th.cancelOrder}
                       </ActionButton>
                     </div>
                   </motion.div>
@@ -185,13 +182,13 @@ export function QrPaymentModal({
                       <Check size={64} strokeWidth={3} />
                     </motion.div>
                     <h3 className="mt-6 font-display text-3xl text-foreground">
-                      ชำระเงินสำเร็จ
+                      {th.paymentSuccess}
                     </h3>
                     <p className="mt-2 text-base font-medium text-muted-foreground">
-                      ระบบส่งคำสั่งเปิดช่องสินค้าแล้ว กำลังกลับหน้าหลักใน {successSeconds} วินาที
+                      {th.dispensingReturn(successSeconds)}
                     </p>
                     <ActionButton onClick={onClose} icon={<Home size={18} />} variant="primary">
-                      กลับหน้าหลัก
+                      {th.backHome}
                     </ActionButton>
                   </motion.div>
                 )}
