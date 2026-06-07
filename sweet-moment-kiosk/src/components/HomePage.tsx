@@ -108,6 +108,7 @@ export function HomePage() {
         open={mobileOpen}
         machineUuid={machineUuid}
         product={mobileProduct}
+        products={products}
         onClose={() => setMobileOpen(false)}
         onPayAtKiosk={(product, checkout) => {
           setMobileOpen(false);

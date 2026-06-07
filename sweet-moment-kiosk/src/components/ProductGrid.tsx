@@ -42,11 +42,10 @@ export function ProductGrid({
   const visible = products.slice(start, start + PAGE_SIZE);
 
   const { gridCols, gridRows } = useMemo(() => {
-    const count = visible.length;
-    const cols = Math.min(maxCols, Math.max(1, count));
-    const rows = Math.max(1, Math.ceil(count / cols));
+    const cols = maxCols;
+    const rows = Math.max(1, Math.ceil(PAGE_SIZE / cols));
     return { gridCols: cols, gridRows: rows };
-  }, [visible.length, maxCols]);
+  }, [maxCols]);
 
   useEffect(() => {
     setPage((current) => Math.min(current, totalPages - 1));

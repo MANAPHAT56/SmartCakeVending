@@ -137,3 +137,10 @@ export function simulateMobilePaySuccess(transactionId: number) {
     { method: "POST" },
   );
 }
+
+export function invalidateMobileSession(sessionId: string) {
+  return request<{ delivered: boolean }>(
+    `/api/mobile/sessions/${encodeURIComponent(sessionId)}/invalidate`,
+    { method: "POST" },
+  );
+}

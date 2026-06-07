@@ -29,7 +29,7 @@ export function ProductCard({ product, onSelect, index }: Props) {
         </span>
       )}
 
-      <div className="relative aspect-square w-full shrink-0 overflow-hidden bg-secondary">
+      <div className="relative flex-1 min-h-0 w-full overflow-hidden bg-secondary">
         <motion.img
           src={product.imageUrl}
           alt={product.name}
@@ -41,7 +41,7 @@ export function ProductCard({ product, onSelect, index }: Props) {
         <div className="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-black/20 to-transparent" />
       </div>
 
-      <div className="flex min-h-0 flex-1 items-center justify-between gap-2 px-4 py-3">
+      <div className="flex shrink-0 items-center justify-between gap-2 px-4 py-3">
         <div className="min-w-0 flex-1">
           <h3 className="line-clamp-2 text-base font-bold leading-snug text-foreground">
             {product.name}

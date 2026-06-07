@@ -7,6 +7,7 @@ import {
   switchSessionToKiosk,
   switchToKiosk,
   cancelSwitchToKiosk,
+  invalidateMobileSession,
 } from '../controllers/mobileController.js';
 import { requireKioskAuth } from '../middleware/kioskAuthMiddleware.js';
 
@@ -22,6 +23,7 @@ router.get('/entry/:secret', getMobileSessionBySecret);
 router.get('/sessions/current', getCurrentMobileSession);
 router.post('/sessions/:sessionId/switch-to-kiosk', switchSessionToKiosk);
 router.post('/sessions/:sessionId/cancel-switch-to-kiosk', cancelSwitchToKiosk);
+router.post('/sessions/:sessionId/invalidate', invalidateMobileSession);
 
 // Read mobile order session for QR-scanned mobile app
 router.get('/:transactionId/session', getMobileSession);

@@ -3,7 +3,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { X, Smartphone, Wifi, QrCode, Loader2 } from "lucide-react";
 import type { Product } from "@/data/products";
 import type { CheckoutResult } from "@/types/kiosk";
-import { createMobileSession } from "@/lib/api/client";
+import { createMobileSession, invalidateMobileSession } from "@/lib/api/client";
 import { usePaymentWebSocket } from "@/hooks/usePaymentWebSocket";
 import { th } from "@/i18n/th";
 
@@ -11,6 +11,7 @@ type Props = {
   open: boolean;
   machineUuid: string | null;
   product: Product | null;
+  products: Product[];
   onClose: () => void;
   onPayAtKiosk: (product: Product, checkout: CheckoutResult) => void;
   onMobilePaid: (product: Product, checkout: CheckoutResult) => void;
@@ -28,6 +29,9 @@ export function MobileOrderModal({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const handledStatusRef = useRef<string | null>(null);
+  const hasRequestedRef = useRef<boolean>(false);
+  const initialProductsRef = useRef<Product[] | null>(null);
+  const [productChangedWarning, setProductChangedWarning] = useState(false);
   const transactionId = checkout?.transaction_id;
   const { paymentStatus, connectionError } = usePaymentWebSocket(transactionId, Boolean(open && transactionId));
 
@@ -36,6 +40,9 @@ export function MobileOrderModal({
       setCheckout(null);
       setError(null);
       handledStatusRef.current = null;
+      hasRequestedRef.current = false;
+      setProductChangedWarning(false);
+      initialProductsRef.current = null;
       return;
     }
 
@@ -44,10 +51,15 @@ export function MobileOrderModal({
       return;
     }
 
+    if (hasRequestedRef.current) return;
+    hasRequestedRef.current = true;
+    initialProductsRef.current = products;
+
     let cancelled = false;
     setLoading(true);
     setError(null);
     handledStatusRef.current = null;
+    setProductChangedWarning(false);
 
     createMobileSession(machineUuid, product.slotNumber ?? product.id)
       .then((result) => {
@@ -65,7 +77,18 @@ export function MobileOrderModal({
     return () => {
       cancelled = true;
     };
-  }, [open, machineUuid, product]);
+  }, [open, machineUuid, product, products]);
+
+  useEffect(() => {
+    if (open && checkout && initialProductsRef.current) {
+      if (products !== initialProductsRef.current) {
+        setProductChangedWarning(true);
+        if (checkout.mobile_session?.session_id) {
+          invalidateMobileSession(checkout.mobile_session.session_id).catch(() => {});
+        }
+      }
+    }
+  }, [open, checkout, products]);
 
   useEffect(() => {
     if (!open || !product || !checkout || !paymentStatus) return;
@@ -128,6 +151,25 @@ export function MobileOrderModal({
                   <div className="flex h-[280px] w-[280px] items-center justify-center rounded-2xl bg-secondary">
                     <Loader2 size={56} className="animate-spin text-accent" />
                   </div>
+                ) : productChangedWarning ? (
+                  <div className="flex h-[280px] w-[280px] flex-col items-center justify-center rounded-2xl border-2 border-destructive/20 bg-destructive/10 p-6 text-center">
+                    <p className="text-sm font-bold text-destructive">
+                      ขออภัยสินค้ามีการเปลี่ยนแปลง<br />โปรดกดลองใหม่ และหากสแกนแล้วโปรดสแกนใหม่ค่ะ
+                    </p>
+                    <button
+                      onClick={() => {
+                        setProductChangedWarning(false);
+                        setCheckout(null);
+                        setError(null);
+                        handledStatusRef.current = null;
+                        hasRequestedRef.current = false;
+                        initialProductsRef.current = null;
+                      }}
+                      className="mt-4 rounded-xl bg-destructive px-5 py-2.5 text-sm font-bold text-destructive-foreground shadow-[var(--shadow-soft)] transition active:scale-95"
+                    >
+                      ลองใหม่
+                    </button>
+                  </div>
                 ) : qrUrl ? (
                   <img
                     src={qrUrl}
@@ -149,6 +191,10 @@ export function MobileOrderModal({
                   {th.sessionInfo(transactionId ? String(transactionId) : null)}
                 </span>
               </div>
+
+              <p className="mt-2 text-xs font-semibold text-destructive/80">
+                เพื่อความสะดวก กรุณาไม่ปิดหน้านี้ จนกว่าจะจัดการสั่งซื้อเสร็จค่ะ
+              </p>
 
               {(error || connectionError) && (
                 <p className="max-w-md text-sm font-semibold text-destructive">

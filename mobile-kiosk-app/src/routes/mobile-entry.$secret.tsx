@@ -91,15 +91,16 @@ function MobileEntryPage() {
   }, [load]);
 
   useEffect(() => {
-    if (paymentStatus === "SUCCEEDED") {
+    if (paymentStatus === "SUCCEEDED" && view !== "success") {
       setView("success");
-    }
-
-    if (paymentStatus === "FAILED" || paymentStatus === "CANCELLED") {
+    } else if (paymentStatus === "FAILED" || paymentStatus === "CANCELLED") {
       setError(th.paymentNotCompleted);
+      setView("checkout");
+    } else if (paymentStatus === "INVALIDATED") {
+      setError("ขออภัย สินค้าในตู้อาจมีการเปลี่ยนแปลง กรุณาสแกน QR ใหม่ที่หน้าตู้");
       setView("expired");
     }
-  }, [paymentStatus]);
+  }, [paymentStatus, view]);
 
   useEffect(() => {
     if (view !== "success") return;

@@ -174,3 +174,22 @@ export async function cancelSwitchToKiosk(req, res, next) {
     next(err);
   }
 }
+
+export async function invalidateMobileSession(req, res, next) {
+  try {
+    const session = await getActiveMobileSessionById(req.params.sessionId);
+    const { invalidateMobileSessionForTransaction } = await import('../services/mobileSessionService.js');
+    await invalidateMobileSessionForTransaction(session.transactionId);
+
+    const delivered = notifyCustomEvent(session.transactionId, {
+      type: 'SESSION_INVALIDATED',
+      session_id: session.id,
+      transaction_id: session.transactionId,
+      at: new Date().toISOString(),
+    });
+
+    return success(res, { delivered: delivered > 0 });
+  } catch (err) {
+    next(err);
+  }
+}

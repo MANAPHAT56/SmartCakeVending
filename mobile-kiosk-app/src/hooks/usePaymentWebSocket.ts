@@ -52,6 +52,12 @@ export function usePaymentWebSocket(transactionId: number | null | undefined, en
         return;
       }
 
+      if (message.type === "SESSION_INVALIDATED" && message.transaction_id === transactionId) {
+        setPaymentStatus("INVALIDATED");
+        setConnectionError(null);
+        return;
+      }
+
       if (
         (message.type === "payment.updated" ||
           message.type === "MOBILE_PAYMENT_SUCCESS" ||
