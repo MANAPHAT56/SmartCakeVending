@@ -82,3 +82,4 @@ export async function createPresignedUpload({ fileName, contentType }) {
     expires_in: Number.parseInt(process.env.AWS_S3_PRESIGN_EXPIRES_SEC ?? '300', 10),
   };
 }
+

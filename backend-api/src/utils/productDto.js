@@ -35,3 +35,4 @@ export function resolveProductOrderBy(sortBy = 'created_at', sortOrder = 'desc')
 
   return { [prismaField]: direction };
 }
+

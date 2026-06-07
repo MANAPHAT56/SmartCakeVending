@@ -77,3 +77,4 @@ export async function getMachineSlotsWithProducts(machineId) {
     slots: normalizedSlots,
   };
 }
+

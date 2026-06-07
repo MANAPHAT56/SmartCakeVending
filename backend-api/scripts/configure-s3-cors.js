@@ -53,3 +53,4 @@ await client.send(
 
 console.log(`Updated CORS for s3://${bucket}`);
 console.log(`Allowed origins: ${origins.join(', ')}`);
+
