@@ -58,7 +58,3 @@ function buildPublicImageUrl(imageKeyOrUrl) {
 }
 
 export { buildPublicImageUrl, normalizeImageKey };
-<<<<<<< HEAD
-=======
-
->>>>>>> 6ccd1a8 (juju)
