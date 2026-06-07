@@ -1,7 +1,9 @@
 import type {
   CheckoutResult,
   KioskLoginResult,
+  MachineRegistrationCandidate,
   MachineSlotsResponse,
+  MachinesListResponse,
   RegistrationRequestResult,
 } from "@/types/kiosk";
 
@@ -74,6 +76,23 @@ export function createMobileSession(machineUuid: string, slotNumber: number) {
       slot_number: slotNumber,
     }),
   });
+}
+
+export function searchUnregisteredMachines(search: string) {
+  const query = new URLSearchParams({
+    limit: "20",
+    registration_status: "UNREGISTERED",
+    sortBy: "name",
+    sortOrder: "asc",
+  });
+
+  if (search.trim()) {
+    query.set("search", search.trim());
+  }
+
+  return request<MachinesListResponse>(`/api/customer/machines?${query.toString()}`).then(
+    (result) => (result.machines ?? result.data ?? []) as MachineRegistrationCandidate[],
+  );
 }
 
 export function createRegistrationRequest(body: {

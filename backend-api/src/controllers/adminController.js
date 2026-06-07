@@ -117,6 +117,7 @@ export async function listMachines(req, res, next) {
       province: req.query.province,
       status: req.query.status,
       connectionStatus: req.query.connectionStatus ?? req.query.connection_status,
+      registrationStatus: req.query.registrationStatus ?? req.query.registration_status,
       sortBy: req.query.sortBy ?? req.query.sort_by,
       sortOrder: req.query.sortOrder ?? req.query.sort_order,
       includeDeleted: req.query.include_deleted === 'true',

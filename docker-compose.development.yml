@@ -63,6 +63,7 @@ services:
       DATABASE_URL: mysql://${MYSQL_USER:-vending}:${MYSQL_PASSWORD:-vending}@mysql:3306/${MYSQL_DATABASE:-vending_system}
       REDIS_URL: redis://redis:6379
       PORT: 3000
+      MOBILE_ORDER_BASE_URL: http://localhost:${MOBILE_KIOSK_PORT:-5176}/mobile-entry
       # MQTT_BROKER_URL: ${MQTT_BROKER_URL:-mqtt://mosquitto:1883}
       LOKI_ENABLED: ${LOKI_ENABLED:-false}
     ports:
@@ -90,7 +91,6 @@ services:
     environment:
       VITE_PROXY_API_TARGET: http://backend:3000
       VITE_API_BASE_URL: http://localhost:3000
-      VITE_MACHINE_UUID: ${VITE_MACHINE_UUID:-cb0bb3f1-dacb-49ca-a600-84eea5389749}
     ports:
       - "${KIOSK_PORT:-5173}:5173"
     volumes:
@@ -125,7 +125,7 @@ services:
     environment:
       VITE_PROXY_API_TARGET: http://backend:3000
       VITE_API_BASE_URL: http://localhost:3000
-      VITE_MACHINE_ID: ${VITE_MACHINE_ID:-1}
+      # VITE_MACHINE_ID: ${VITE_MACHINE_ID:-1}
       VITE_CONTACT_FACEBOOK_URL: https://web.facebook.com/idline0934251247
       VITE_CONTACT_PHONE: 0934251247
     ports:

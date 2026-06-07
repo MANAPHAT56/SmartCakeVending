@@ -92,7 +92,7 @@ export function SiteFooter() {
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-10 py-5 text-sm text-foreground/60 flex flex-wrap gap-2 justify-between items-center">
           <p>© {new Date().getFullYear()} บ้านกล่องเค้ก สงวนลิขสิทธิ์</p>
           <p className="inline-flex items-center gap-1">
-            อบด้วย <Heart className="size-4 fill-accent text-accent" /> ที่กรุงเทพฯ
+            อบด้วย <Heart className="size-4 fill-accent text-accent" /> ที่เลย
           </p>
         </div>
       </div>

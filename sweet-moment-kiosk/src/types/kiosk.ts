@@ -41,12 +41,23 @@ export type KioskProduct = {
 
 export type CheckoutResult = {
   transaction_id: number;
+  session_id?: string;
+  expires_at?: string;
   payment_intent_id?: string;
   client_secret?: string;
   amount: number;
   currency: string;
   payment_status: string;
   qr_url?: string;
+  mobile_session?: {
+    session_id: string;
+    kiosk_id: number;
+    transaction_id: number;
+    secret: string;
+    expires_at: string;
+    completed_at: string | null;
+    invalidated_at: string | null;
+  };
   promptpay: {
     image_url_png: string | null;
     image_url_svg: string | null;
@@ -74,4 +85,22 @@ export type KioskLoginResult = {
     name: string;
     registration_status: "REGISTERED" | "UNREGISTERED";
   };
+};
+
+export type MachineRegistrationCandidate = {
+  machine_uuid: string;
+  machineUuid?: string;
+  name: string;
+  location: string;
+  service_status?: string;
+  serviceStatus?: string;
+  connection_status?: string;
+  connectionStatus?: string;
+  registration_status?: "REGISTERED" | "UNREGISTERED";
+  registrationStatus?: "REGISTERED" | "UNREGISTERED";
+};
+
+export type MachinesListResponse = {
+  machines?: MachineRegistrationCandidate[];
+  data?: MachineRegistrationCandidate[];
 };

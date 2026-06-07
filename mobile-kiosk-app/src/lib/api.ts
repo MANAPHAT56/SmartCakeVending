@@ -7,6 +7,20 @@ function resolveHttpBase() {
   return typeof window !== "undefined" ? window.location.origin : "";
 }
 
+export function getPaymentWebSocketUrl() {
+  const base = resolveHttpBase();
+  if (base.startsWith("https://")) {
+    return `${base.replace("https://", "wss://")}/api/payments/ws`;
+  }
+  if (base.startsWith("http://")) {
+    return `${base.replace("http://", "ws://")}/api/payments/ws`;
+  }
+  const protocol =
+    typeof window !== "undefined" && window.location.protocol === "https:" ? "wss:" : "ws:";
+  const host = typeof window !== "undefined" ? window.location.host : "localhost";
+  return `${protocol}//${host}/api/payments/ws`;
+}
+
 async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   const response = await fetch(`${resolveHttpBase()}${path}`, {
     headers: {
@@ -14,6 +28,7 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
       ...(options.headers ?? {}),
     },
     ...options,
+    credentials: "include",
   });
 
   const payload = await response.json().catch(() => ({}));
@@ -35,6 +50,16 @@ export function fetchMobileSession(transactionId: number) {
   );
 }
 
+export function fetchMobileSessionBySecret(secret: string) {
+  return request<MobileSessionResponse>(
+    `/api/mobile/entry/${encodeURIComponent(secret)}`,
+  );
+}
+
+export function fetchCurrentMobileSession() {
+  return request<MobileSessionResponse>("/api/mobile/sessions/current");
+}
+
 export function createMobileCheckout(machineUuid: string, slotNumber: number) {
   return request<CheckoutResult>("/api/mobile", {
     method: "POST",
@@ -45,15 +70,16 @@ export function createMobileCheckout(machineUuid: string, slotNumber: number) {
   });
 }
 
-export function payMobileSuccess(transactionId: number) {
-  return request<unknown>(`/api/mobile/${encodeURIComponent(String(transactionId))}/pay-success`, {
-    method: "POST",
-  });
-}
-
 export function switchToKiosk(transactionId: number) {
   return request<{ delivered: boolean }>(
     `/api/mobile/${encodeURIComponent(String(transactionId))}/switch-to-kiosk`,
+    { method: "POST" },
+  );
+}
+
+export function switchSessionToKiosk(sessionId: string) {
+  return request<{ delivered: boolean }>(
+    `/api/mobile/sessions/${encodeURIComponent(sessionId)}/switch-to-kiosk`,
     { method: "POST" },
   );
 }

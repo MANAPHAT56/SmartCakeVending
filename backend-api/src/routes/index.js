@@ -11,6 +11,7 @@ import { authenticateToken, requireAdmin } from '../middleware/authMiddleware.js
 import productRoutes from './productRoutes.js';
 import analyticsRoutes from './analyticsRoutes.js';
 import mobileRoutes from './mobileRoutes.js';
+import customerRoutes from './customerRoutes.js';
 import registrationRoutes from './registrationRoutes.js';
 import adminRegistrationRoutes from './adminRegistrationRoutes.js';
 import { requireKioskAuth } from '../middleware/kioskAuthMiddleware.js';
@@ -23,6 +24,7 @@ router.use(sseRouter);
 router.use('/auth', authRoutes); 
 router.use(registrationRoutes);
 router.use('/notifications',authenticateToken,requireAdmin, notificationRoutes);
+router.use('/customer', customerRoutes);
 router.use('/machines', requireKioskAuth, machineRoutes);
 router.use('/checkout', requireKioskAuth, checkoutRoutes);
 router.use('/mobile', mobileRoutes);

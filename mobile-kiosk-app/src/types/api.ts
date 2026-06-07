@@ -37,19 +37,47 @@ export type MobileMachine = {
 };
 
 export type MobileSessionResponse = {
+  session_id: string;
+  kiosk_id: number;
+  transaction_id: number;
+  secret: string;
+  expires_at: string;
+  completed_at: string | null;
+  invalidated_at: string | null;
   transaction: MobileTransaction;
+  payment: {
+    payment_intent_id: string;
+    client_secret: string | null;
+    status: string;
+    promptpay: {
+      image_url_png: string | null;
+      image_url_svg: string | null;
+      data: string | null;
+    } | null;
+  } | null;
   machine: MobileMachine;
   slots: ApiSlot[];
 };
 
 export type CheckoutResult = {
   transaction_id: number;
+  session_id?: string;
+  expires_at?: string;
   payment_intent_id?: string;
   client_secret?: string;
   amount: number;
   currency: string;
   payment_status: string;
   qr_url?: string;
+  mobile_session?: {
+    session_id: string;
+    kiosk_id: number;
+    transaction_id: number;
+    secret: string;
+    expires_at: string;
+    completed_at: string | null;
+    invalidated_at: string | null;
+  };
   promptpay: {
     image_url_png: string | null;
     image_url_svg: string | null;

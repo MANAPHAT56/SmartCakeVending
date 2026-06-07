@@ -1,21 +1,17 @@
 import { motion } from "framer-motion";
-import { Clock, Smartphone, Sparkles } from "lucide-react";
+import { CakeSlice, Clock, Smartphone, Sparkles } from "lucide-react";
 
 export function HeroBanner({ onMobileOrder }: { onMobileOrder?: () => void }) {
   return (
-    <header className="relative flex h-[20vh] min-h-[140px] items-center justify-between px-8 py-4">
-      {/* Logo + mascot */}
-      <div className="flex items-center gap-4">
+    <header className="relative z-10 flex h-[18vh] min-h-[132px] shrink-0 items-center justify-between gap-6 px-8 py-4">
+      <div className="flex min-w-0 items-center gap-4">
         <motion.div
           initial={{ scale: 0, rotate: -20 }}
           animate={{ scale: 1, rotate: 0 }}
           transition={{ type: "spring", stiffness: 200, damping: 12 }}
-          className="relative flex h-16 w-16 items-center justify-center rounded-full bg-gradient-primary shadow-[var(--shadow-glow)]"
+          className="relative flex h-16 w-16 shrink-0 items-center justify-center rounded-full bg-gradient-primary shadow-[var(--shadow-glow)]"
         >
-          {/* teddy bear face */}
-          <span className="absolute -left-2 -top-2 h-6 w-6 rounded-full bg-gradient-primary" />
-          <span className="absolute -right-2 -top-2 h-6 w-6 rounded-full bg-gradient-primary" />
-          <div className="relative z-10 text-2xl">🧸</div>
+          <CakeSlice size={34} className="text-primary-foreground" strokeWidth={2.4} />
           <motion.div
             className="absolute -right-1 -top-1"
             animate={{ rotate: [0, 15, -15, 0] }}
@@ -25,18 +21,17 @@ export function HeroBanner({ onMobileOrder }: { onMobileOrder?: () => void }) {
           </motion.div>
         </motion.div>
 
-        <div>
-          <h1 className="font-display text-3xl leading-none text-foreground">
-            Cake <span className="text-accent">Bin</span>
+        <div className="min-w-0">
+          <h1 className="truncate font-display text-3xl leading-none text-foreground">
+            บ้านกล่อง<span className="text-accent">เค้ก</span>
           </h1>
           <p className="mt-1 text-sm font-medium text-muted-foreground">
-            Fresh Cake Anytime, Anywhere
+            เค้กสดพร้อมเสิร์ฟทุกเวลา
           </p>
         </div>
       </div>
 
-      {/* Promo banner pills */}
-      <div className="flex items-center gap-3">
+      <div className="flex shrink-0 items-center gap-3">
         {onMobileOrder && (
           <motion.button
             type="button"
@@ -47,7 +42,7 @@ export function HeroBanner({ onMobileOrder }: { onMobileOrder?: () => void }) {
             className="flex h-12 items-center gap-2 rounded-full bg-card px-5 text-sm font-bold text-foreground shadow-[var(--shadow-soft)] transition hover:bg-secondary active:scale-95"
           >
             <Smartphone size={18} className="text-accent" />
-            Order by phone
+            สั่งผ่านมือถือ
           </motion.button>
         )}
         <motion.div
@@ -56,8 +51,8 @@ export function HeroBanner({ onMobileOrder }: { onMobileOrder?: () => void }) {
           transition={{ delay: 0.2 }}
           className="flex items-center gap-2 rounded-full bg-card px-4 py-2 shadow-[var(--shadow-soft)]"
         >
-          <span className="text-lg">🍓</span>
-          <span className="text-sm font-bold text-foreground">Freshly Made Daily</span>
+          <Sparkles size={16} className="text-accent" />
+          <span className="text-sm font-bold text-foreground">ทำสดใหม่ทุกวัน</span>
         </motion.div>
         <motion.div
           initial={{ opacity: 0, x: 20 }}
@@ -66,7 +61,7 @@ export function HeroBanner({ onMobileOrder }: { onMobileOrder?: () => void }) {
           className="flex items-center gap-2 rounded-full bg-gradient-primary px-4 py-2 text-primary-foreground shadow-[var(--shadow-soft)]"
         >
           <Clock size={16} />
-          <span className="text-sm font-bold">Available 24 Hours</span>
+          <span className="text-sm font-bold">พร้อมให้บริการ 24 ชั่วโมง</span>
         </motion.div>
       </div>
     </header>

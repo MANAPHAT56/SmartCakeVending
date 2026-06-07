@@ -1,13 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { X, Smartphone, Wifi, QrCode, ShoppingBag, CreditCard, Loader2 } from "lucide-react";
+import { X, Smartphone, Wifi, QrCode, Loader2 } from "lucide-react";
 import type { Product } from "@/data/products";
 import type { CheckoutResult } from "@/types/kiosk";
-import {
-  createMobileSession,
-  simulateMobilePaySuccess,
-  simulateMobileSwitchToKiosk,
-} from "@/lib/api/client";
+import { createMobileSession } from "@/lib/api/client";
 import { usePaymentWebSocket } from "@/hooks/usePaymentWebSocket";
 
 type Props = {
@@ -93,26 +89,6 @@ export function MobileOrderModal({
       )}&color=FF5C93&bgcolor=FFFFFF`
     : "";
 
-  const simulateSwitch = async () => {
-    if (!transactionId) return;
-    setError(null);
-    try {
-      await simulateMobileSwitchToKiosk(transactionId);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Unable to send kiosk event");
-    }
-  };
-
-  const simulatePaid = async () => {
-    if (!transactionId) return;
-    setError(null);
-    try {
-      await simulateMobilePaySuccess(transactionId);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Unable to send payment success event");
-    }
-  };
-
   return (
     <AnimatePresence>
       {open && (
@@ -185,39 +161,29 @@ export function MobileOrderModal({
             <div className="flex flex-col justify-center gap-5 p-7">
               <div>
                 <p className="text-xs font-bold uppercase tracking-widest text-accent">
-                  Mobile event flow
+                  Live mobile session
                 </p>
-                <ol className="mt-3 space-y-2 text-sm font-medium text-foreground">
-                  <li>1. Customer scans this QR and opens the mobile page.</li>
-                  <li>2. If they choose pay at kiosk, this screen switches to PromptPay QR.</li>
-                  <li>3. If they pay on mobile, this screen switches to success immediately.</li>
-                  <li>4. Success returns to home after 10 seconds or by button.</li>
-                </ol>
+                <h2 className="mt-2 font-display text-3xl text-foreground">
+                  Waiting for the customer
+                </h2>
+                <p className="mt-3 text-sm font-semibold leading-6 text-muted-foreground">
+                  This kiosk will update automatically after the mobile checkout action.
+                </p>
               </div>
 
               <div className="rounded-2xl border-2 border-dashed border-border bg-secondary/50 p-4">
                 <p className="text-xs font-bold uppercase tracking-widest text-muted-foreground">
-                  Backend event simulator
+                  Session status
                 </p>
-                <div className="mt-3 flex flex-col gap-2">
-                  <motion.button
-                    whileTap={{ scale: 0.97 }}
-                    disabled={!transactionId}
-                    onClick={simulateSwitch}
-                    className="flex items-center justify-center gap-2 rounded-2xl bg-card px-4 py-3 text-sm font-bold text-foreground shadow-[var(--shadow-soft)] transition hover:bg-blush disabled:opacity-50"
-                  >
-                    <ShoppingBag size={18} className="text-accent" />
-                    Customer chose pay at kiosk
-                  </motion.button>
-                  <motion.button
-                    whileTap={{ scale: 0.97 }}
-                    disabled={!transactionId}
-                    onClick={simulatePaid}
-                    className="flex items-center justify-center gap-2 rounded-2xl bg-gradient-primary px-4 py-3 text-sm font-bold text-primary-foreground shadow-[var(--shadow-soft)] disabled:opacity-50"
-                  >
-                    <CreditCard size={18} />
-                    Customer paid on mobile
-                  </motion.button>
+                <div className="mt-3 rounded-2xl bg-card px-4 py-3 shadow-[var(--shadow-soft)]">
+                  <p className="text-sm font-bold text-foreground">
+                    {transactionId ? `Transaction #${transactionId}` : "Creating secure link"}
+                  </p>
+                  <p className="mt-1 text-xs font-semibold text-muted-foreground">
+                    {paymentStatus
+                      ? `Last event: ${paymentStatus}`
+                      : "No mobile action yet"}
+                  </p>
                 </div>
               </div>
             </div>

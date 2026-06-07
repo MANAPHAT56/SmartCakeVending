@@ -100,11 +100,11 @@ export function fetchMachines(params?: {
   if (params?.sortBy) query.set("sortBy", params.sortBy);
   if (params?.sortOrder) query.set("sortOrder", params.sortOrder);
 
-  return request<MachinesListResponse>(`/api/machines?${query.toString()}`);
+  return request<MachinesListResponse>(`/api/customer/machines?${query.toString()}`);
 }
 
 export function fetchMachineSlots(machineUuid: string) {
   return request<MachineSlotsResponse>(
-    `/api/machines/${encodeURIComponent(machineUuid)}/slots`,
+    `/api/customer/machines/${encodeURIComponent(machineUuid)}/slots`,
   );
 }

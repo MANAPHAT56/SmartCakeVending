@@ -9,6 +9,7 @@ import {
 import { createError } from '../utils/errors.js';
 import { handleOutOfStock } from './notificationService.js';
 import { applyProductAnalyticsOnSuccess } from './productAnalyticsService.js';
+import { invalidateMobileSessionForTransaction } from './mobileSessionService.js';
 
 export async function handlePaymentIntentSucceeded(paymentIntent) {
   const paymentIntentId = paymentIntent.id;
@@ -221,6 +222,8 @@ const updatedSlot = await prisma.slot.findUnique({
       mqtt: result.mqtt ?? null,
     }),
   );
+
+  await invalidateMobileSessionForTransaction(result.transaction_id);
 
   return result;
 }

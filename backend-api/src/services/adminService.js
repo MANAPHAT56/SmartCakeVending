@@ -351,6 +351,9 @@ export async function listMachines(options = {}) {
   const connectionStatus = options.connectionStatus && CONNECTION_STATUSES.includes(options.connectionStatus)
     ? options.connectionStatus
     : null;
+  const registrationStatus = ['REGISTERED', 'UNREGISTERED'].includes(options.registrationStatus)
+    ? options.registrationStatus
+    : null;
   const province = String(options.province ?? '').trim();
   const includeDeleted = options.includeDeleted === true;
 
@@ -358,10 +361,12 @@ export async function listMachines(options = {}) {
     ...(includeDeleted ? {} : { isDeleted: false }),
     ...(status ? { status } : {}),
     ...(connectionStatus ? { connectionStatus } : {}),
+    ...(registrationStatus ? { registrationStatus } : {}),
     ...(province ? { province } : {}),
     ...(search
       ? {
           OR: [
+            { uuid: { contains: search } },
             { name: { contains: search } },
             { location: { contains: search } },
             { province: { contains: search } },

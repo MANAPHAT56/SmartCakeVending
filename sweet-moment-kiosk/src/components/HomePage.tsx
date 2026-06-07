@@ -49,7 +49,7 @@ export function HomePage() {
         if (!cancelled) setAuthState("ready");
       } catch (err) {
         if (!cancelled) {
-          setAuthError(err instanceof Error ? err.message : "Kiosk login failed");
+          setAuthError(err instanceof Error ? err.message : "เข้าสู่ระบบตู้ไม่สำเร็จ");
           setAuthState("register");
         }
       }
@@ -64,7 +64,7 @@ export function HomePage() {
   if (authState === "checking") {
     return (
       <main className="flex h-screen w-screen items-center justify-center bg-background text-lg font-bold text-foreground">
-        Checking kiosk registration...
+        กำลังตรวจสอบการลงทะเบียนตู้...
       </main>
     );
   }
@@ -84,10 +84,14 @@ export function HomePage() {
       <HeroBanner onMobileOrder={() => setMobileOpen(true)} />
       <ProductGrid products={products} onSelect={setSelected} />
 
-      <footer className="px-8 py-2 text-center text-xs font-medium text-muted-foreground">
-        {authError ? `Registration status: ${authError}` : slots.error ? `Stock sync error: ${slots.error}` : "Tap a cake to view details"}
+      <footer className="shrink-0 px-8 pb-3 pt-1 text-center text-xs font-medium text-muted-foreground">
+        {authError
+          ? `สถานะการลงทะเบียน: ${authError}`
+          : slots.error
+            ? `ซิงก์สต็อกไม่สำเร็จ: ${slots.error}`
+            : "แตะสินค้าเพื่อดูรายละเอียด"}
         {" · "}
-        {machineUuid ? "Kiosk connected" : "Missing machine UUID"}
+        {machineUuid ? "ตู้พร้อมใช้งาน" : "ยังไม่ได้เลือกตู้"}
       </footer>
 
       <ProductDetailModal
@@ -125,7 +129,6 @@ export function HomePage() {
         onClose={pay.cancel}
         onCancel={pay.cancel}
         onRefresh={pay.refresh}
-        onSimulatePaid={pay.simulatePaid}
       />
     </main>
   );

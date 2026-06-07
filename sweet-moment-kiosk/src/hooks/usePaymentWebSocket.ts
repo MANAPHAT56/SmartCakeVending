@@ -51,8 +51,18 @@ export function usePaymentWebSocket(transactionId: number | null | undefined, en
         return;
       }
 
-      if (message.type === "mobile.switch_to_kiosk" && message.transaction_id === transactionId) {
+      if (
+        (message.type === "mobile.switch_to_kiosk" ||
+          message.type === "CHECKOUT_TRANSFERRED_TO_KIOSK") &&
+        message.transaction_id === transactionId
+      ) {
         setPaymentStatus("SWITCH_TO_KIOSK");
+        setConnectionError(null);
+        return;
+      }
+
+      if (message.type === "MOBILE_PAYMENT_SUCCESS" && message.transaction_id === transactionId) {
+        setPaymentStatus("SUCCEEDED");
         setConnectionError(null);
         return;
       }

@@ -189,6 +189,23 @@ model Transaction {
   @@map("transactions")
 }
 
+model MobileSession {
+  id            String    @id @default(uuid()) @db.Char(36)
+  secret        String    @unique @db.VarChar(96)
+  kioskId       Int       @map("kiosk_id")
+  transactionId Int       @unique @map("transaction_id")
+  expiresAt     DateTime  @map("expires_at")
+  completedAt   DateTime? @map("completed_at")
+  invalidatedAt DateTime? @map("invalidated_at")
+  createdAt     DateTime  @default(now()) @map("created_at")
+  updatedAt     DateTime  @updatedAt @map("updated_at")
+
+  @@index([kioskId])
+  @@index([transactionId])
+  @@index([expiresAt])
+  @@map("mobile_sessions")
+}
+
 model User {
   id                           Int                          @id @default(autoincrement())
   email                        String                       @unique @db.VarChar(255)

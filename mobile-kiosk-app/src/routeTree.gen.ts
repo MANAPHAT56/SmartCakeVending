@@ -9,8 +9,14 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
+import { Route as MobileEntrySecretRouteImport } from './routes/mobile-entry.$secret'
 import { Route as IndexRouteImport } from './routes/index'
 
+const MobileEntrySecretRoute = MobileEntrySecretRouteImport.update({
+  id: '/mobile-entry/$secret',
+  path: '/mobile-entry/$secret',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
@@ -18,29 +24,40 @@ const IndexRoute = IndexRouteImport.update({
 } as any)
 
 export interface FileRoutesByFullPath {
+  '/mobile-entry/$secret': typeof MobileEntrySecretRoute
   '/': typeof IndexRoute
 }
 export interface FileRoutesByTo {
+  '/mobile-entry/$secret': typeof MobileEntrySecretRoute
   '/': typeof IndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
+  '/mobile-entry/$secret': typeof MobileEntrySecretRoute
   '/': typeof IndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/'
+  fullPaths: '/mobile-entry/$secret' | '/'
   fileRoutesByTo: FileRoutesByTo
-  to: '/'
-  id: '__root__' | '/'
+  to: '/mobile-entry/$secret' | '/'
+  id: '__root__' | '/mobile-entry/$secret' | '/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
+  MobileEntrySecretRoute: typeof MobileEntrySecretRoute
   IndexRoute: typeof IndexRoute
 }
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
+    '/mobile-entry/$secret': {
+      id: '/mobile-entry/$secret'
+      path: '/mobile-entry/$secret'
+      fullPath: '/mobile-entry/$secret'
+      preLoaderRoute: typeof MobileEntrySecretRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/': {
       id: '/'
       path: '/'
@@ -52,6 +69,7 @@ declare module '@tanstack/react-router' {
 }
 
 const rootRouteChildren: RootRouteChildren = {
+  MobileEntrySecretRoute: MobileEntrySecretRoute,
   IndexRoute: IndexRoute,
 }
 export const routeTree = rootRouteImport

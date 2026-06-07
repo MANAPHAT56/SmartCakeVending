@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
-import { motion, AnimatePresence } from "framer-motion";
-import { X, RefreshCw, Loader2, Check, Home } from "lucide-react";
+import { AnimatePresence, motion } from "framer-motion";
+import { Check, Home, Loader2, RefreshCw, X } from "lucide-react";
 import type { Product } from "@/data/products";
 import type { CheckoutResult } from "@/types/kiosk";
 
@@ -16,7 +16,6 @@ type Props = {
   onClose: () => void;
   onCancel: () => void;
   onRefresh: () => void;
-  onSimulatePaid: () => void;
 };
 
 export function QrPaymentModal({
@@ -29,7 +28,6 @@ export function QrPaymentModal({
   onClose,
   onCancel,
   onRefresh,
-  onSimulatePaid,
 }: Props) {
   const [seconds, setSeconds] = useState(300);
   const [successSeconds, setSuccessSeconds] = useState(10);
@@ -63,17 +61,12 @@ export function QrPaymentModal({
   const ss = String(seconds % 60).padStart(2, "0");
   const amount = checkout?.amount ?? product?.price ?? 0;
   const promptPayImage = checkout?.promptpay?.image_url_png ?? checkout?.promptpay?.image_url_svg;
-  const fallbackQrData = product
-    ? encodeURIComponent(`cakebin://pay?pid=${product.id}&amt=${amount}`)
-    : "";
-  const fallbackQrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=350x350&margin=10&data=${fallbackQrData}&color=FF5C93&bgcolor=FFFFFF`;
-  const qrUrl = promptPayImage ?? fallbackQrUrl;
 
   return (
     <AnimatePresence>
       {product && (
         <motion.div
-          className="fixed inset-0 z-[60] flex items-center justify-center backdrop-blur-lg"
+          className="fixed inset-0 z-[60] flex items-center justify-center p-6 backdrop-blur-lg"
           style={{ background: "color-mix(in oklab, var(--accent) 35%, transparent)" }}
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
@@ -84,37 +77,37 @@ export function QrPaymentModal({
             animate={{ scale: 1, opacity: 1 }}
             exit={{ scale: 0.95, opacity: 0 }}
             transition={{ type: "spring", stiffness: 220, damping: 22 }}
-            className="relative grid h-[92%] w-[92%] grid-cols-[0.9fr_1.1fr] overflow-hidden rounded-[2rem] bg-card shadow-[var(--shadow-glow)]"
+            className="relative grid h-full max-h-[900px] w-full max-w-[1180px] grid-cols-[0.9fr_1.1fr] overflow-hidden rounded-[2rem] bg-card shadow-[var(--shadow-glow)]"
           >
             <button
               onClick={onClose}
-              aria-label="Close payment"
+              aria-label="ปิดหน้าชำระเงิน"
               className="absolute right-5 top-5 z-20 flex h-14 w-14 items-center justify-center rounded-full bg-card text-foreground shadow-[var(--shadow-card)] transition hover:bg-secondary active:scale-95"
             >
               <X size={28} strokeWidth={2.5} />
             </button>
 
-            <div className="flex flex-col gap-4 bg-gradient-soft p-7">
-              <div className="overflow-hidden rounded-3xl bg-card shadow-[var(--shadow-card)]">
+            <div className="flex min-h-0 flex-col gap-4 bg-gradient-soft p-7">
+              <div className="min-h-0 overflow-hidden rounded-3xl bg-card shadow-[var(--shadow-card)]">
                 <img
                   src={product.imageUrl}
                   alt={product.name}
-                  className="aspect-square w-full object-cover"
+                  className="aspect-square h-full w-full object-cover"
                 />
               </div>
-              <div>
-                <p className="text-xs font-bold uppercase tracking-widest text-accent">
-                  Your order
-                </p>
-                <h3 className="mt-1 font-display text-2xl text-foreground">{product.name}</h3>
+              <div className="shrink-0">
+                <p className="text-xs font-bold text-accent">รายการที่เลือก</p>
+                <h3 className="mt-1 line-clamp-2 font-display text-2xl text-foreground">
+                  {product.name}
+                </h3>
                 <div className="mt-2 flex items-baseline justify-between">
-                  <span className="text-sm font-medium text-muted-foreground">Total</span>
-                  <span className="text-3xl font-bold text-accent">THB {amount}</span>
+                  <span className="text-sm font-medium text-muted-foreground">ยอดชำระ</span>
+                  <span className="text-3xl font-bold text-accent">฿{amount}</span>
                 </div>
               </div>
             </div>
 
-            <div className="flex flex-col items-center justify-center p-7 text-center">
+            <div className="flex min-h-0 flex-col items-center justify-center p-7 text-center">
               <AnimatePresence mode="wait">
                 {state === "waiting" && (
                   <motion.div
@@ -124,11 +117,11 @@ export function QrPaymentModal({
                     exit={{ opacity: 0, y: -10 }}
                     className="flex w-full flex-col items-center"
                   >
-                    <p className="font-display text-xl text-foreground">
-                      Scan PromptPay QR to pay
+                    <p className="font-display text-2xl text-foreground">
+                      สแกน QR พร้อมเพย์เพื่อชำระเงิน
                     </p>
                     <p className="mt-1 text-sm text-muted-foreground">
-                      The kiosk is listening for payment updates.
+                      ตู้จะเปลี่ยนสถานะอัตโนมัติเมื่อระบบยืนยันการชำระเงิน
                     </p>
 
                     <div className="relative mt-5 rounded-3xl bg-card p-4 shadow-[var(--shadow-glow)]">
@@ -136,21 +129,25 @@ export function QrPaymentModal({
                         <div className="flex h-[300px] w-[300px] items-center justify-center rounded-2xl bg-secondary">
                           <Loader2 size={56} className="animate-spin text-accent" />
                         </div>
-                      ) : (
+                      ) : promptPayImage ? (
                         <img
-                          src={qrUrl}
-                          alt="PromptPay QR code"
+                          src={promptPayImage}
+                          alt="QR พร้อมเพย์"
                           width={350}
                           height={350}
-                          className="h-[300px] w-[300px] rounded-2xl"
+                          className="h-[300px] w-[300px] rounded-2xl bg-white"
                         />
+                      ) : (
+                        <div className="flex h-[300px] w-[300px] items-center justify-center rounded-2xl bg-secondary p-8 text-sm font-bold text-destructive">
+                          ไม่พบ QR พร้อมเพย์ กรุณาสร้างรายการใหม่
+                        </div>
                       )}
                     </div>
 
                     <div className="mt-4 flex items-center gap-2 rounded-full bg-blush px-4 py-2">
                       <Loader2 size={16} className="animate-spin text-accent" />
                       <span className="text-sm font-semibold text-foreground">
-                        Waiting for payment · {mm}:{ss}
+                        รอการชำระเงิน · {mm}:{ss}
                       </span>
                     </div>
 
@@ -162,13 +159,10 @@ export function QrPaymentModal({
 
                     <div className="mt-5 flex gap-3">
                       <ActionButton onClick={onRefresh} icon={<RefreshCw size={18} />}>
-                        Refresh QR
+                        สร้าง QR ใหม่
                       </ActionButton>
                       <ActionButton onClick={onCancel} variant="ghost">
-                        Cancel
-                      </ActionButton>
-                      <ActionButton onClick={onSimulatePaid} variant="primary">
-                        Simulate paid
+                        ยกเลิกรายการ
                       </ActionButton>
                     </div>
                   </motion.div>
@@ -191,13 +185,13 @@ export function QrPaymentModal({
                       <Check size={64} strokeWidth={3} />
                     </motion.div>
                     <h3 className="mt-6 font-display text-3xl text-foreground">
-                      Payment successful
+                      ชำระเงินสำเร็จ
                     </h3>
                     <p className="mt-2 text-base font-medium text-muted-foreground">
-                      Door opening command has been sent. Returning home in {successSeconds}s.
+                      ระบบส่งคำสั่งเปิดช่องสินค้าแล้ว กำลังกลับหน้าหลักใน {successSeconds} วินาที
                     </p>
                     <ActionButton onClick={onClose} icon={<Home size={18} />} variant="primary">
-                      Back home
+                      กลับหน้าหลัก
                     </ActionButton>
                   </motion.div>
                 )}

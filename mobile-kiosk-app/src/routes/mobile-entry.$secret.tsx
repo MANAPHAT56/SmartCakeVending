@@ -1,0 +1,419 @@
+import { createFileRoute } from "@tanstack/react-router";
+import { motion } from "framer-motion";
+import {
+  CheckCircle2,
+  CreditCard,
+  Home,
+  Package,
+  Smartphone,
+  Store,
+  XCircle,
+} from "lucide-react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { MobileShell } from "@/components/MobileShell";
+import { StatusBlock } from "@/components/StatusBlock";
+import {
+  fetchMobileSessionBySecret,
+  switchSessionToKiosk,
+} from "@/lib/api";
+import { usePaymentWebSocket } from "@/hooks/usePaymentWebSocket";
+import type { ApiSlot, MobileSessionResponse } from "@/types/api";
+
+export const Route = createFileRoute("/mobile-entry/$secret")({
+  head: () => ({
+    meta: [
+      { title: "Mobile checkout - Cake Bin" },
+      {
+        name: "description",
+        content: "Choose how to pay for your Cake Bin vending order.",
+      },
+    ],
+  }),
+  component: MobileEntryPage,
+});
+
+type ViewState = "loading" | "catalog" | "checkout" | "switching" | "paying" | "success" | "expired";
+
+function MobileEntryPage() {
+  const { secret } = Route.useParams();
+  const [session, setSession] = useState<MobileSessionResponse | null>(null);
+  const [selectedSlot, setSelectedSlot] = useState<ApiSlot | null>(null);
+  const [view, setView] = useState<ViewState>("loading");
+  const [error, setError] = useState<string | null>(null);
+  const [successSeconds, setSuccessSeconds] = useState(10);
+
+  const transactionId = session?.transaction_id;
+  const { paymentStatus, connectionError } = usePaymentWebSocket(
+    transactionId,
+    Boolean(session && view !== "expired" && view !== "success"),
+  );
+
+  const activeSlots = useMemo(
+    () => session?.slots.filter((slot) => slot.product && slot.stock_quantity > 0) ?? [],
+    [session],
+  );
+
+  const load = useCallback(async () => {
+    setView("loading");
+    setError(null);
+
+    try {
+      const result = await fetchMobileSessionBySecret(secret);
+      const transactionSlot =
+        result.slots.find((slot) => slot.slot_number === result.transaction.slot_number) ??
+        result.slots.find((slot) => slot.product && slot.stock_quantity > 0) ??
+        null;
+
+      setSession(result);
+      setSelectedSlot(transactionSlot);
+      setView("catalog");
+    } catch (err) {
+      const apiError = err as Error & { status?: number; code?: string };
+      if (apiError.status === 410 || apiError.code === "MOBILE_SESSION_EXPIRED") {
+        setView("expired");
+        return;
+      }
+      setError(apiError.message);
+      setView("expired");
+    }
+  }, [secret]);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  useEffect(() => {
+    if (paymentStatus === "SUCCEEDED") {
+      setView("success");
+    }
+
+    if (paymentStatus === "FAILED" || paymentStatus === "CANCELLED") {
+      setError("Payment was not completed. Please scan a new QR code at the kiosk.");
+      setView("expired");
+    }
+  }, [paymentStatus]);
+
+  useEffect(() => {
+    if (view !== "success") return;
+
+    setSuccessSeconds(10);
+    const countdown = window.setInterval(() => {
+      setSuccessSeconds((value) => Math.max(0, value - 1));
+    }, 1000);
+    const reset = window.setTimeout(() => {
+      setView("expired");
+      setSession(null);
+      setSelectedSlot(null);
+    }, 10000);
+
+    return () => {
+      window.clearInterval(countdown);
+      window.clearTimeout(reset);
+    };
+  }, [view]);
+
+  async function handleSwitchToKiosk() {
+    if (!session) return;
+    setView("switching");
+    setError(null);
+
+    try {
+      await switchSessionToKiosk(session.session_id);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Unable to switch to kiosk payment");
+      setView("checkout");
+    }
+  }
+
+  async function handlePayOnline() {
+    if (!session) return;
+    setError(null);
+
+    if (!session.payment?.promptpay?.image_url_png && !session.payment?.promptpay?.image_url_svg) {
+      setError("PromptPay QR is not available for this session. Please scan a new QR code.");
+      return;
+    }
+
+    setView("paying");
+  }
+
+  if (view === "loading") {
+    return (
+      <MobileShell page={{ name: "catalog" }}>
+        <StatusBlock state="loading" message="Loading mobile session..." />
+      </MobileShell>
+    );
+  }
+
+  if (view === "expired" || !session) {
+    return (
+      <MobileShell page={{ name: "catalog" }}>
+        <ExpiredState message={error} />
+      </MobileShell>
+    );
+  }
+
+  const selectedProduct = selectedSlot?.product;
+  const amount = session.transaction.amount ?? selectedProduct?.price ?? 0;
+
+  return (
+    <MobileShell
+      machine={session.machine}
+      page={
+        view === "catalog"
+          ? { name: "catalog" }
+          : { name: "detail", slotNumber: selectedSlot?.slot_number ?? session.transaction.slot_number }
+      }
+      onBack={() => setView("catalog")}
+    >
+      {view === "success" ? (
+        <SuccessState seconds={successSeconds} onHome={() => setView("expired")} />
+      ) : view === "paying" ? (
+        <section className="flex flex-1 flex-col gap-4">
+          <OrderSummary slot={selectedSlot} amount={amount} />
+          <PromptPayPaymentState session={session} connectionError={connectionError} />
+        </section>
+      ) : view === "checkout" || view === "switching" || view === "paying" ? (
+        <section className="flex flex-1 flex-col gap-4">
+          <OrderSummary slot={selectedSlot} amount={amount} />
+
+          <div className="mt-auto rounded-3xl border-2 border-secondary bg-card p-4 shadow-card">
+            <p className="text-xs font-bold uppercase tracking-wide text-accent">
+              Checkout action
+            </p>
+            <h2 className="mt-1 font-display text-2xl font-bold text-foreground">
+              Choose payment method
+            </h2>
+
+            <div className="mt-5 grid gap-3">
+              <button
+                type="button"
+                disabled={view === "paying" || view === "switching"}
+                onClick={handlePayOnline}
+                className="bubble-btn flex items-center justify-center gap-2 px-5 text-base disabled:opacity-60"
+              >
+                <Smartphone size={20} />
+                ชำระเงินผ่านมือถือทันที
+              </button>
+
+              <button
+                type="button"
+                disabled={view === "paying" || view === "switching"}
+                onClick={handleSwitchToKiosk}
+                className="bubble-btn-soft flex items-center justify-center gap-2 px-5 text-base disabled:opacity-60"
+              >
+                {view === "switching" ? (
+                  <Loader2 size={20} className="animate-spin" />
+                ) : (
+                  <Store size={20} />
+                )}
+                สลับไปจ่ายที่หน้าตู้
+              </button>
+            </div>
+
+            {(error || connectionError) && (
+              <p className="mt-4 text-sm font-bold text-destructive">
+                {error ?? connectionError}
+              </p>
+            )}
+          </div>
+        </section>
+      ) : (
+        <section className="flex flex-1 flex-col gap-4">
+          <OrderSummary slot={selectedSlot} amount={amount} />
+
+          <div className="rounded-3xl border-2 border-secondary/60 bg-card p-4 shadow-card">
+            <div className="flex items-center justify-between gap-3">
+              <div>
+                <p className="text-xs font-bold uppercase tracking-wide text-accent">
+                  Available at this kiosk
+                </p>
+                <h2 className="font-display text-xl font-bold text-foreground">
+                  Products
+                </h2>
+              </div>
+              <span className="rounded-full bg-secondary px-3 py-1 text-xs font-bold text-accent">
+                {activeSlots.length} in stock
+              </span>
+            </div>
+
+            <div className="mt-4 grid gap-3">
+              {activeSlots.map((slot) => (
+                <button
+                  key={slot.slot_number}
+                  type="button"
+                  onClick={() => setSelectedSlot(slot)}
+                  className={`flex items-center gap-3 rounded-2xl border-2 p-3 text-left transition ${
+                    selectedSlot?.slot_number === slot.slot_number
+                      ? "border-accent bg-secondary/60"
+                      : "border-secondary/50 bg-card"
+                  }`}
+                >
+                  <ProductImage slot={slot} />
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate font-display text-base font-bold text-foreground">
+                      {slot.product?.name}
+                    </p>
+                    <p className="text-xs font-semibold text-foreground/60">
+                      Slot {slot.slot_number} · {slot.stock_quantity} left
+                    </p>
+                  </div>
+                  <span className="font-display text-lg font-bold text-accent">
+                    THB {slot.product?.price}
+                  </span>
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <button
+            type="button"
+            disabled={!selectedSlot}
+            onClick={() => setView("checkout")}
+            className="bubble-btn mt-auto flex items-center justify-center gap-2 px-5 disabled:opacity-60"
+          >
+            <CreditCard size={20} />
+            Continue to checkout
+          </button>
+        </section>
+      )}
+    </MobileShell>
+  );
+}
+
+function PromptPayPaymentState({
+  session,
+  connectionError,
+}: {
+  session: MobileSessionResponse;
+  connectionError?: string | null;
+}) {
+  const promptPayImage =
+    session.payment?.promptpay?.image_url_png ?? session.payment?.promptpay?.image_url_svg;
+
+  return (
+    <div className="mt-auto rounded-3xl border-2 border-secondary bg-card p-5 text-center shadow-card">
+      <p className="text-xs font-bold uppercase tracking-wide text-accent">
+        PromptPay payment
+      </p>
+      <h2 className="mt-1 font-display text-2xl font-bold text-foreground">
+        Scan with your banking app
+      </h2>
+      <div className="mx-auto mt-5 w-fit rounded-3xl bg-secondary/50 p-3">
+        {promptPayImage ? (
+          <img
+            src={promptPayImage}
+            alt="PromptPay QR"
+            width={260}
+            height={260}
+            className="size-64 rounded-2xl bg-white"
+          />
+        ) : (
+          <div className="grid size-64 place-items-center rounded-2xl bg-white text-sm font-bold text-destructive">
+            QR unavailable
+          </div>
+        )}
+      </div>
+      <p className="mt-4 text-sm font-semibold text-foreground/60">
+        Waiting for payment confirmation from backend webhook.
+      </p>
+      <p className="mt-2 text-xs font-bold text-foreground/50">
+        Transaction #{session.transaction_id} · {session.payment?.status ?? session.transaction.payment_status}
+      </p>
+      {connectionError && (
+        <p className="mt-3 text-sm font-bold text-destructive">{connectionError}</p>
+      )}
+    </div>
+  );
+}
+
+function OrderSummary({ slot, amount }: { slot: ApiSlot | null; amount: number }) {
+  return (
+    <div className="rounded-3xl border-2 border-secondary bg-card p-4 shadow-card">
+      <div className="flex items-center gap-4">
+        <ProductImage slot={slot} large />
+        <div className="min-w-0 flex-1">
+          <p className="text-xs font-bold uppercase tracking-wide text-accent">Current order</p>
+          <h2 className="mt-1 truncate font-display text-xl font-bold text-foreground">
+            {slot?.product?.name ?? "Selected product"}
+          </h2>
+          <p className="mt-1 flex items-center gap-1 text-xs font-semibold text-foreground/60">
+            <Package size={14} />
+            Slot {slot?.slot_number ?? "-"}
+          </p>
+        </div>
+        <p className="font-display text-2xl font-bold text-accent">THB {amount}</p>
+      </div>
+    </div>
+  );
+}
+
+function ProductImage({ slot, large = false }: { slot: ApiSlot | null; large?: boolean }) {
+  const size = large ? "size-20" : "size-16";
+  const image = slot?.product?.image_url;
+
+  if (!image) {
+    return (
+      <div className={`${size} grid shrink-0 place-items-center rounded-2xl bg-secondary text-accent`}>
+        <Package size={large ? 28 : 22} />
+      </div>
+    );
+  }
+
+  return (
+    <img
+      src={image}
+      alt={slot?.product?.name ?? ""}
+      className={`${size} shrink-0 rounded-2xl object-cover`}
+    />
+  );
+}
+
+function SuccessState({ seconds, onHome }: { seconds: number; onHome: () => void }) {
+  return (
+    <section className="grid flex-1 place-items-center text-center">
+      <motion.div
+        initial={{ opacity: 0, y: 12 }}
+        animate={{ opacity: 1, y: 0 }}
+        className="rounded-3xl border-2 border-success/40 bg-card p-6 shadow-card"
+      >
+        <div className="mx-auto grid size-20 place-items-center rounded-full bg-success text-success-foreground shadow-bubble">
+          <CheckCircle2 size={42} />
+        </div>
+        <h2 className="mt-4 font-display text-2xl font-bold text-foreground">
+          Payment successful
+        </h2>
+        <p className="mt-2 text-sm font-semibold text-foreground/60">
+          The kiosk is opening the door. Returning home in {seconds}s.
+        </p>
+        <button
+          type="button"
+          onClick={onHome}
+          className="bubble-btn mt-6 inline-flex items-center justify-center gap-2 px-5"
+        >
+          <Home size={18} />
+          Back to Home
+        </button>
+      </motion.div>
+    </section>
+  );
+}
+
+function ExpiredState({ message }: { message?: string | null }) {
+  return (
+    <div className="grid flex-1 place-items-center py-16 text-center">
+      <div className="rounded-3xl border-2 border-secondary/50 bg-card p-6 shadow-card">
+        <div className="mx-auto grid size-14 place-items-center rounded-full bg-destructive/10 text-destructive">
+          <XCircle size={30} />
+        </div>
+        <h1 className="mt-4 font-display text-2xl font-bold text-foreground">
+          Session Expired
+        </h1>
+        <p className="mt-2 text-sm font-bold text-foreground/70">
+          Please scan a new QR code at the Kiosk via the mobile menu.
+        </p>
+        {message && <p className="mt-3 text-xs font-semibold text-destructive">{message}</p>}
+      </div>
+    </div>
+  );
+}
