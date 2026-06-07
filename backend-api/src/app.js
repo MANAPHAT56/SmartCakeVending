@@ -11,8 +11,6 @@ const app = express();
 app.set('trust proxy', true);
 const allowedOrigins = process.env.CORS_ORIGIN ? process.env.CORS_ORIGIN.split(',') : [];
 // 2. แก้ไข CORS ให้รองรับการรับ-ส่ง Cookie (Credentials)
-const allowedOrigins = process.env.CORS_ORIGIN ? process.env.CORS_ORIGIN.split(',') : [];
-// 2. แก้ไข CORS ให้รองรับการรับ-ส่ง Cookie (Credentials)
 app.use(cors({
   origin: function (origin, callback) {
     if (!origin || allowedOrigins.indexOf(origin) !== -1) {
