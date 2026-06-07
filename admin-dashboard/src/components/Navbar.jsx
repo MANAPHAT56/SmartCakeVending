@@ -3,7 +3,7 @@ import { NavLink, useNavigate } from 'react-router-dom';
 import { useEffect, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
-  Cake, Boxes, Receipt, Bell, ScrollText, LogOut, Menu, X, Sparkles,
+  Cake, Boxes, Receipt, Bell, ScrollText, LogOut, Menu, X, Sparkles, ClipboardList, KeyRound,
 } from 'lucide-react';
 import { fetchNotifications } from '../api/adminApi';
 import { useAdminStream } from '../hooks/useAdminStream';
@@ -13,7 +13,9 @@ const NAV_ITEMS = [
   { to: '/machines',      label: 'จัดการตู้',         shortLabel: 'ตู้',      end: true,  Icon: Cake },
   { to: '/products',      label: 'จัดการเมนู',        shortLabel: 'เมนู',     end: false, Icon: Boxes },
   { to: '/transactions',  label: 'การชำระเงิน',       shortLabel: 'ชำระเงิน', end: false, Icon: Receipt },
-  { to: '/notifications', label: 'การแจ้งเตือน',      shortLabel: 'แจ้งเตือน', end: false, Icon: Bell },
+  { to: '/notifications', label: 'การแจ้งเตือน',      shortLabel: 'แจ้งเตือน', end: false, Icon: Bell },  { to: '/registration-requests', label: 'คำขอลงทะเบียน', shortLabel: 'คำขอ', end: false, Icon: ClipboardList },
+  { to: '/registration-codes', label: 'รหัสลงทะเบียน', shortLabel: 'รหัส', end: false, Icon: KeyRound },
+ 
   { to: '/logs',          label: 'ประวัติแอดมิน',     shortLabel: 'ประวัติ',   end: false, Icon: ScrollText },
 ];
 
@@ -235,3 +237,4 @@ export default function Navbar() {
     </>
   );
 }
+

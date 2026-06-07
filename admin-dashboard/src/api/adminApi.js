@@ -163,6 +163,43 @@ export function openSlotApi(machineUuid, slotNumber) {
   });
 }
 
+export function fetchRegistrationCodes(status = '') {
+  const params = new URLSearchParams();
+  if (status && status !== 'ALL') params.set('status', status);
+  return apiFetch(`/api/admin/registration-codes${params.toString() ? `?${params.toString()}` : ''}`)
+    .then((data) => data.data ?? []);
+}
+
+export function createRegistrationCode() {
+  return apiFetch('/api/admin/registration-codes', { method: 'POST' })
+    .then((data) => data.code ?? data);
+}
+
+export function deleteRegistrationCode(id) {
+  return apiFetch(`/api/admin/registration-codes/${encodeURIComponent(String(id))}`, {
+    method: 'DELETE',
+  });
+}
+
+export function fetchRegistrationRequests(status = '') {
+  const params = new URLSearchParams();
+  if (status && status !== 'ALL') params.set('status', status);
+  return apiFetch(`/api/admin/registration-requests${params.toString() ? `?${params.toString()}` : ''}`)
+    .then((data) => data.data ?? []);
+}
+
+export function approveRegistrationRequest(id) {
+  return apiFetch(`/api/admin/registration-requests/${encodeURIComponent(String(id))}/approve`, {
+    method: 'POST',
+  }).then((data) => data.request ?? data);
+}
+
+export function rejectRegistrationRequest(id) {
+  return apiFetch(`/api/admin/registration-requests/${encodeURIComponent(String(id))}/reject`, {
+    method: 'POST',
+  }).then((data) => data.request ?? data);
+}
+
 // ─────────────────────────────────────────────
 // 3. Uploads
 // ─────────────────────────────────────────────

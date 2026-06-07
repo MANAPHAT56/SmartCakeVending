@@ -8,16 +8,17 @@ import MachineCard from '../components/machines/MachineCard';
 import { sseMachineKey } from '../utils/machineRef';
 
 const THAI_PROVINCES = [
-  'กรุงเทพมหานคร','กระบี่','กาญจนบุรี','กาฬสินธุ์','กำแพงเพชร','ขอนแก่น','จันทบุรี','ฉะเชิงเทรา',
-  'ชลบุรี','ชัยนาท','ชัยภูมิ','ชุมพร','เชียงราย','เชียงใหม่','ตรัง','ตราด','ตาก','นครนายก',
-  'นครปฐม','นครพนม','นครราชสีมา','นครศรีธรรมราช','นครสวรรค์','นนทบุรี','นราธิวาส','น่าน',
-  'บึงกาฬ','บุรีรัมย์','ปทุมธานี','ประจวบคีรีขันธ์','ปราจีนบุรี','ปัตตานี','พระนครศรีอยุธยา',
-  'พังงา','พัทลุง','พิจิตร','พิษณุโลก','เพชรบุรี','เพชรบูรณ์','แพร่','พะเยา','ภูเก็ต',
-  'มหาสารคาม','มุกดาหาร','แม่ฮ่องสอน','ยะลา','ยโสธร','ร้อยเอ็ด','ระนอง','ระยอง','ราชบุรี',
-  'ลพบุรี','ลำปาง','ลำพูน','เลย','ศรีสะเกษ','สกลนคร','สงขลา','สตูล','สมุทรปราการ',
-  'สมุทรสงคราม','สมุทรสาคร','สระแก้ว','สระบุรี','สิงห์บุรี','สุโขทัย','สุพรรณบุรี',
-  'สุราษฎร์ธานี','สุรินทร์','หนองคาย','หนองบัวลำภู','อ่างทอง','อำนาจเจริญ','อุดรธานี',
-  'อุตรดิตถ์','อุทัยธานี','อุบลราชธานี',
+  'กรุงเทพมหานคร','กระบี่','กาญจนบุรี','กาฬสินธุ์','กำแพงเพชร','ขอนแก่น',
+  'จันทบุรี','ฉะเชิงเทรา','ชลบุรี','ชัยนาท','ชัยภูมิ','ชุมพร','เชียงราย',
+  'เชียงใหม่','ตรัง','ตราด','ตาก','นครนายก','นครปฐม','นครพนม','นครราชสีมา',
+  'นครศรีธรรมราช','นครสวรรค์','นนทบุรี','นราธิวาส','น่าน','บึงกาฬ','บุรีรัมย์',
+  'ปทุมธานี','ประจวบคีรีขันธ์','ปราจีนบุรี','ปัตตานี','พระนครศรีอยุธยา','พังงา',
+  'พัทลุง','พิจิตร','พิษณุโลก','เพชรบุรี','เพชรบูรณ์','แพร่','พะเยา','ภูเก็ต',
+  'มหาสารคาม','มุกดาหาร','แม่ฮ่องสอน','ยะลา','ยโสธร','ร้อยเอ็ด','ระนอง',
+  'ระยอง','ราชบุรี','ลพบุรี','ลำปาง','ลำพูน','เลย','ศรีสะเกษ','สกลนคร',
+  'สงขลา','สตูล','สมุทรปราการ','สมุทรสงคราม','สมุทรสาคร','สระแก้ว','สระบุรี',
+  'สิงห์บุรี','สุโขทัย','สุพรรณบุรี','สุราษฎร์ธานี','สุรินทร์','หนองคาย',
+  'หนองบัวลำภู','อ่างทอง','อำนาจเจริญ','อุดรธานี','อุตรดิตถ์','อุทัยธานี','อุบลราชธานี',
 ];
 
 const DEFAULT_FILTERS = {
@@ -30,13 +31,27 @@ const DEFAULT_FILTERS = {
   include_deleted: false,
 };
 
-// ─── Pagination ───────────────────────────────────────────────────────────────
+// ── Pagination ────────────────────────────────────────────────────────────────
 
-function Pagination({ page, totalPages, total, limit, onChange }) {
+function PaginationBtn({ onClick, disabled, label, children }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={disabled}
+      aria-label={label}
+      className="rounded-xl w-9 h-9 flex items-center justify-center text-sm text-cb-ink-soft hover:bg-cb-bg-soft disabled:opacity-30 disabled:cursor-not-allowed transition-all duration-100"
+    >
+      {children}
+    </button>
+  );
+}
+
+function Pagination({ page, totalPages, total, limit, onPageChange }) {
   if (totalPages <= 1) return null;
 
-  const from = (page - 1) * limit + 1;
-  const to   = Math.min(page * limit, total);
+  const from  = (page - 1) * limit + 1;
+  const to    = Math.min(page * limit, total);
 
   const pages = Array.from({ length: Math.min(5, totalPages) }, (_, i) => {
     if (totalPages <= 5) return i + 1;
@@ -45,39 +60,37 @@ function Pagination({ page, totalPages, total, limit, onChange }) {
     return page - 2 + i;
   });
 
-  const btnBase =
-    'rounded-xl px-2.5 py-1.5 text-sm text-cb-ink-soft hover:bg-cb-bg-soft disabled:opacity-30 disabled:cursor-not-allowed transition-colors';
-
   return (
-    <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between mt-6 pb-20 sm:pb-8">
-      <p className="text-sm text-cb-ink-soft">
-        แสดง <span className="font-medium text-cb-ink">{from}–{to}</span> จาก{' '}
-        <span className="font-medium text-cb-ink">{total.toLocaleString()}</span> เครื่อง
+    <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <p className="text-sm text-cb-ink-soft order-2 sm:order-1">
+        แสดง <span className="font-semibold text-cb-ink">{from}–{to}</span> จาก{' '}
+        <span className="font-semibold text-cb-ink">{total.toLocaleString()}</span> รายการ
       </p>
-      <div className="flex items-center gap-1">
-        <button type="button" onClick={() => onChange(1)} disabled={page === 1} className={btnBase}>«</button>
-        <button type="button" onClick={() => onChange(page - 1)} disabled={page === 1} className={btnBase}>‹</button>
-
+      <div className="flex items-center gap-1 order-1 sm:order-2">
+        <PaginationBtn onClick={() => onPageChange(1)} disabled={page === 1} label="หน้าแรก">«</PaginationBtn>
+        <PaginationBtn onClick={() => onPageChange(page - 1)} disabled={page === 1} label="ก่อนหน้า">‹</PaginationBtn>
         {pages.map((p) => (
           <button
             key={p}
             type="button"
-            onClick={() => onChange(p)}
-            className={`rounded-xl min-w-[34px] px-2.5 py-1.5 text-sm font-medium transition-colors
-              ${p === page ? 'cb-btn cb-btn-primary' : 'text-cb-ink-soft hover:bg-cb-bg-soft'}`}
+            onClick={() => onPageChange(p)}
+            aria-current={p === page ? 'page' : undefined}
+            className={`rounded-xl min-w-[36px] h-9 px-2.5 text-sm font-semibold transition-all duration-100
+              ${p === page
+                ? 'cb-btn cb-btn-primary shadow-sm'
+                : 'text-cb-ink-soft hover:bg-cb-bg-soft hover:text-cb-ink'}`}
           >
             {p}
           </button>
         ))}
-
-        <button type="button" onClick={() => onChange(page + 1)} disabled={page === totalPages} className={btnBase}>›</button>
-        <button type="button" onClick={() => onChange(totalPages)} disabled={page === totalPages} className={btnBase}>»</button>
+        <PaginationBtn onClick={() => onPageChange(page + 1)} disabled={page === totalPages} label="ถัดไป">›</PaginationBtn>
+        <PaginationBtn onClick={() => onPageChange(totalPages)} disabled={page === totalPages} label="หน้าสุดท้าย">»</PaginationBtn>
       </div>
     </div>
   );
 }
 
-// ─── Page ─────────────────────────────────────────────────────────────────────
+// ── Page ──────────────────────────────────────────────────────────────────────
 
 export default function MachineListPage() {
   const navigate = useNavigate();
@@ -94,6 +107,11 @@ export default function MachineListPage() {
   const [liveStatus, setLiveStatus] = useState({});
   const [refreshing, setRefreshing] = useState(false);
   const initialLoadDone = useRef(false);
+
+  // Scroll to top on page change
+  useEffect(() => {
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, [page]);
 
   const load = useCallback(async (isRefresh = false) => {
     try {
@@ -200,6 +218,7 @@ export default function MachineListPage() {
     <div className="min-h-screen cb-page-bg">
       <Navbar />
 
+      {/* ── Confirm Dialog ── */}
       {confirmAction && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 backdrop-blur-sm">
           <div className="w-full max-w-lg overflow-hidden rounded-3xl bg-white shadow-2xl">
@@ -220,9 +239,9 @@ export default function MachineListPage() {
                 type="button"
                 onClick={confirmAction.execute}
                 disabled={confirmLoading}
-                className={`flex-1 rounded-2xl px-4 py-3 text-sm font-semibold text-white transition ${
-                  confirmAction.actionType === 'delete' ? 'bg-red-600 hover:bg-red-700' : 'bg-emerald-600 hover:bg-emerald-700'
-                } disabled:opacity-50 disabled:cursor-not-allowed`}
+                className={`flex-1 rounded-2xl px-4 py-3 text-sm font-semibold text-white transition
+                  ${confirmAction.actionType === 'delete' ? 'bg-red-600 hover:bg-red-700' : 'bg-emerald-600 hover:bg-emerald-700'}
+                  disabled:opacity-50 disabled:cursor-not-allowed`}
               >
                 {confirmLoading ? 'กำลังดำเนินการ...' : confirmAction.actionLabel}
               </button>
@@ -231,6 +250,7 @@ export default function MachineListPage() {
         </div>
       )}
 
+      {/* ── Header ── */}
       <header className="border-b border-cb-secondary/60 bg-white/85 px-4 py-5 backdrop-blur sm:px-6">
         <div className="mx-auto flex max-w-7xl flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <div>
@@ -251,8 +271,10 @@ export default function MachineListPage() {
         </div>
       </header>
 
+      {/* ── Filters ── */}
       <section className="border-b border-cb-secondary/60 bg-white/85 px-4 py-3 sm:px-6">
-        <div className="mx-auto grid max-w-7xl gap-3 lg:grid-cols-[1fr_160px_170px_170px_160px_130px]">
+        <div className="mx-auto grid max-w-7xl gap-3 lg:grid-cols-[1fr_160px_170px_170px_160px_130px_120px]">
+          {/* Search */}
           <label className="relative">
             <Search className="pointer-events-none absolute left-3 top-2.5 text-cb-ink-faint" size={16} />
             <input
@@ -262,22 +284,26 @@ export default function MachineListPage() {
               className="w-full rounded-lg border-2 border-cb-secondary py-2 pl-9 pr-3 text-sm"
             />
           </label>
+
           <select value={filters.province} onChange={(e) => updateFilter('province', e.target.value)} className="rounded-lg border-2 border-cb-secondary bg-white px-3 py-2 text-sm">
             <option value="">All provinces</option>
-            {THAI_PROVINCES.map((province) => <option key={province} value={province}>{province}</option>)}
+            {THAI_PROVINCES.map((p) => <option key={p} value={p}>{p}</option>)}
           </select>
+
           <select value={filters.status} onChange={(e) => updateFilter('status', e.target.value)} className="rounded-lg border-2 border-cb-secondary bg-white px-3 py-2 text-sm">
             <option value="">All service</option>
             <option value="ACTIVE">ACTIVE</option>
             <option value="INACTIVE">INACTIVE</option>
             <option value="MAINTENANCE">MAINTENANCE</option>
           </select>
+
           <select value={filters.connectionStatus} onChange={(e) => updateFilter('connectionStatus', e.target.value)} className="rounded-lg border-2 border-cb-secondary bg-white px-3 py-2 text-sm">
             <option value="">All connection</option>
             <option value="ONLINE">ONLINE</option>
             <option value="STALE">STALE</option>
             <option value="OFFLINE">OFFLINE</option>
           </select>
+
           <select value={filters.sortBy} onChange={(e) => updateFilter('sortBy', e.target.value)} className="rounded-lg border-2 border-cb-secondary bg-white px-3 py-2 text-sm">
             <option value="created_at">Created</option>
             <option value="name">Name</option>
@@ -287,39 +313,74 @@ export default function MachineListPage() {
             <option value="total_revenue">Revenue</option>
             <option value="last_seen_at">Last seen</option>
           </select>
+
           <select value={filters.sortOrder} onChange={(e) => updateFilter('sortOrder', e.target.value)} className="rounded-lg border-2 border-cb-secondary bg-white px-3 py-2 text-sm">
             <option value="desc">Desc</option>
             <option value="asc">Asc</option>
           </select>
+
+          {/* Per-page — moved up from bottom */}
+          <select
+            value={limit}
+            onChange={(e) => { setPage(1); setLimit(Number(e.target.value)); }}
+            className="rounded-lg border-2 border-cb-secondary bg-white px-3 py-2 text-sm"
+          >
+            {[6, 12, 24, 48].map((v) => <option key={v} value={v}>{v} per page</option>)}
+          </select>
+
           <label className="flex items-center gap-2 text-sm text-cb-ink lg:col-span-full">
-            <input type="checkbox" checked={filters.include_deleted} onChange={(e) => updateFilter('include_deleted', e.target.checked)} />
+            <input
+              type="checkbox"
+              checked={filters.include_deleted}
+              onChange={(e) => updateFilter('include_deleted', e.target.checked)}
+            />
             Include deleted machines
           </label>
         </div>
       </section>
 
-      <main className="mx-auto max-w-7xl p-4 sm:p-6">
+      {/* ── Main ── */}
+      <main className="mx-auto max-w-7xl p-4 sm:p-6 space-y-6">
+
+        {/* Notification */}
         {notification && (
-          <div className="mb-4 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-700 shadow-sm">
+          <div className="rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-700 shadow-sm">
             {notification}
           </div>
         )}
-        {error && <div className="mb-4 rounded-lg bg-red-50 p-4 text-sm text-red-700 ring-1 ring-red-200">{error}</div>}
 
+        {/* Error */}
+        {error && (
+          <div className="rounded-2xl bg-red-50 px-4 py-4 text-sm text-red-700 ring-1 ring-red-200 flex items-start gap-3">
+            <svg className="h-5 w-5 text-red-500 shrink-0 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+            </svg>
+            <span>{error}</span>
+          </div>
+        )}
+
+        {/* Loading skeleton */}
         {loading && (
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {Array.from({ length: 6 }).map((_, i) => (
-              <div key={i} className="h-64 animate-pulse rounded-lg bg-cb-secondary" />
+              <div key={i} className="h-64 animate-pulse rounded-2xl bg-cb-secondary/40" />
             ))}
           </div>
         )}
 
+        {/* Empty */}
         {!loading && !error && machines.length === 0 && (
-          <div className="rounded-lg border border-cb-secondary bg-white p-8 text-center text-cb-ink-soft">
-            No machines found.
+          <div className="flex flex-col items-center justify-center py-20 gap-3">
+            <div className="h-16 w-16 rounded-2xl bg-cb-bg-soft flex items-center justify-center">
+              <svg className="h-8 w-8 text-cb-ink-faint" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2" />
+              </svg>
+            </div>
+            <p className="text-sm font-medium text-cb-ink-soft">No machines found.</p>
           </div>
         )}
 
+        {/* Machine grid */}
         {!loading && !error && machines.length > 0 && (
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {machines.map((machine) => (
@@ -336,29 +397,21 @@ export default function MachineListPage() {
           </div>
         )}
 
-        {/* ── Per-page selector (ไว้ด้านล่างซ้าย ไม่เกะกะ pagination) ── */}
-        {!loading && !error && machines.length > 0 && (
-          <div className="mt-4 flex items-center gap-2">
-            <span className="text-xs text-cb-ink-soft">แสดงหน้าละ</span>
-            <select
-              value={limit}
-              onChange={(e) => { setPage(1); setLimit(Number(e.target.value)); }}
-              className="rounded-xl border border-cb-secondary/60 bg-white px-2.5 py-1.5 text-sm text-cb-ink-soft hover:bg-cb-bg-soft transition-colors"
-            >
-              {[6, 12, 24, 48].map((value) => (
-                <option key={value} value={value}>{value}</option>
-              ))}
-            </select>
-          </div>
+        {/* ── Pagination ──
+            pb-24 on mobile so the bottom tab-bar (h-14) + safe-area doesn't cover the nav
+            pb-8 on sm+ where there's no bottom tab-bar
+        */}
+        {!loading && !error && (
+          <nav aria-label="การแบ่งหน้า" className="pb-24 sm:pb-8">
+            <Pagination
+              page={page}
+              totalPages={pagination.totalPages ?? 1}
+              total={pagination.total ?? 0}
+              limit={limit}
+              onPageChange={setPage}
+            />
+          </nav>
         )}
-
-        <Pagination
-          page={page}
-          totalPages={pagination.totalPages ?? 1}
-          total={pagination.total ?? 0}
-          limit={limit}
-          onChange={setPage}
-        />
       </main>
     </div>
   );

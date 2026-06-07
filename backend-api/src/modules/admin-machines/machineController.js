@@ -18,6 +18,7 @@ const UUID_REGEX =
 
 const SERVICE_STATUSES = ['ACTIVE', 'INACTIVE', 'MAINTENANCE'];
 const CONNECTION_STATUSES = ['ONLINE', 'STALE', 'OFFLINE'];
+const REGISTRATION_STATUSES = ['REGISTERED', 'UNREGISTERED'];
 const OPERATIONAL_STATES = [
   'IDLE',
   'PAYMENT_PENDING',
@@ -52,6 +53,8 @@ const SORT_FIELDS = {
   created_at: 'createdAt',
   updatedAt: 'updatedAt',
   updated_at: 'updatedAt',
+  registrationStatus: 'registrationStatus',
+  registration_status: 'registrationStatus',
 };
 
 function assertMachineUuid(uuid) {
@@ -200,6 +203,7 @@ export async function listMachines(req, res, next) {
     const province = String(req.query.province ?? '').trim();
     const serviceStatus = req.query.serviceStatus ?? req.query.service_status ?? req.query.status;
     const connectionStatus = req.query.connectionStatus ?? req.query.connection_status;
+    const registrationStatus = req.query.registrationStatus ?? req.query.registration_status;
     const includeDeleted = req.query.include_deleted === 'true';
 
     const where = {
@@ -207,6 +211,7 @@ export async function listMachines(req, res, next) {
       ...(province ? { province } : {}),
       ...(SERVICE_STATUSES.includes(serviceStatus) ? { status: serviceStatus } : {}),
       ...(CONNECTION_STATUSES.includes(connectionStatus) ? { connectionStatus } : {}),
+      ...(REGISTRATION_STATUSES.includes(registrationStatus) ? { registrationStatus } : {}),
       ...(search ? {
         OR: [
           { name: { contains: search } },

@@ -13,6 +13,8 @@ import GlobalNotification from './components/GlobalNotification';
 import AuthSystem from './components/Auth';
 import AdminLogs from './components/AdminLogs';
 import ProductDashboard from './components/productDashboard';
+import RegistrationRequestsPage from './pages/RegistrationRequestsPage';
+import RegistrationCodesPage from './pages/RegistrationCodesPage';
 
 function PageTransition({ children }) {
   return (
@@ -42,6 +44,8 @@ function AnimatedRoutes() {
         <Route path="/transactions" element={<ProtectedRoute><PageTransition><TransactionsPage /></PageTransition></ProtectedRoute>} />
         <Route path="/notifications" element={<ProtectedRoute><PageTransition><NotificationsPage /></PageTransition></ProtectedRoute>} />
         <Route path="/logs" element={<ProtectedRoute><PageTransition><AdminLogs /></PageTransition></ProtectedRoute>} />
+        <Route path="/registration-requests" element={<ProtectedRoute><PageTransition><RegistrationRequestsPage /></PageTransition></ProtectedRoute>} />
+        <Route path="/registration-codes" element={<ProtectedRoute><PageTransition><RegistrationCodesPage /></PageTransition></ProtectedRoute>} />
         <Route path="*" element={<Navigate to="/machines" replace />} />
       </Routes>
     </AnimatePresence>

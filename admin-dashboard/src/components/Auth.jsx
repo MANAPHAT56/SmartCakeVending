@@ -433,12 +433,10 @@ export default function AuthSystem() {
     setLoading(p => ({ ...p, login: true }));
     clearAlerts();
     try {
-      const res = await apiFetch('/api/auth/login', {
+      const data = await apiFetch('/api/auth/login', {
         method: 'POST',
         body: JSON.stringify(loginForm),
       });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || `Error ${res.status}`);
       setCurrentUser(data.user);
       setAuthUser(data.user);
       showAlert('login', 'เข้าสู่ระบบสำเร็จ!', 'success');

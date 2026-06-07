@@ -297,6 +297,11 @@ export default function ProductDashboard() {
   const [refreshing,     setRefreshing]     = useState(false);
   const initialLoadDone = useRef(false);
 
+  // ── Scroll to top on mount ──────────────────────────────────────────────────
+  useEffect(() => {
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, []);
+
   const loadProducts = async (currentPage, searchQuery, includeDeleted, sort, order, isRefresh = false) => {
     try {
       if (isRefresh) setRefreshing(true);

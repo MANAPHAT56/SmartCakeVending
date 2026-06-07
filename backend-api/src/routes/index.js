@@ -11,6 +11,9 @@ import { authenticateToken, requireAdmin } from '../middleware/authMiddleware.js
 import productRoutes from './productRoutes.js';
 import analyticsRoutes from './analyticsRoutes.js';
 import mobileRoutes from './mobileRoutes.js';
+import registrationRoutes from './registrationRoutes.js';
+import adminRegistrationRoutes from './adminRegistrationRoutes.js';
+import { requireKioskAuth } from '../middleware/kioskAuthMiddleware.js';
 
 const router = Router();
 
@@ -18,14 +21,16 @@ router.use(sseRouter);
 
 // 2. แตกเส้นทางสำหรับระบบลงทะเบียน/เข้าสู่ระบบ (/api/auth/...)
 router.use('/auth', authRoutes); 
+router.use(registrationRoutes);
 router.use('/notifications',authenticateToken,requireAdmin, notificationRoutes);
-router.use('/machines', machineRoutes);
-router.use('/checkout', checkoutRoutes);
+router.use('/machines', requireKioskAuth, machineRoutes);
+router.use('/checkout', requireKioskAuth, checkoutRoutes);
 router.use('/mobile', mobileRoutes);
 router.use('/transactions', authenticateToken, requireAdmin, transactionRoutes);
 router.use('/products', productRoutes);
 router.use('/analytics', analyticsRoutes);
 // ดักสิทธิ์เฉพาะแอดมินเหมือนเดิม
+router.use('/admin', authenticateToken, requireAdmin, adminRegistrationRoutes);
 router.use('/admin', authenticateToken, requireAdmin, adminRoutes);
 
 router.get('/health', (req, res) => {

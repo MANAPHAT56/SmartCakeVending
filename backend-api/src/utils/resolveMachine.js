@@ -29,6 +29,8 @@ const MACHINE_SELECT_PUBLIC = {
   province: true,
   isDeleted: true,
   deletedAt: true,
+  registrationStatus: true,
+  kioskSecret: true,
 };
 
 export const MACHINE_SELECT_ADMIN = MACHINE_SELECT_PUBLIC;
@@ -127,6 +129,8 @@ export function formatMachineAdmin(machine) {
     isDeleted: Boolean(machine.isDeleted),
     deleted_at: machine.deletedAt ?? null,
     deletedAt: machine.deletedAt ?? null,
+    registration_status: machine.registrationStatus ?? 'UNREGISTERED',
+    registrationStatus: machine.registrationStatus ?? 'UNREGISTERED',
     telemetry: {
       firmware_version: machine.firmwareVersion ?? null,
       hardware_version: machine.hardwareVersion ?? null,

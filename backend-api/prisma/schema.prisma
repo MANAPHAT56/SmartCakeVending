@@ -22,6 +22,23 @@ enum MachineStatus {
   MAINTENANCE
 }
 
+enum MachineRegistrationStatus {
+  REGISTERED
+  UNREGISTERED
+}
+
+enum RegistrationCodeStatus {
+  ACTIVE
+  USED
+  EXPIRED
+}
+
+enum RegistrationRequestStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
 enum MachineConnectionStatus {
   ONLINE
   STALE
@@ -33,12 +50,13 @@ enum MachineOperationalState {
   PAYMENT_PENDING
   DISPENSING
   ERROR
-  
+
   // 🟢 ปรับปรุงหมวดหมู่การเปิดประตู
-  DOOR_OPEN             // สำหรับเคส "โดนงัด/เปิดโดยไม่ได้รับอนุญาต" (แจ้งเตือนภัย)
-  DOOR_OPEN_ADMIN       // แอดมินเป็นคนสั่งเปิดจากระบบ (ลง Log เงียบๆ)
-  DOOR_OPEN_CUSTOMER    // เปิดตามกระบวนการขายช่องรับสินค้า (ลง Log ปกติ)
+  DOOR_OPEN // สำหรับเคส "โดนงัด/เปิดโดยไม่ได้รับอนุญาต" (แจ้งเตือนภัย)
+  DOOR_OPEN_ADMIN // แอดมินเป็นคนสั่งเปิดจากระบบ (ลง Log เงียบๆ)
+  DOOR_OPEN_CUSTOMER // เปิดตามกระบวนการขายช่องรับสินค้า (ลง Log ปกติ)
 }
+
 enum Role {
   USER
   ADMIN
@@ -53,37 +71,40 @@ enum NotificationType {
 // ─── Models ──────────────────────────────────────────────────────────────────
 
 model Machine {
-  id               Int                     @id @default(autoincrement())
-  uuid             String                  @unique @default(uuid()) @db.Char(36)
-  name             String                  @db.VarChar(100)
-  location         String                  @db.VarChar(255)
-  status           MachineStatus           @default(ACTIVE)
-  connectionStatus MachineConnectionStatus @default(OFFLINE) @map("connection_status")
-  operationalState MachineOperationalState @default(IDLE)    @map("operational_state")
-  lastSeenAt       DateTime?               @map("last_seen_at")
-  salesCount       Int                     @default(0)       @map("sales_count")
-  totalRevenue     Decimal                 @default(0)       @map("total_revenue") @db.Decimal(12, 2)
-  lastTransactionAt DateTime?              @map("last_transaction_at")
-  firmwareVersion  String?                 @map("firmware_version") @db.VarChar(100)
-  hardwareVersion  String?                 @map("hardware_version") @db.VarChar(100)
-  restartCount     Int                     @default(0)       @map("restart_count")
-  rssi             Int?
-  freeHeap         Int?                    @map("free_heap")
-  uptimeSeconds    Int?                    @map("uptime_seconds")
-  carrier          String?                 @db.VarChar(100)
-  signalType       String?                 @map("signal_type") @db.VarChar(50)
-  latitude         Decimal?                @db.Decimal(10, 7)
-  longitude        Decimal?                @db.Decimal(10, 7)
-  province         String?                 @db.VarChar(100)
-  isDeleted        Boolean                 @default(false)    @map("is_deleted")
-  deletedAt        DateTime?               @map("deleted_at")
-  createdAt        DateTime                @default(now())   @map("created_at")
-  updatedAt        DateTime                @updatedAt        @map("updated_at")
+  id                   Int                          @id @default(autoincrement())
+  uuid                 String                       @unique @default(uuid()) @db.Char(36)
+  name                 String                       @db.VarChar(100)
+  location             String                       @db.VarChar(255)
+  status               MachineStatus                @default(ACTIVE)
+  connectionStatus     MachineConnectionStatus      @default(OFFLINE) @map("connection_status")
+  operationalState     MachineOperationalState      @default(IDLE) @map("operational_state")
+  lastSeenAt           DateTime?                    @map("last_seen_at")
+  salesCount           Int                          @default(0) @map("sales_count")
+  totalRevenue         Decimal                      @default(0) @map("total_revenue") @db.Decimal(12, 2)
+  lastTransactionAt    DateTime?                    @map("last_transaction_at")
+  firmwareVersion      String?                      @map("firmware_version") @db.VarChar(100)
+  hardwareVersion      String?                      @map("hardware_version") @db.VarChar(100)
+  restartCount         Int                          @default(0) @map("restart_count")
+  rssi                 Int?
+  freeHeap             Int?                         @map("free_heap")
+  uptimeSeconds        Int?                         @map("uptime_seconds")
+  carrier              String?                      @db.VarChar(100)
+  signalType           String?                      @map("signal_type") @db.VarChar(50)
+  latitude             Decimal?                     @db.Decimal(10, 7)
+  longitude            Decimal?                     @db.Decimal(10, 7)
+  province             String?                      @db.VarChar(100)
+  isDeleted            Boolean                      @default(false) @map("is_deleted")
+  deletedAt            DateTime?                    @map("deleted_at")
+  createdAt            DateTime                     @default(now()) @map("created_at")
+  updatedAt            DateTime                     @updatedAt @map("updated_at")
+  kioskSecret          String?                      @unique @map("kiosk_secret") @db.VarChar(64)
+  registrationStatus   MachineRegistrationStatus    @default(UNREGISTERED) @map("registration_status")
+  registrationRequests MachineRegistrationRequest[]
+  slots                Slot[]
+  transactions         Transaction[]
+  notifications        Notification[]
+  adminLogs            AdminLog[] // 👈 เพิ่มบรรทัดนี้เพื่อผูกกับตารางประวัติ
 
-  slots         Slot[]
-  transactions  Transaction[]
-  notifications Notification[]
-  adminLogs     AdminLog[]      // 👈 เพิ่มบรรทัดนี้เพื่อผูกกับตารางประวัติ
   @@index([isDeleted])
   @@index([status])
   @@index([connectionStatus])
@@ -93,27 +114,28 @@ model Machine {
   @@index([salesCount])
   @@index([totalRevenue])
   @@index([lastTransactionAt])
+  @@index([registrationStatus])
   @@map("machines")
 }
 
 model Product {
-  id          Int      @id @default(autoincrement())
-  name        String   @db.VarChar(150)
-  price       Decimal  @db.Decimal(10, 2)
-  imageUrl    String?  @map("image_url") @db.VarChar(500)
-  description String?  @db.Text
+  id          Int     @id @default(autoincrement())
+  name        String  @db.VarChar(150)
+  price       Decimal @db.Decimal(10, 2)
+  imageUrl    String? @map("image_url") @db.VarChar(500)
+  description String? @db.Text
 
   salesCount   Int     @default(0) @map("sales_count")
   totalRevenue Decimal @default(0) @map("total_revenue") @db.Decimal(12, 2)
 
-  isDeleted   Boolean  @default(false) @map("is_deleted")
-  deletedAt   DateTime? @map("deleted_at")
+  isDeleted Boolean   @default(false) @map("is_deleted")
+  deletedAt DateTime? @map("deleted_at")
 
-  createdAt   DateTime @default(now()) @map("created_at")
-  updatedAt   DateTime @updatedAt      @map("updated_at")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
 
-  slots        Slot[]
-  transactions Transaction[]
+  slots             Slot[]
+  transactions      Transaction[]
   notificationItems NotificationItem[]
 
   @@index([salesCount])
@@ -128,7 +150,7 @@ model Slot {
   productId     Int?     @map("product_id")
   stockQuantity Int      @default(0) @map("stock_quantity")
   createdAt     DateTime @default(now()) @map("created_at")
-  updatedAt     DateTime @updatedAt      @map("updated_at")
+  updatedAt     DateTime @updatedAt @map("updated_at")
 
   machine Machine  @relation(fields: [machineId], references: [id], onDelete: Cascade)
   product Product? @relation(fields: [productId], references: [id], onDelete: SetNull)
@@ -148,13 +170,13 @@ model Transaction {
   paymentStatus         PaymentStatus @default(PENDING) @map("payment_status")
   stripePaymentIntentId String?       @map("stripe_payment_intent_id") @db.VarChar(255)
 
-  productName     String   @map("product_name") @db.VarChar(150)
-  productImageUrl String?  @map("product_image_url") @db.VarChar(500)
-  unitPrice       Decimal  @map("unit_price") @db.Decimal(10, 2)
-  quantity        Int      @default(1)
+  productName     String  @map("product_name") @db.VarChar(150)
+  productImageUrl String? @map("product_image_url") @db.VarChar(500)
+  unitPrice       Decimal @map("unit_price") @db.Decimal(10, 2)
+  quantity        Int     @default(1)
 
-  createdAt             DateTime      @default(now()) @map("created_at")
-  updatedAt             DateTime      @updatedAt      @map("updated_at")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
 
   machine Machine @relation(fields: [machineId], references: [id], onDelete: Restrict)
   product Product @relation(fields: [productId], references: [id], onDelete: Restrict)
@@ -168,13 +190,16 @@ model Transaction {
 }
 
 model User {
-  id        Int      @id @default(autoincrement())
-  email     String   @unique @db.VarChar(255)
-  password  String?  @db.VarChar(255)
-  role      Role     @default(USER)
-  createdAt DateTime @default(now()) @map("created_at")
-  updatedAt DateTime @updatedAt      @map("updated_at")
-  adminLogs AdminLog[] // 👈 เพิ่มบรรทัดนี้เพื่อผูกกับตารางประวัติ
+  id                           Int                          @id @default(autoincrement())
+  email                        String                       @unique @db.VarChar(255)
+  password                     String?                      @db.VarChar(255)
+  role                         Role                         @default(USER)
+  createdAt                    DateTime                     @default(now()) @map("created_at")
+  updatedAt                    DateTime                     @updatedAt @map("updated_at")
+  adminLogs                    AdminLog[] // 👈 เพิ่มบรรทัดนี้เพื่อผูกกับตารางประวัติ
+  registrationCodesCreated     MachineRegistrationCode[]    @relation("CodeCreator")
+  registrationRequestsApproved MachineRegistrationRequest[] @relation("RequestApprover")
+
   @@map("users")
 }
 
@@ -187,10 +212,10 @@ model Notification {
   isRead     Boolean          @default(false) @map("is_read")
   resolvedAt DateTime?        @map("resolved_at")
   createdAt  DateTime         @default(now()) @map("created_at")
-  updatedAt  DateTime         @updatedAt      @map("updated_at")
+  updatedAt  DateTime         @updatedAt @map("updated_at")
 
-  machine    Machine            @relation(fields: [machineId], references: [id], onDelete: Cascade)
-  items      NotificationItem[]
+  machine Machine            @relation(fields: [machineId], references: [id], onDelete: Cascade)
+  items   NotificationItem[]
 
   @@index([machineId])
   @@index([type])
@@ -199,43 +224,44 @@ model Notification {
 }
 
 model NotificationItem {
-  id             Int      @id @default(autoincrement())
-  notificationId Int      @map("notification_id")
-  slotNumber     Int?     @map("slot_number")
-  
+  id             Int  @id @default(autoincrement())
+  notificationId Int  @map("notification_id")
+  slotNumber     Int? @map("slot_number")
+
   // 🟢 เพิ่ม productId เข้ามา และคง productName ไว้เป็น Snapshot
-  productId      Int?     @map("product_id")
-  productName    String?  @map("product_name") @db.VarChar(150)
-  
-  detail         String?  @db.Text
-  createdAt      DateTime @default(now()) @map("created_at")
+  productId   Int?    @map("product_id")
+  productName String? @map("product_name") @db.VarChar(150)
+
+  detail    String?  @db.Text
+  createdAt DateTime @default(now()) @map("created_at")
 
   // Relations
-  notification   Notification @relation(fields: [notificationId], references: [id], onDelete: Cascade)
-  product        Product?     @relation(fields: [productId], references: [id], onDelete: SetNull) // 👈 ลบ Product ได้ แจ้งเตือนไม่หาย
+  notification Notification @relation(fields: [notificationId], references: [id], onDelete: Cascade)
+  product      Product?     @relation(fields: [productId], references: [id], onDelete: SetNull) // 👈 ลบ Product ได้ แจ้งเตือนไม่หาย
 
   @@index([notificationId])
   @@index([productId]) // 👈 ค้นหาประวัติการแจ้งเตือนจาก ID สินค้าได้เร็วขึ้น
   @@map("notification_items")
 }
+
 model AdminLog {
-  id          Int             @id @default(autoincrement())
-  userId      Int             @map("user_id")
-  machineId   Int?            @map("machine_id")
+  id        Int  @id @default(autoincrement())
+  userId    Int  @map("user_id")
+  machineId Int? @map("machine_id")
 
-  action      AdminActionType
-  details     Json?
+  action  AdminActionType
+  details Json?
 
-  targetType  String?         @map("target_type") @db.VarChar(50)  // 👈 เพิ่ม
-  targetId    Int?            @map("target_id")                     // 👈 เพิ่ม
+  targetType String? @map("target_type") @db.VarChar(50) // 👈 เพิ่ม
+  targetId   Int?    @map("target_id") // 👈 เพิ่ม
 
-  ipAddress   String?         @map("ip_address") @db.VarChar(45)
-  userAgent   String?         @map("user_agent") @db.VarChar(500)
+  ipAddress String? @map("ip_address") @db.VarChar(45)
+  userAgent String? @map("user_agent") @db.VarChar(500)
 
-  createdAt   DateTime        @default(now()) @map("created_at")
+  createdAt DateTime @default(now()) @map("created_at")
 
-  user        User            @relation(fields: [userId], references: [id], onDelete: Cascade)
-  machine     Machine?        @relation(fields: [machineId], references: [id], onDelete: SetNull)
+  user    User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  machine Machine? @relation(fields: [machineId], references: [id], onDelete: SetNull)
 
   @@index([userId])
   @@index([machineId])
@@ -247,12 +273,59 @@ model AdminLog {
 
 enum AdminActionType {
   MACHINE_STATUS_UPDATED
+  MACHINE_REGISTER_REQUESTED
+  MACHINE_REGISTER_APPROVED
+  MACHINE_REGISTER_REJECTED
 
   SLOT_OPENED
   SLOT_UPDATED
 
   PRODUCT_CREATED
   PRODUCT_UPDATED
-  PRODUCT_DELETED  
+  PRODUCT_DELETED
   PRODUCT_RESTORED
+}
+
+model MachineRegistrationCode {
+  id          Int                    @id @default(autoincrement())
+  code        String                 @unique @db.VarChar(50)
+  status      RegistrationCodeStatus @default(ACTIVE)
+  expiresAt   DateTime               @map("expires_at")
+  usedAt      DateTime?              @map("used_at")
+  createdById Int                    @map("created_by_id")
+  createdAt   DateTime               @default(now()) @map("created_at")
+
+  creator  User                         @relation("CodeCreator", fields: [createdById], references: [id])
+  requests MachineRegistrationRequest[]
+
+  @@index([status])
+  @@index([expiresAt])
+  @@map("machine_registration_codes")
+}
+
+model MachineRegistrationRequest {
+  id           Int                       @id @default(autoincrement())
+  machineId    Int                       @map("machine_id")
+  codeId       Int                       @map("code_id")
+  status       RegistrationRequestStatus @default(PENDING)
+  machineName  String                    @map("machine_name") @db.VarChar(100)
+  location     String                    @db.VarChar(255)
+  province     String?                   @db.VarChar(100)
+  latitude     Decimal?                  @db.Decimal(10, 7)
+  longitude    Decimal?                  @db.Decimal(10, 7)
+  requestedBy  String?                   @map("requested_by") @db.VarChar(255)
+  reviewedById Int?                      @map("reviewed_by_id")
+  reviewedAt   DateTime?                 @map("reviewed_at")
+  createdAt    DateTime                  @default(now()) @map("created_at")
+  updatedAt    DateTime                  @updatedAt @map("updated_at")
+
+  machine  Machine                 @relation(fields: [machineId], references: [id], onDelete: Cascade)
+  code     MachineRegistrationCode @relation(fields: [codeId], references: [id], onDelete: Restrict)
+  approver User?                   @relation("RequestApprover", fields: [reviewedById], references: [id])
+
+  @@index([machineId])
+  @@index([codeId])
+  @@index([status])
+  @@index([createdAt])
+  @@map("machine_registration_requests")
 }
