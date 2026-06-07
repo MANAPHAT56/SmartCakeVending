@@ -31,8 +31,6 @@ export function MobileOrderModal({
   const [error, setError] = useState<string | null>(null);
   const handledStatusRef = useRef<string | null>(null);
   const hasRequestedRef = useRef<boolean>(false);
-  const initialProductsRef = useRef<Product[] | null>(null);
-  const [productChangedWarning, setProductChangedWarning] = useState(false);
   const transactionId = checkout?.transaction_id;
   const { paymentStatus, connectionError } = usePaymentWebSocket(transactionId, Boolean(open && transactionId));
 
@@ -42,8 +40,6 @@ export function MobileOrderModal({
       setError(null);
       handledStatusRef.current = null;
       hasRequestedRef.current = false;
-      setProductChangedWarning(false);
-      initialProductsRef.current = null;
       return;
     }
 
@@ -54,13 +50,11 @@ export function MobileOrderModal({
 
     if (hasRequestedRef.current) return;
     hasRequestedRef.current = true;
-    initialProductsRef.current = products;
 
     let cancelled = false;
     setLoading(true);
     setError(null);
     handledStatusRef.current = null;
-    setProductChangedWarning(false);
 
     createMobileSession(machineUuid, product.slotNumber ?? product.id)
       .then((result) => {
@@ -79,26 +73,6 @@ export function MobileOrderModal({
       cancelled = true;
     };
   }, [open, machineUuid, product, products]);
-
-  useEffect(() => {
-    if (open && checkout && initialProductsRef.current && product) {
-      if (products !== initialProductsRef.current) {
-        const updatedProduct = products.find(p => p.id === product.id && p.slotNumber === product.slotNumber);
-        
-        // สินค้าถูกลบ, สต็อกหมด, หรือมีการเปลี่ยนราคา/ชื่อ
-        const hasChanged = !updatedProduct || updatedProduct.stockQuantity < 1 || updatedProduct.price !== product.price || updatedProduct.name !== product.name;
-
-        if (hasChanged) {
-          setProductChangedWarning(true);
-          if (checkout.mobile_session?.session_id) {
-            invalidateMobileSession(checkout.mobile_session.session_id).catch(() => {});
-          }
-        }
-        
-        initialProductsRef.current = products;
-      }
-    }
-  }, [open, checkout, products, product]);
 
   useEffect(() => {
     if (!open || !product || !checkout || !paymentStatus) return;
@@ -166,25 +140,6 @@ export function MobileOrderModal({
                 {loading ? (
                   <div className="flex h-[280px] w-[280px] items-center justify-center rounded-2xl bg-secondary">
                     <Loader2 size={56} className="animate-spin text-accent" />
-                  </div>
-                ) : productChangedWarning ? (
-                  <div className="flex h-[280px] w-[280px] flex-col items-center justify-center rounded-2xl border-2 border-destructive/20 bg-destructive/10 p-6 text-center">
-                    <p className="text-sm font-bold text-destructive">
-                      ขออภัยสินค้ามีการเปลี่ยนแปลง<br />โปรดกดลองใหม่ และหากสแกนแล้วโปรดสแกนใหม่ค่ะ
-                    </p>
-                    <button
-                      onClick={() => {
-                        setProductChangedWarning(false);
-                        setCheckout(null);
-                        setError(null);
-                        handledStatusRef.current = null;
-                        hasRequestedRef.current = false;
-                        initialProductsRef.current = null;
-                      }}
-                      className="mt-4 rounded-xl bg-destructive px-5 py-2.5 text-sm font-bold text-destructive-foreground shadow-[var(--shadow-soft)] transition active:scale-95"
-                    >
-                      ลองใหม่
-                    </button>
                   </div>
                 ) : qrUrl ? (
                   <img
