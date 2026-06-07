@@ -20,6 +20,7 @@ export type MachineSlotsResponse = {
     location: string;
     status: string;
     is_online: boolean;
+    registration_status?: "REGISTERED" | "UNREGISTERED";
   };
   slots: ApiSlot[];
 };
@@ -56,5 +57,21 @@ export type CheckoutResult = {
     name: string;
     price: number;
     image_url: string | null;
+  };
+};
+
+export type RegistrationRequestResult = {
+  id: number;
+  status: "PENDING" | "APPROVED" | "REJECTED";
+  machine_uuid: string;
+  registration_status?: "REGISTERED" | "UNREGISTERED";
+  kiosk_secret?: string | null;
+};
+
+export type KioskLoginResult = {
+  machine: {
+    machine_uuid: string;
+    name: string;
+    registration_status: "REGISTERED" | "UNREGISTERED";
   };
 };

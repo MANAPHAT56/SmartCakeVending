@@ -1,4 +1,9 @@
-import type { CheckoutResult, MachineSlotsResponse } from "@/types/kiosk";
+import type {
+  CheckoutResult,
+  KioskLoginResult,
+  MachineSlotsResponse,
+  RegistrationRequestResult,
+} from "@/types/kiosk";
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL ?? "";
 
@@ -29,6 +34,7 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
       ...(options.headers ?? {}),
     },
     ...options,
+    credentials: "include",
   });
 
   const payload = await response.json().catch(() => ({}));
@@ -66,6 +72,35 @@ export function createMobileSession(machineUuid: string, slotNumber: number) {
     body: JSON.stringify({
       machine_uuid: machineUuid,
       slot_number: slotNumber,
+    }),
+  });
+}
+
+export function createRegistrationRequest(body: {
+  machine_uuid: string;
+  registration_code: string;
+  machine_name?: string;
+  location?: string;
+  province?: string;
+}) {
+  return request<{ request: RegistrationRequestResult }>("/api/registration-requests", {
+    method: "POST",
+    body: JSON.stringify(body),
+  }).then((result) => result.request);
+}
+
+export function fetchRegistrationRequestStatus(requestId: number) {
+  return request<{ request: RegistrationRequestResult }>(
+    `/api/registration-requests/${encodeURIComponent(String(requestId))}/status`,
+  ).then((result) => result.request);
+}
+
+export function kioskLogin(machineUuid: string, kioskSecret: string) {
+  return request<KioskLoginResult>("/api/kiosk-login", {
+    method: "POST",
+    body: JSON.stringify({
+      machineUuid,
+      kioskSecret,
     }),
   });
 }

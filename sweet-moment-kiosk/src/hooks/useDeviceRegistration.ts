@@ -1,37 +1,97 @@
-import { useState } from "react";
-import { setMachineId } from "../lib/device";
+import { useEffect, useRef, useState } from "react";
+import {
+  createRegistrationRequest,
+  fetchRegistrationRequestStatus,
+  kioskLogin,
+} from "@/lib/api/client";
+import { setKioskSecret, setMachineId } from "@/lib/device";
 
-type RegistrationState = "idle" | "verifying" | "success" | "error";
+type RegistrationState = "idle" | "verifying" | "pending" | "success" | "rejected" | "error";
 
-export function useDeviceRegistration() {
+export function useDeviceRegistration(machineUuid: string | null) {
   const [state, setState] = useState<RegistrationState>("idle");
   const [error, setError] = useState<string | null>(null);
+  const [requestId, setRequestId] = useState<number | null>(null);
+  const pollingRef = useRef<number | null>(null);
 
-  const register = async (token: string, onSuccess: (machineId: string) => void) => {
+  useEffect(() => {
+    return () => {
+      if (pollingRef.current) window.clearInterval(pollingRef.current);
+    };
+  }, []);
+
+  const stopPolling = () => {
+    if (pollingRef.current) {
+      window.clearInterval(pollingRef.current);
+      pollingRef.current = null;
+    }
+  };
+
+  const completeApproved = async (approvedMachineUuid: string, kioskSecret: string, onSuccess: (machineId: string) => void) => {
+    await kioskLogin(approvedMachineUuid, kioskSecret);
+    setMachineId(approvedMachineUuid);
+    setKioskSecret(kioskSecret);
+    setState("success");
+    onSuccess(approvedMachineUuid);
+  };
+
+  const pollStatus = (id: number, onSuccess: (machineId: string) => void) => {
+    stopPolling();
+    pollingRef.current = window.setInterval(async () => {
+      try {
+        const result = await fetchRegistrationRequestStatus(id);
+        if (result.status === "APPROVED" && result.kiosk_secret) {
+          stopPolling();
+          await completeApproved(result.machine_uuid, result.kiosk_secret, onSuccess);
+        }
+        if (result.status === "REJECTED") {
+          stopPolling();
+          setState("rejected");
+          setError("คำขอลงทะเบียนถูกปฏิเสธ กรุณาติดต่อผู้ดูแลระบบ");
+        }
+      } catch (err) {
+        setError(err instanceof Error ? err.message : "ตรวจสอบสถานะคำขอไม่สำเร็จ");
+      }
+    }, 5000);
+  };
+
+  const register = async (code: string, onSuccess: (machineId: string) => void) => {
     setState("verifying");
     setError(null);
 
-    // Mock API call to verify the token and get the machine ID
     try {
-      // Simulate network latency (2 seconds)
-      await new Promise((resolve) => setTimeout(resolve, 2000));
-
-      if (!token.trim()) {
-        throw new Error("กรุณากรอก Token หรือสแกน QR Code");
+      if (!machineUuid) {
+        throw new Error("ไม่พบ Machine UUID ของตู้นี้");
+      }
+      if (!code.trim()) {
+        throw new Error("กรุณากรอก Registration Code");
       }
 
-      // In a real scenario, this would be returned by the backend after Admin confirmation.
-      // For now, we simulate success and use the token as the machine UUID (or a mock UUID).
-      const simulatedMachineId = token.startsWith("MOCK-") ? token : `machine-${Date.now()}`;
-      
-      setMachineId(simulatedMachineId);
-      setState("success");
-      onSuccess(simulatedMachineId);
+      const request = await createRegistrationRequest({
+        machine_uuid: machineUuid,
+        registration_code: code.trim(),
+      });
+
+      setRequestId(request.id);
+
+      if (request.status === "APPROVED" && request.kiosk_secret) {
+        await completeApproved(request.machine_uuid, request.kiosk_secret, onSuccess);
+        return;
+      }
+
+      if (request.status === "REJECTED") {
+        setState("rejected");
+        setError("คำขอลงทะเบียนถูกปฏิเสธ กรุณาติดต่อผู้ดูแลระบบ");
+        return;
+      }
+
+      setState("pending");
+      pollStatus(request.id, onSuccess);
     } catch (err) {
       setState("error");
       setError(err instanceof Error ? err.message : "การลงทะเบียนล้มเหลว");
     }
   };
 
-  return { state, error, register };
+  return { state, error, requestId, register };
 }

@@ -26,6 +26,7 @@ const DEFAULT_FILTERS = {
   province: '',
   status: '',
   connectionStatus: '',
+  registrationStatus: '',   // ← เพิ่ม
   sortBy: 'created_at',
   sortOrder: 'desc',
   include_deleted: false,
@@ -124,6 +125,7 @@ export default function MachineListPage() {
         province: filters.province,
         status: filters.status,
         connectionStatus: filters.connectionStatus,
+        registration_status: filters.registrationStatus,   // ← เพิ่ม
         sortBy: filters.sortBy,
         sortOrder: filters.sortOrder,
         include_deleted: filters.include_deleted ? 'true' : '',
@@ -273,7 +275,8 @@ export default function MachineListPage() {
 
       {/* ── Filters ── */}
       <section className="border-b border-cb-secondary/60 bg-white/85 px-4 py-3 sm:px-6">
-        <div className="mx-auto grid max-w-7xl gap-3 lg:grid-cols-[1fr_160px_170px_170px_160px_130px_120px]">
+        {/* เพิ่ม column สำหรับ registration filter */}
+        <div className="mx-auto grid max-w-7xl gap-3 lg:grid-cols-[1fr_160px_170px_170px_170px_160px_130px_120px]">
           {/* Search */}
           <label className="relative">
             <Search className="pointer-events-none absolute left-3 top-2.5 text-cb-ink-faint" size={16} />
@@ -304,6 +307,13 @@ export default function MachineListPage() {
             <option value="OFFLINE">OFFLINE</option>
           </select>
 
+          {/* ← Registration filter ใหม่ */}
+          <select value={filters.registrationStatus} onChange={(e) => updateFilter('registrationStatus', e.target.value)} className="rounded-lg border-2 border-cb-secondary bg-white px-3 py-2 text-sm">
+            <option value="">All registration</option>
+            <option value="REGISTERED">ลงทะเบียนแล้ว</option>
+            <option value="UNREGISTERED">ยังไม่ลงทะเบียน</option>
+          </select>
+
           <select value={filters.sortBy} onChange={(e) => updateFilter('sortBy', e.target.value)} className="rounded-lg border-2 border-cb-secondary bg-white px-3 py-2 text-sm">
             <option value="created_at">Created</option>
             <option value="name">Name</option>
@@ -319,7 +329,6 @@ export default function MachineListPage() {
             <option value="asc">Asc</option>
           </select>
 
-          {/* Per-page — moved up from bottom */}
           <select
             value={limit}
             onChange={(e) => { setPage(1); setLimit(Number(e.target.value)); }}
@@ -397,21 +406,15 @@ export default function MachineListPage() {
           </div>
         )}
 
-        {/* ── Pagination ──
-            pb-24 on mobile so the bottom tab-bar (h-14) + safe-area doesn't cover the nav
-            pb-8 on sm+ where there's no bottom tab-bar
-        */}
-        {!loading && !error && (
-          <nav aria-label="การแบ่งหน้า" className="pb-24 sm:pb-8">
-            <Pagination
-              page={page}
-              totalPages={pagination.totalPages ?? 1}
-              total={pagination.total ?? 0}
-              limit={limit}
-              onPageChange={setPage}
-            />
-          </nav>
-        )}
+        <nav aria-label="การแบ่งหน้า" className="pb-24 sm:pb-8">
+          <Pagination
+            page={page}
+            totalPages={pagination.totalPages ?? 1}
+            total={pagination.total ?? 0}
+            limit={limit}
+            onPageChange={setPage}
+          />
+        </nav>
       </main>
     </div>
   );

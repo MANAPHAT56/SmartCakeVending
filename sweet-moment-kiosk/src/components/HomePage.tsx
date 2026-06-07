@@ -1,15 +1,17 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { HeroBanner } from "./HeroBanner";
 import { FloatingDecorations } from "./FloatingDecorations";
 import { ProductGrid } from "./ProductGrid";
 import { ProductDetailModal } from "./ProductDetailModal";
 import { QrPaymentModal } from "./QrPaymentModal";
 import { MobileOrderModal } from "./MobileOrderModal";
+import { RegisterKioskPage } from "./RegisterKioskPage";
 import { products as fallbackProducts, type Product } from "@/data/products";
 import { useMachineSlots } from "@/hooks/useMachineSlots";
 import { usePaymentFlow } from "@/hooks/usePaymentFlow";
-import { getMachineId } from "@/lib/device";
+import { getKioskSecret, getMachineId } from "@/lib/device";
 import { slotsToKioskProducts } from "@/lib/slots";
+import { kioskLogin } from "@/lib/api/client";
 
 const envMachineUuid = import.meta.env.VITE_MACHINE_UUID?.trim() || null;
 
@@ -17,9 +19,13 @@ export function HomePage() {
   const [selected, setSelected] = useState<Product | null>(null);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [registeredMachineUuid] = useState(() => getMachineId());
+  const [storedKioskSecret] = useState(() => getKioskSecret());
+  const [authState, setAuthState] = useState<"checking" | "ready" | "register">("checking");
+  const [authError, setAuthError] = useState<string | null>(null);
   const machineUuid = envMachineUuid ?? registeredMachineUuid;
-  const slots = useMachineSlots(machineUuid);
-  const pay = usePaymentFlow(machineUuid);
+  const activeMachineUuid = authState === "ready" ? machineUuid : null;
+  const slots = useMachineSlots(activeMachineUuid);
+  const pay = usePaymentFlow(activeMachineUuid);
 
   const products = useMemo<Product[]>(() => {
     if (!slots.data?.slots.length) return fallbackProducts;
@@ -28,6 +34,50 @@ export function HomePage() {
 
   const mobileProduct = products.find((p) => p.available) ?? null;
 
+  useEffect(() => {
+    let cancelled = false;
+
+    async function login() {
+      if (!machineUuid || !storedKioskSecret) {
+        setAuthState("register");
+        return;
+      }
+
+      try {
+        setAuthError(null);
+        await kioskLogin(machineUuid, storedKioskSecret);
+        if (!cancelled) setAuthState("ready");
+      } catch (err) {
+        if (!cancelled) {
+          setAuthError(err instanceof Error ? err.message : "Kiosk login failed");
+          setAuthState("register");
+        }
+      }
+    }
+
+    void login();
+    return () => {
+      cancelled = true;
+    };
+  }, [machineUuid, storedKioskSecret]);
+
+  if (authState === "checking") {
+    return (
+      <main className="flex h-screen w-screen items-center justify-center bg-background text-lg font-bold text-foreground">
+        Checking kiosk registration...
+      </main>
+    );
+  }
+
+  if (authState === "register") {
+    return (
+      <RegisterKioskPage
+        machineUuid={machineUuid}
+        onSuccess={() => window.location.reload()}
+      />
+    );
+  }
+
   return (
     <main className="relative flex h-screen w-screen flex-col overflow-hidden">
       <FloatingDecorations />
@@ -35,7 +85,7 @@ export function HomePage() {
       <ProductGrid products={products} onSelect={setSelected} />
 
       <footer className="px-8 py-2 text-center text-xs font-medium text-muted-foreground">
-        {slots.error ? `Stock sync error: ${slots.error}` : "Tap a cake to view details"}
+        {authError ? `Registration status: ${authError}` : slots.error ? `Stock sync error: ${slots.error}` : "Tap a cake to view details"}
         {" · "}
         {machineUuid ? "Kiosk connected" : "Missing machine UUID"}
       </footer>

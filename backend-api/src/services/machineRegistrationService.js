@@ -128,6 +128,28 @@ export async function getRegistrationRequest(id) {
   return formatRequest(row);
 }
 
+export async function getPublicRegistrationRequestStatus(id) {
+  const requestId = Number.parseInt(id, 10);
+  if (!Number.isInteger(requestId) || requestId < 1) {
+    throw createError('Invalid registration request id', 400, 'VALIDATION_ERROR');
+  }
+
+  const row = await prisma.machineRegistrationRequest.findUnique({
+    where: { id: requestId },
+    include: { machine: true },
+  });
+
+  if (!row) throw createError('Registration request not found', 404, 'REQUEST_NOT_FOUND');
+
+  return {
+    id: row.id,
+    status: row.status,
+    machine_uuid: row.machine.uuid,
+    registration_status: row.machine.registrationStatus,
+    kiosk_secret: row.status === 'APPROVED' ? row.machine.kioskSecret : null,
+  };
+}
+
 export async function createRegistrationRequest(payload) {
   const codeValue = normalizeCode(payload.registration_code ?? payload.code);
   if (!codeValue) throw createError('registration_code is required', 400, 'VALIDATION_ERROR');

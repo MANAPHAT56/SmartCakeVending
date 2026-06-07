@@ -37,6 +37,23 @@ function FieldGrid({ items }) {
   );
 }
 
+// Badge สำหรับสถานะการลงทะเบียน
+const REG_BADGE = {
+  REGISTERED:   { label: 'ลงทะเบียนแล้ว',   cls: 'bg-emerald-50 text-emerald-700 ring-emerald-200', dot: 'bg-emerald-500' },
+  UNREGISTERED: { label: 'ยังไม่ลงทะเบียน', cls: 'bg-zinc-100 text-zinc-500 ring-zinc-200',          dot: 'bg-zinc-400'    },
+  PENDING:      { label: 'Pending',       cls: 'bg-amber-50 text-amber-700 ring-amber-200',        dot: 'bg-amber-400'   },
+};
+
+function RegistrationBadge({ status }) {
+  const reg = REG_BADGE[status] ?? { label: status ?? 'Unknown', cls: 'bg-zinc-100 text-zinc-400 ring-zinc-200', dot: 'bg-zinc-300' };
+  return (
+    <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium ring-1 ${reg.cls}`}>
+      <span className={`h-1.5 w-1.5 rounded-full ${reg.dot}`} />
+      {reg.label}
+    </span>
+  );
+}
+
 export default function MachineDetailPage() {
   const { machineUuid } = useParams();
   const navigate = useNavigate();
@@ -99,15 +116,18 @@ export default function MachineDetailPage() {
   });
 
   const telemetry = machine?.telemetry ?? {};
+  const regStatus = machine?.registrationStatus ?? machine?.registration_status;
+
   const overviewItems = useMemo(() => [
-    ['Machine name', machine?.name],
-    ['Location', machine?.location],
-    ['Province', telemetry.province],
-    ['Service status', machine?.serviceStatus ?? machine?.service_status],
-    ['Connection status', machine?.connectionStatus ?? machine?.connection_status],
-    ['Operational state', machine?.operationalState ?? machine?.operational_state],
-    ['Firmware', telemetry.firmware_version],
-    ['Last seen', formatDate(machine?.lastSeenAt ?? machine?.last_seen_at)],
+    ['Machine name',        machine?.name],
+    ['Location',            machine?.location],
+    ['Province',            telemetry.province],
+    ['Service status',      machine?.serviceStatus ?? machine?.service_status],
+    ['Connection status',   machine?.connectionStatus ?? machine?.connection_status],
+    ['Operational state',   machine?.operationalState ?? machine?.operational_state],
+    ['Registration status', machine?.registrationStatus ?? machine?.registration_status],  // ← เพิ่ม
+    ['Firmware',            telemetry.firmware_version],
+    ['Last seen',           formatDate(machine?.lastSeenAt ?? machine?.last_seen_at)],
   ], [machine, telemetry]);
 
   const telemetryItems = [
@@ -133,14 +153,29 @@ export default function MachineDetailPage() {
   return (
     <div className="min-h-screen cb-page-bg">
       <Navbar />
+
       <header className="border-b border-cb-secondary/60 bg-white/85 px-4 py-5 backdrop-blur sm:px-6">
         <div className="mx-auto flex max-w-7xl flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <div>
-            <button type="button" onClick={() => navigate('/machines')} className="mb-2 text-sm font-medium text-cb-primary-deep hover:underline">Back to machines</button>
+            <button
+              type="button"
+              onClick={() => navigate('/machines')}
+              className="mb-2 text-sm font-medium text-cb-primary-deep hover:underline"
+            >
+              Back to machines
+            </button>
             <h1 className="text-2xl font-bold text-cb-ink">{machine?.name ?? 'Machine detail'}</h1>
-            <p className="text-sm text-cb-ink-soft">{machine?.location ?? machineUuid}</p>
+            {/* location + registration badge ในบรรทัดเดียวกัน */}
+            <div className="mt-1 flex flex-wrap items-center gap-2">
+              <p className="text-sm text-cb-ink-soft">{machine?.location ?? machineUuid}</p>
+              {regStatus && <RegistrationBadge status={regStatus} />}
+            </div>
           </div>
-          <button type="button" onClick={() => navigate(`/machines/${machineUuid}/edit`)} className="inline-flex items-center justify-center gap-2 rounded-lg border border-cb-secondary bg-white px-4 py-2 text-sm font-semibold text-cb-ink hover:bg-cb-bg-soft">
+          <button
+            type="button"
+            onClick={() => navigate(`/machines/${machineUuid}/edit`)}
+            className="inline-flex items-center justify-center gap-2 rounded-lg border border-cb-secondary bg-white px-4 py-2 text-sm font-semibold text-cb-ink hover:bg-cb-bg-soft"
+          >
             <Edit size={16} />
             Edit
           </button>
@@ -165,11 +200,11 @@ export default function MachineDetailPage() {
               ))}
             </div>
 
-            {activeTab === 'Overview' && <FieldGrid items={overviewItems} />}
-            {activeTab === 'Slots' && <MachineDashboard embedded />}
+            {activeTab === 'Overview'  && <FieldGrid items={overviewItems} />}
+            {activeTab === 'Slots'     && <MachineDashboard embedded />}
             {activeTab === 'Telemetry' && <FieldGrid items={telemetryItems} />}
-            {activeTab === 'Sales' && <FieldGrid items={salesItems} />}
-            {activeTab === 'Logs' && (
+            {activeTab === 'Sales'     && <FieldGrid items={salesItems} />}
+            {activeTab === 'Logs'      && (
               <div className="rounded-lg border border-cb-secondary/70 bg-white">
                 {logs.length === 0 ? (
                   <p className="p-4 text-sm text-cb-ink-soft">No logs found.</p>

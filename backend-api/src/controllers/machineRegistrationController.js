@@ -50,6 +50,16 @@ export async function getRegistrationRequest(req, res, next) {
   }
 }
 
+export async function getPublicRegistrationRequestStatus(req, res, next) {
+  try {
+    return success(res, {
+      request: await registrationService.getPublicRegistrationRequestStatus(req.params.id),
+    });
+  } catch (err) {
+    next(err);
+  }
+}
+
 export async function createRegistrationRequest(req, res, next) {
   try {
     return success(res, {
