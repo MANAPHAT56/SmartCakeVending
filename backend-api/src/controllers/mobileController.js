@@ -17,8 +17,8 @@ import {
 function setMobileSessionCookie(res, session) {
   res.cookie('mobile_session', JSON.stringify(getMobileSessionCookie(session)), {
     httpOnly: true,
-    sameSite: 'lax',
-    secure: process.env.NODE_ENV === 'production',
+    sameSite: 'none',
+    secure: true,
     expires: session.expiresAt,
     path: '/',
   });

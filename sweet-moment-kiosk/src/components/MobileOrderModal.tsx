@@ -21,6 +21,7 @@ export function MobileOrderModal({
   open,
   machineUuid,
   product,
+  products,
   onClose,
   onPayAtKiosk,
   onMobilePaid,
@@ -80,15 +81,24 @@ export function MobileOrderModal({
   }, [open, machineUuid, product, products]);
 
   useEffect(() => {
-    if (open && checkout && initialProductsRef.current) {
+    if (open && checkout && initialProductsRef.current && product) {
       if (products !== initialProductsRef.current) {
-        setProductChangedWarning(true);
-        if (checkout.mobile_session?.session_id) {
-          invalidateMobileSession(checkout.mobile_session.session_id).catch(() => {});
+        const updatedProduct = products.find(p => p.id === product.id && p.slotNumber === product.slotNumber);
+        
+        // สินค้าถูกลบ, สต็อกหมด, หรือมีการเปลี่ยนราคา/ชื่อ
+        const hasChanged = !updatedProduct || updatedProduct.stockQuantity < 1 || updatedProduct.price !== product.price || updatedProduct.name !== product.name;
+
+        if (hasChanged) {
+          setProductChangedWarning(true);
+          if (checkout.mobile_session?.session_id) {
+            invalidateMobileSession(checkout.mobile_session.session_id).catch(() => {});
+          }
         }
+        
+        initialProductsRef.current = products;
       }
     }
-  }, [open, checkout, products]);
+  }, [open, checkout, products, product]);
 
   useEffect(() => {
     if (!open || !product || !checkout || !paymentStatus) return;
@@ -103,6 +113,12 @@ export function MobileOrderModal({
     if (paymentStatus === "SUCCEEDED") {
       handledStatusRef.current = paymentStatus;
       onMobilePaid(product, checkout);
+      return;
+    }
+
+    if (paymentStatus === "CANCELLED") {
+      handledStatusRef.current = paymentStatus;
+      return;
     }
   }, [checkout, onMobilePaid, onPayAtKiosk, open, paymentStatus, product]);
 

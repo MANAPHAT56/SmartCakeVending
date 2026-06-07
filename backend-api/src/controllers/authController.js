@@ -16,11 +16,10 @@ import logger from '../utils/logger.js';
 const COOKIE_NAME = 'authToken';
 const REFRESH_COOKIE_NAME = 'refreshToken';
 
-const cookieSecure = process.env.NODE_ENV === 'production';
+const cookieSecure = true; // Always true for cross-domain
 
-// production + หลาย subdomain → ใช้ 'none' (ต้องคู่กับ secure: true)
-// development → ใช้ 'lax' (ไม่มี HTTPS)
-const cookieSameSite = process.env.COOKIE_SAME_SITE || (cookieSecure ? 'none' : 'lax');
+// Always 'none' for cross-domain (requires secure: true)
+const cookieSameSite = 'none';
 
 const accessCookieOptions = {
   httpOnly: true,

@@ -111,13 +111,14 @@ export function HomePage() {
         products={products}
         onClose={() => setMobileOpen(false)}
         onPayAtKiosk={(product, checkout) => {
-          setMobileOpen(false);
           pay.startFromCheckout(product, checkout);
         }}
         onMobilePaid={(product, checkout) => {
           setMobileOpen(false);
-          pay.startFromCheckout(product, checkout);
-          pay.simulatePaid();
+          if (pay.checkout?.transaction_id !== checkout.transaction_id) {
+            pay.startFromCheckout(product, checkout);
+            pay.simulatePaid();
+          }
         }}
       />
 
@@ -128,7 +129,10 @@ export function HomePage() {
         starting={pay.starting}
         error={pay.error}
         connectionError={pay.connectionError}
-        onClose={pay.cancel}
+        onClose={() => {
+          pay.cancel();
+          setMobileOpen(false);
+        }}
         onCancel={pay.cancel}
         onRefresh={pay.refresh}
       />

@@ -5,6 +5,7 @@ import { FloatingDecorations } from "./FloatingDecorations";
 import { searchUnregisteredMachines } from "@/lib/api/client";
 import type { MachineRegistrationCandidate } from "@/types/kiosk";
 import { th } from "@/i18n/th";
+import mascot from "@/assets/mascot.png";
 
 interface RegisterKioskPageProps {
   machineUuid: string | null;
@@ -155,242 +156,244 @@ export function RegisterKioskPage({ machineUuid, onSuccess }: RegisterKioskPageP
   }, [appendKey, clearCode, code, locked, onSuccess, rawCode.length, register, removeKey, selectedMachine]);
 
   return (
-    <main className="kiosk-safe-bottom relative flex h-screen w-screen flex-col items-center justify-center overflow-hidden bg-background">
+    <main className="kiosk-safe-bottom relative flex h-screen w-screen items-center justify-center overflow-hidden bg-background p-6">
       <FloatingDecorations />
 
-      <div className="relative z-10 flex w-full max-w-2xl flex-col items-center gap-6 rounded-3xl bg-card/95 p-10 shadow-2xl backdrop-blur-xl">
-        <div className="flex flex-col items-center gap-3 text-center">
-          <div className="mb-2 flex h-20 w-20 items-center justify-center rounded-full bg-primary/10 text-primary">
-            <MonitorSmartphone className="h-10 w-10" />
+      <div className="relative z-10 flex w-full max-w-[1100px] h-full max-h-[720px] rounded-[2.5rem] bg-card/95 shadow-2xl backdrop-blur-xl overflow-hidden">
+        
+        {/* LEFT COLUMN: Input & Keyboard */}
+        <div className="w-[55%] flex flex-col p-10 border-r border-border bg-card overflow-y-auto">
+          <div className="flex flex-col items-center gap-3 text-center">
+            <div className="mb-2 flex h-16 w-16 items-center justify-center rounded-full bg-primary/10 text-primary">
+              <MonitorSmartphone className="h-8 w-8" />
+            </div>
+            <h1 className="text-3xl font-bold tracking-tight text-foreground">
+              {th.registerTitle}
+            </h1>
+            <p className="text-sm text-muted-foreground">{th.registerDesc}</p>
           </div>
-          <h1 className="text-3xl font-bold tracking-tight text-foreground">
-            {th.registerTitle}
-          </h1>
-          <p className="text-sm text-muted-foreground">{th.registerDesc}</p>
-          {selectedMachineUuid && (
-            <p className="rounded-full bg-secondary px-3 py-1 text-xs font-semibold text-muted-foreground">
-              {th.machineUuid(selectedMachineUuid)}
-            </p>
-          )}
-        </div>
 
-        <form onSubmit={handleSubmit} className="mt-2 flex w-full flex-col gap-5">
-          {!selectedMachine ? (
-            <MachinePicker
-              search={machineSearch}
-              onAppendSearchKey={(key) => setMachineSearch((current) => `${current}${key}`)}
-              onDeleteSearchKey={() => setMachineSearch((current) => current.slice(0, -1))}
-              onClearSearch={() => setMachineSearch("")}
-              loading={machineLoading}
-              error={machineError}
-              machines={machines}
-              onSelect={(machine) => {
-                setSelectedMachine(machine);
-                setCode("");
-              }}
-            />
-          ) : (
-            <>
-              <div className="rounded-2xl bg-primary/10 p-4 text-sm font-semibold text-primary">
-                {th.selectedMachine(selectedMachine.name)}
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSelectedMachine(null);
-                    setCode("");
-                  }}
-                  disabled={locked || Boolean(machineUuid)}
-                  className="ml-3 font-bold underline disabled:opacity-50"
-                >
-                  {th.changeMachine}
-                </button>
-              </div>
-
-              {error && (
-                <div className="rounded-xl bg-destructive/10 p-4 text-center text-sm font-semibold text-destructive">
-                  {error}
-                </div>
-              )}
-
-              {state === "pending" && (
-                <div className="rounded-xl bg-primary/10 p-4 text-center text-sm font-semibold text-primary">
-                  {th.registrationPending(requestId ? String(requestId) : null)}
-                </div>
-              )}
-
-              <div className="space-y-2">
-                <label className="text-sm font-semibold text-foreground">
-                  {th.registrationCode}
-                </label>
-                <div className="relative">
-                  <KeySquare className="absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-muted-foreground" />
-                  <div
-                    aria-label={th.registrationCode}
-                    className="min-h-[60px] w-full rounded-xl border border-input bg-background py-3 pl-10 pr-4 text-center text-2xl font-bold tracking-widest text-foreground"
-                  >
-                    {code || (
-                      <span className="text-muted-foreground/50">
-                        {th.registrationCodePlaceholder}
-                      </span>
-                    )}
+          <form onSubmit={handleSubmit} className="mt-8 flex w-full flex-col gap-6 flex-1">
+            {!selectedMachine ? (
+              // Search Input & Keyboard
+              <div className="flex flex-col gap-4">
+                <div className="space-y-2">
+                  <label className="text-sm font-semibold text-foreground">{th.machineSearchLabel}</label>
+                  <div className="relative">
+                    <Search className="absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-muted-foreground" />
+                    <div className="min-h-[60px] w-full rounded-xl border-2 border-primary/20 bg-background py-4 pl-12 pr-4 text-xl font-bold text-foreground shadow-sm">
+                      {machineSearch || (
+                        <span className="text-muted-foreground/50">{th.machineSearchPlaceholder}</span>
+                      )}
+                    </div>
                   </div>
                 </div>
-              </div>
 
-              <div className="grid grid-cols-6 gap-2 rounded-2xl bg-secondary/50 p-3">
-                {REGISTRATION_KEYS.map((key) => (
+                <div className="grid grid-cols-6 gap-2 rounded-2xl bg-secondary/50 p-4">
+                  {REGISTRATION_KEYS.map((key) => (
+                    <button
+                      key={key}
+                      type="button"
+                      onClick={() => setMachineSearch((current) => `${current}${key}`)}
+                      className="flex h-12 sm:h-14 items-center justify-center rounded-xl bg-card text-lg sm:text-xl font-black text-foreground shadow-sm transition active:scale-95 hover:bg-secondary/80"
+                    >
+                      {key}
+                    </button>
+                  ))}
                   <button
-                    key={key}
                     type="button"
-                    disabled={locked || rawCode.length >= 8}
-                    onClick={() => appendKey(key)}
-                    className="flex h-12 items-center justify-center rounded-xl bg-card text-lg font-black text-foreground shadow-sm transition active:scale-95 disabled:opacity-40"
+                    disabled={!machineSearch}
+                    onClick={() => setMachineSearch((current) => current.slice(0, -1))}
+                    className="col-span-3 flex h-12 sm:h-14 items-center justify-center gap-2 rounded-xl bg-card text-sm font-bold text-foreground shadow-sm transition active:scale-95 disabled:opacity-40 hover:bg-secondary/80"
                   >
-                    {key}
+                    <Delete className="h-5 w-5" />
+                    {th.delete}
                   </button>
-                ))}
+                  <button
+                    type="button"
+                    disabled={!machineSearch}
+                    onClick={() => setMachineSearch("")}
+                    className="col-span-3 flex h-12 sm:h-14 items-center justify-center gap-2 rounded-xl bg-card text-sm font-bold text-destructive shadow-sm transition active:scale-95 disabled:opacity-40 hover:bg-destructive/10"
+                  >
+                    <X className="h-5 w-5" />
+                    {th.clear}
+                  </button>
+                </div>
+              </div>
+            ) : (
+              // Registration Code Input & Keyboard
+              <div className="flex flex-col gap-4 flex-1">
+                {error && (
+                  <div className="rounded-xl bg-destructive/10 p-4 text-center text-sm font-semibold text-destructive">
+                    {error}
+                  </div>
+                )}
+
+                {state === "pending" && (
+                  <div className="rounded-xl bg-primary/10 p-4 text-center text-sm font-semibold text-primary">
+                    {th.registrationPending(requestId ? String(requestId) : null)}
+                  </div>
+                )}
+
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between">
+                    <label className="text-sm font-semibold text-foreground">
+                      {th.registrationCode}
+                    </label>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSelectedMachine(null);
+                        setCode("");
+                      }}
+                      disabled={locked || Boolean(machineUuid)}
+                      className="text-sm font-bold text-primary underline disabled:opacity-50"
+                    >
+                      {th.changeMachine}
+                    </button>
+                  </div>
+                  <div className="relative">
+                    <KeySquare className="absolute left-4 top-1/2 h-6 w-6 -translate-y-1/2 text-muted-foreground" />
+                    <div
+                      aria-label={th.registrationCode}
+                      className="min-h-[70px] w-full rounded-xl border-2 border-primary/30 bg-background py-4 pl-12 pr-4 text-center text-3xl font-bold tracking-[0.3em] text-foreground shadow-sm"
+                    >
+                      {code || (
+                        <span className="text-muted-foreground/40 text-xl tracking-normal">
+                          {th.registrationCodePlaceholder}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-6 gap-2 rounded-2xl bg-secondary/50 p-4 mt-auto">
+                  {REGISTRATION_KEYS.map((key) => (
+                    <button
+                      key={key}
+                      type="button"
+                      disabled={locked || rawCode.length >= 8}
+                      onClick={() => appendKey(key)}
+                      className="flex h-12 sm:h-14 items-center justify-center rounded-xl bg-card text-lg sm:text-xl font-black text-foreground shadow-sm transition active:scale-95 disabled:opacity-40 hover:bg-secondary/80"
+                    >
+                      {key}
+                    </button>
+                  ))}
+                  <button
+                    type="button"
+                    disabled={locked || !code}
+                    onClick={removeKey}
+                    className="col-span-3 flex h-12 sm:h-14 items-center justify-center gap-2 rounded-xl bg-card text-sm font-bold text-foreground shadow-sm transition active:scale-95 disabled:opacity-40 hover:bg-secondary/80"
+                  >
+                    <Delete className="h-5 w-5" />
+                    {th.delete}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={locked || !code}
+                    onClick={clearCode}
+                    className="col-span-3 flex h-12 sm:h-14 items-center justify-center gap-2 rounded-xl bg-card text-sm font-bold text-destructive shadow-sm transition active:scale-95 disabled:opacity-40 hover:bg-destructive/10"
+                  >
+                    <X className="h-5 w-5" />
+                    {th.clear}
+                  </button>
+                </div>
+
                 <button
-                  type="button"
-                  disabled={locked || !code}
-                  onClick={removeKey}
-                  className="col-span-3 flex h-12 items-center justify-center gap-2 rounded-xl bg-card text-sm font-bold text-foreground shadow-sm transition active:scale-95 disabled:opacity-40"
+                  type="submit"
+                  disabled={rawCode.length !== 8 || locked}
+                  className="group relative mt-2 flex w-full items-center justify-center gap-2 overflow-hidden rounded-xl bg-primary py-4 text-base font-bold text-primary-foreground shadow-md transition-all hover:bg-primary/90 disabled:pointer-events-none disabled:opacity-50"
                 >
-                  <Delete className="h-4 w-4" />
-                  {th.delete}
-                </button>
-                <button
-                  type="button"
-                  disabled={locked || !code}
-                  onClick={clearCode}
-                  className="col-span-3 flex h-12 items-center justify-center gap-2 rounded-xl bg-card text-sm font-bold text-destructive shadow-sm transition active:scale-95 disabled:opacity-40"
-                >
-                  <X className="h-4 w-4" />
-                  {th.clear}
+                  {state === "verifying" ? (
+                    <>
+                      <Loader2 className="h-5 w-5 animate-spin" />
+                      {th.sendingRequest}
+                    </>
+                  ) : state === "success" ? (
+                    th.registered
+                  ) : state === "pending" ? (
+                    th.waitingApproval
+                  ) : (
+                    th.submitRegistration
+                  )}
                 </button>
               </div>
+            )}
+          </form>
+        </div>
 
-              <button
-                type="submit"
-                disabled={rawCode.length !== 8 || locked}
-                className="group relative flex w-full items-center justify-center gap-2 overflow-hidden rounded-xl bg-primary py-3.5 text-sm font-bold text-primary-foreground shadow-md transition-all hover:bg-primary/90 disabled:pointer-events-none disabled:opacity-50"
-              >
-                {state === "verifying" ? (
-                  <>
-                    <Loader2 className="h-5 w-5 animate-spin" />
-                    {th.sendingRequest}
-                  </>
-                ) : state === "success" ? (
-                  th.registered
-                ) : state === "pending" ? (
-                  th.waitingApproval
-                ) : (
-                  th.submitRegistration
-                )}
-              </button>
-            </>
-          )}
-        </form>
-      </div>
-    </main>
-  );
-}
-
-function MachinePicker({
-  search,
-  onAppendSearchKey,
-  onDeleteSearchKey,
-  onClearSearch,
-  loading,
-  error,
-  machines,
-  onSelect,
-}: {
-  search: string;
-  onAppendSearchKey: (key: string) => void;
-  onDeleteSearchKey: () => void;
-  onClearSearch: () => void;
-  loading: boolean;
-  error: string | null;
-  machines: MachineRegistrationCandidate[];
-  onSelect: (machine: MachineRegistrationCandidate) => void;
-}) {
-  return (
-    <div className="flex flex-col gap-3">
-      <label className="text-sm font-semibold text-foreground">{th.machineSearchLabel}</label>
-      <div className="relative">
-        <Search className="absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-muted-foreground" />
-        <div className="min-h-[52px] w-full rounded-xl border border-input bg-background py-3 pl-10 pr-4 text-lg font-bold text-foreground">
-          {search || (
-            <span className="text-muted-foreground/50">{th.machineSearchPlaceholder}</span>
+        {/* RIGHT COLUMN: Machine List or Mascot */}
+        <div className="w-[45%] bg-secondary/30 relative flex flex-col">
+          {!selectedMachine ? (
+            <div className="flex flex-col h-full p-8 pt-10">
+              <h2 className="text-xl font-display font-bold text-foreground mb-6 pl-2">เลือกตู้ที่จะลงทะเบียน</h2>
+              
+              {(!machineSearch && machines.length === 0 && !machineLoading) ? (
+                <div className="flex-1 flex flex-col items-center justify-center">
+                  <img src={mascot} alt="Mascot" className="w-56 h-56 object-contain opacity-90 drop-shadow-xl" />
+                  <p className="mt-6 text-sm font-bold text-muted-foreground text-center bg-card px-6 py-3 rounded-full shadow-sm">
+                    พิมพ์ชื่อหรือไอดีตู้ทางด้านซ้าย<br/>เพื่อเริ่มค้นหาตู้ในระบบ
+                  </p>
+                </div>
+              ) : (
+                <div className="flex-1 overflow-y-auto space-y-3 pr-2 custom-scrollbar">
+                  {machineLoading ? (
+                    <div className="flex flex-col items-center justify-center gap-3 py-16 text-muted-foreground">
+                      <Loader2 className="h-8 w-8 animate-spin text-accent" />
+                      <span className="text-sm font-bold">{th.searchingMachines}</span>
+                    </div>
+                  ) : machineError ? (
+                    <div className="rounded-2xl bg-destructive/10 p-6 text-center text-sm font-bold text-destructive">
+                      {machineError}
+                    </div>
+                  ) : machines.length === 0 ? (
+                    <div className="rounded-2xl bg-card p-8 text-center shadow-sm">
+                      <p className="text-base font-bold text-muted-foreground">{th.noMachinesFound}</p>
+                    </div>
+                  ) : (
+                    machines.map((machine) => {
+                      const uuid = machineUuidOf(machine);
+                      return (
+                        <button
+                          key={uuid}
+                          type="button"
+                          onClick={() => {
+                            setSelectedMachine(machine);
+                            setCode("");
+                          }}
+                          className="w-full rounded-2xl bg-card p-5 text-left shadow-[var(--shadow-soft)] transition-all hover:bg-accent/5 active:scale-[0.98] border border-transparent hover:border-accent/30 flex flex-col gap-1"
+                        >
+                          <p className="font-bold text-lg text-foreground">{machine.name}</p>
+                          <p className="text-sm font-semibold text-muted-foreground">
+                            {machine.location}
+                          </p>
+                          <p className="mt-2 inline-flex items-center rounded-full bg-secondary px-3 py-1 text-xs font-bold text-muted-foreground/80 w-fit">
+                            {uuid}
+                          </p>
+                        </button>
+                      );
+                    })
+                  )}
+                </div>
+              )}
+            </div>
+          ) : (
+            <div className="flex flex-col h-full items-center justify-center p-10 text-center relative overflow-hidden">
+              <div className="absolute inset-0 -z-10 bg-gradient-to-b from-primary/5 to-transparent" />
+              <img src={mascot} alt="Mascot" className="w-64 h-64 object-contain drop-shadow-2xl z-10" />
+              
+              <div className="mt-8 rounded-3xl bg-card p-8 shadow-xl border-2 border-primary/20 w-full relative z-10">
+                <p className="text-xs font-bold text-accent uppercase tracking-widest">ตู้ที่เลือก</p>
+                <p className="mt-3 text-2xl font-display font-black text-foreground">{selectedMachine.name}</p>
+                <p className="mt-2 text-sm font-semibold text-muted-foreground">{selectedMachine.location}</p>
+                <div className="mt-4 bg-secondary/50 rounded-xl py-2 px-4">
+                  <p className="text-xs font-mono font-bold text-muted-foreground">ID: {selectedMachineUuid}</p>
+                </div>
+              </div>
+            </div>
           )}
         </div>
       </div>
-
-      <div className="grid grid-cols-6 gap-2 rounded-2xl bg-secondary/50 p-3">
-        {REGISTRATION_KEYS.map((key) => (
-          <button
-            key={key}
-            type="button"
-            onClick={() => onAppendSearchKey(key)}
-            className="flex h-11 items-center justify-center rounded-xl bg-card text-base font-black text-foreground shadow-sm transition active:scale-95"
-          >
-            {key}
-          </button>
-        ))}
-        <button
-          type="button"
-          disabled={!search}
-          onClick={onDeleteSearchKey}
-          className="col-span-3 flex h-11 items-center justify-center gap-2 rounded-xl bg-card text-sm font-bold text-foreground shadow-sm transition active:scale-95 disabled:opacity-40"
-        >
-          <Delete className="h-4 w-4" />
-          {th.delete}
-        </button>
-        <button
-          type="button"
-          disabled={!search}
-          onClick={onClearSearch}
-          className="col-span-3 flex h-11 items-center justify-center gap-2 rounded-xl bg-card text-sm font-bold text-destructive shadow-sm transition active:scale-95 disabled:opacity-40"
-        >
-          <X className="h-4 w-4" />
-          {th.clear}
-        </button>
-      </div>
-
-      <div className="max-h-72 space-y-2 overflow-y-auto rounded-2xl bg-secondary/40 p-3">
-        {loading ? (
-          <div className="flex items-center justify-center gap-2 py-8 text-sm font-bold text-muted-foreground">
-            <Loader2 className="h-4 w-4 animate-spin" />
-            {th.searchingMachines}
-          </div>
-        ) : error ? (
-          <p className="py-4 text-center text-sm font-bold text-destructive">{error}</p>
-        ) : machines.length === 0 ? (
-          <p className="py-4 text-center text-sm font-bold text-muted-foreground">
-            {th.noMachinesFound}
-          </p>
-        ) : (
-          machines.map((machine) => {
-            const uuid = machineUuidOf(machine);
-            return (
-              <button
-                key={uuid}
-                type="button"
-                onClick={() => onSelect(machine)}
-                className="w-full rounded-xl bg-card p-3 text-left shadow-sm transition active:scale-[0.99]"
-              >
-                <p className="font-bold text-foreground">{machine.name}</p>
-                <p className="mt-1 text-xs font-semibold text-muted-foreground">
-                  {machine.location}
-                </p>
-                <p className="mt-1 truncate text-[11px] font-semibold text-muted-foreground/70">
-                  {uuid}
-                </p>
-              </button>
-            );
-          })
-        )}
-      </div>
-    </div>
+    </main>
   );
 }
