@@ -9,7 +9,10 @@ export function useAdminStream(onMessage) {
   onMessageRef.current = onMessage;
 
   useEffect(() => {
-    const es = new EventSource(`${API_BASE}/api/admin/stream`);
+  const es = new EventSource(
+  `${API_BASE}/api/admin/stream`,
+  { withCredentials: true }
+);
 
     es.onmessage = (e) => {
       try {

@@ -11,10 +11,10 @@ export function useMachineStream(machineUuid, onMessage) {
   useEffect(() => {
     if (!machineUuid) return;
 
-    const es = new EventSource(
-      `${API_BASE}/api/admin/machines/${encodeURIComponent(machineUuid)}/stream`,
-    );
-
+  const es = new EventSource(
+  `${API_BASE}/api/admin/machines/${encodeURIComponent(machineUuid)}/stream`,
+  { withCredentials: true }
+);
     es.onmessage = (e) => {
       try {
         const data = JSON.parse(e.data);

@@ -1,4 +1,4 @@
-import { ArrowLeft, MapPin } from "lucide-react";
+import { ArrowLeft, MapPin,CakeSlice } from "lucide-react";
 import type { MobileMachine } from "@/types/api";
 import type { Page } from "@/lib/navigation";
 import { th } from "@/i18n/th";
@@ -28,7 +28,7 @@ export function MobileShell({ machine, page, onBack, children }: Props) {
             </button>
           ) : (
             <div className="grid size-11 shrink-0 place-items-center rounded-full bg-gradient-pink text-lg shadow-bubble">
-              🍰
+              <CakeSlice size={24} />
             </div>
           )}
 

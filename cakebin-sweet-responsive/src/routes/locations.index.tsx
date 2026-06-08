@@ -104,8 +104,7 @@ export const Route = createFileRoute("/locations/")({
 const DEFAULT_FILTERS: MachineFilters = {
   search: "",
   province: "",
-  status: "",
-  connectionStatus: "",
+  availability: "",
   sortBy: "name",
   sortOrder: "asc",
 };
@@ -114,8 +113,7 @@ function cleanFilters(filters: MachineFilters): MachineFilters {
   return {
     search: filters.search?.trim(),
     province: filters.province?.trim(),
-    status: filters.status,
-    connectionStatus: filters.connectionStatus,
+    availability: filters.availability,
     sortBy: filters.sortBy,
     sortOrder: filters.sortOrder,
   };
@@ -125,8 +123,7 @@ function hasFilters(filters: MachineFilters) {
   return Boolean(
     filters.search ||
       filters.province ||
-      filters.status ||
-      filters.connectionStatus ||
+      filters.availability ||
       filters.sortBy !== DEFAULT_FILTERS.sortBy ||
       filters.sortOrder !== DEFAULT_FILTERS.sortOrder,
   );
@@ -170,7 +167,7 @@ function LocationsPage() {
           </div>
 
           <div className="mt-8 rounded-3xl border-2 border-secondary/50 bg-card/90 p-4 shadow-card sm:p-5">
-            <div className="grid gap-3 lg:grid-cols-[1fr_180px_170px_170px_150px]">
+            <div className="grid gap-3 lg:grid-cols-[1fr_180px_180px_150px]">
               <label className="relative">
                 <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-foreground/40" />
                 <input
@@ -195,25 +192,13 @@ function LocationsPage() {
               </select>
 
               <select
-                value={draftFilters.status ?? ""}
-                onChange={(event) => updateFilter("status", event.target.value)}
+                value={draftFilters.availability ?? ""}
+                onChange={(event) => updateFilter("availability", event.target.value)}
                 className="h-11 rounded-2xl border-2 border-secondary/60 bg-background px-3 text-sm outline-none transition focus:border-primary"
               >
-                <option value="">ทุกสถานะบริการ</option>
-                <option value="ACTIVE">พร้อมขาย</option>
-                <option value="MAINTENANCE">กำลังซ่อม</option>
-                <option value="INACTIVE">ปิดใช้งาน</option>
-              </select>
-
-              <select
-                value={draftFilters.connectionStatus ?? ""}
-                onChange={(event) => updateFilter("connectionStatus", event.target.value)}
-                className="h-11 rounded-2xl border-2 border-secondary/60 bg-background px-3 text-sm outline-none transition focus:border-primary"
-              >
-                <option value="">ทุกการเชื่อมต่อ</option>
-                <option value="ONLINE">ออนไลน์</option>
-                <option value="STALE">สัญญาณไม่สด</option>
-                <option value="OFFLINE">ออฟไลน์</option>
+                <option value="">ทุกสถานะ</option>
+                <option value="AVAILABLE">พร้อมใช้งาน</option>
+                <option value="UNAVAILABLE">ไม่พร้อมใช้งาน</option>
               </select>
 
               <select
@@ -230,7 +215,6 @@ function LocationsPage() {
               >
                 <option value="name:asc">เรียงตามชื่อ</option>
                 <option value="province:asc">เรียงตามจังหวัด</option>
-                <option value="last_seen_at:desc">ออนไลน์ล่าสุด</option>
                 <option value="sales_count:desc">ขายดีที่สุด</option>
               </select>
             </div>

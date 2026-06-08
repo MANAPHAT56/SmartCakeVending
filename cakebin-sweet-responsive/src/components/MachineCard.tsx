@@ -1,6 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { motion } from "framer-motion";
-import { ChevronRight, MapPin, Wifi, WifiOff } from "lucide-react";
+import { ChevronRight, MapPin, CircleCheck, CircleX } from "lucide-react";
 import type { Machine } from "@/types/api";
 
 export function MachineCard({
@@ -16,8 +16,7 @@ export function MachineCard({
   const connectionStatus = machine.connectionStatus ?? machine.connection_status;
   const serviceStatus = machine.serviceStatus ?? machine.service_status;
   const province = machine.telemetry?.province;
-  const online = connectionStatus === "ONLINE";
-  const active = serviceStatus === "ACTIVE";
+  const available = connectionStatus === "ONLINE" && serviceStatus === "ACTIVE";
 
   return (
     <motion.div
@@ -37,13 +36,15 @@ export function MachineCard({
           </div>
           <span
             className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-bold ${
-              online && active
+              available
                 ? "bg-success/15 text-success"
                 : "bg-muted text-muted-foreground"
             }`}
           >
-            {online ? <Wifi className="size-3" /> : <WifiOff className="size-3" />}
-            {online ? "ออนไลน์" : "ออฟไลน์"}
+            {available
+              ? <CircleCheck className="size-3" />
+              : <CircleX className="size-3" />}
+            {available ? "พร้อมใช้งาน" : "ไม่พร้อมใช้งาน"}
           </span>
         </div>
 

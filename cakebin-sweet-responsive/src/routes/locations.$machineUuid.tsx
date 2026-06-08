@@ -2,6 +2,8 @@ import { createFileRoute, Link, notFound } from "@tanstack/react-router";
 import { motion } from "framer-motion";
 import {
   ArrowLeft,
+  CircleCheck,
+  CircleX,
   Loader2,
   MapPin,
   Navigation,
@@ -61,6 +63,8 @@ function MachineDetailPage() {
   const summary = useMemo(() => summarizeSlotInventory(slots), [slots]);
   const stockLabel = machineStockLabel(summary);
 
+  const isAvailable = machine.is_online && machine.status === "ACTIVE";
+
   return (
     <>
       <SiteHeader />
@@ -88,11 +92,12 @@ function MachineDetailPage() {
                 </p>
               </div>
               <span
-                className={`rounded-full px-3 py-1 text-xs font-bold ${
-                  machine.is_online ? "bg-success/15 text-success" : "bg-muted text-muted-foreground"
+                className={`inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-bold ${
+                  isAvailable ? "bg-success/15 text-success" : "bg-muted text-muted-foreground"
                 }`}
               >
-                {machine.is_online ? "ตู้ออนไลน์" : "ตู้ออฟไลน์"}
+                {isAvailable ? <CircleCheck className="size-3" /> : <CircleX className="size-3" />}
+                {isAvailable ? "พร้อมใช้งาน" : "ไม่พร้อมใช้งาน"}
               </span>
             </div>
 
@@ -121,13 +126,12 @@ function MachineDetailPage() {
               <p className="mt-2 text-sm text-foreground/70">
                 {summary.inStockSlots} ช่องมีสินค้า · {summary.outOfStockSlots} ช่องหมด ·{" "}
                 {summary.emptySlots} ช่องว่าง
-                {summary.lowStockSlots > 0 ? ` · ${summary.lowStockSlots} ช่องใกล้หมด` : ""}
               </p>
             </div>
 
             <p className="mt-4 text-sm text-foreground/60 flex items-center gap-2">
               <ShoppingBag className="size-4" />
-              ซื้อได้ที่หน้าจอตู้เท่านั้น — สแกน QR บนตู้เพื่อชำระเงิน
+                   ซื้อได้ที่หน้าจอตู้เท่านั้น — เลือกสินค้าที่หน้าจอตู้เเละสแกน QR เพื่อชำระเงิน หรือเเสกนคิวอาร์โค้ดที่ตู้ผ่านปุ่มสั่งผ่านมือถือในหน้าจอตู้เพื่อเปิดหน้าเมนูเเละสั่งซื้อในอุปกรณ์ของคุณ
             </p>
           </motion.div>
 

@@ -252,49 +252,32 @@ function MobileEntryPage() {
           </div>
         </section>
       ) : (
+        /* ── catalog view ── */
         <section className="flex flex-1 flex-col gap-4">
-          <div className="rounded-3xl border-2 border-secondary/60 bg-card p-4 shadow-card">
-            <div className="flex items-center justify-between gap-3">
-              <div>
-                <p className="text-xs font-bold uppercase tracking-wide text-accent">
-                  {th.availableAtKiosk}
-                </p>
-                <h2 className="font-display text-xl font-bold text-foreground">{th.products}</h2>
-              </div>
-              <span className="rounded-full bg-secondary px-3 py-1 text-xs font-bold text-accent">
-                {th.inStock(activeSlots.length)}
-              </span>
+          <div className="flex items-center justify-between gap-3">
+            <div>
+              <p className="text-xs font-bold uppercase tracking-wide text-accent">
+                {th.availableAtKiosk}
+              </p>
+              <h2 className="font-display text-xl font-bold text-foreground">{th.products}</h2>
             </div>
+            <span className="rounded-full bg-secondary px-3 py-1 text-xs font-bold text-accent">
+              {th.inStock(activeSlots.length)}
+            </span>
+          </div>
 
-            <div className="mt-4 grid gap-3">
-              {activeSlots.map((slot) => (
-                <button
-                  key={slot.slot_number}
-                  type="button"
-                  onClick={() => {
-                    setSelectedSlot(slot);
-                    setView("detail");
-                  }}
-                  className="flex items-center gap-3 rounded-2xl border-2 border-secondary/50 bg-card p-3 text-left transition active:scale-[0.99]"
-                >
-                  <ProductImage slot={slot} />
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate font-display text-base font-bold text-foreground">
-                      {slot.product?.name}
-                    </p>
-                    <p className="text-xs font-semibold text-foreground/60">
-                      {th.slot(slot.slot_number)} · {th.slotLeft(slot.stock_quantity)}
-                    </p>
-                  </div>
-                  <div className="flex shrink-0 items-center gap-1">
-                    <span className="font-display text-lg font-bold text-accent">
-                      ฿{slot.product?.price}
-                    </span>
-                    <ChevronRight size={18} className="text-accent" />
-                  </div>
-                </button>
-              ))}
-            </div>
+          {/* 2-column slot grid */}
+          <div className="grid grid-cols-2 gap-3">
+            {activeSlots.map((slot) => (
+              <SlotCard
+                key={slot.slot_number}
+                slot={slot}
+                onClick={() => {
+                  setSelectedSlot(slot);
+                  setView("detail");
+                }}
+              />
+            ))}
           </div>
 
           <p className="mt-auto text-center text-xs font-semibold text-foreground/50">
@@ -309,6 +292,58 @@ function MobileEntryPage() {
         onBuy={() => setView("checkout")}
       />
     </MobileShell>
+  );
+}
+
+/* ── SlotCard: 2-column card styled after MachineSlotRow ── */
+function SlotCard({ slot, onClick }: { slot: ApiSlot; onClick: () => void }) {
+  const product = slot.product;
+  const inStock = product != null && slot.stock_quantity > 0;
+  const outOfStock = product != null && slot.stock_quantity === 0;
+
+  const borderCls = !product
+    ? "border-dashed border-secondary/60 bg-secondary/20"
+    : outOfStock
+      ? "border-destructive/30 bg-destructive/5"
+      : slot.stock_quantity <= 2
+        ? "border-accent/40 bg-accent/5"
+        : "border-secondary/50 bg-card";
+
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={`flex flex-col items-start gap-2 rounded-2xl border-2 p-3 text-left transition active:scale-[0.98] ${borderCls}`}
+    >
+      {/* slot number badge */}
+      <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-secondary font-display text-xs font-bold text-accent">
+        {slot.slot_number}
+      </span>
+
+      {product ? (
+        <>
+          <ProductImage slot={slot} large />
+
+          <div className="w-full min-w-0">
+            <p className="truncate font-display text-sm font-bold text-foreground leading-tight">
+              {product.name}
+            </p>
+            <p className="mt-0.5 font-display text-base font-bold text-accent">฿{product.price}</p>
+            <p className="mt-1 text-xs font-semibold">
+              {outOfStock ? (
+                <span className="text-destructive">หมดแล้ว</span>
+              ) : slot.stock_quantity <= 2 ? (
+                <span className="text-accent">เหลือ {slot.stock_quantity} ชิ้น</span>
+              ) : (
+                <span className="text-success">มี {slot.stock_quantity} ชิ้น</span>
+              )}
+            </p>
+          </div>
+        </>
+      ) : (
+        <p className="text-xs text-foreground/50">ช่องว่าง</p>
+      )}
+    </button>
   );
 }
 
@@ -360,8 +395,18 @@ function PromptPayPaymentState({
 }
 
 function OrderSummary({ slot, amount }: { slot: ApiSlot | null; amount: number }) {
+  const product = slot?.product;
+  const outOfStock = product != null && (slot?.stock_quantity ?? 0) === 0;
+  const lowStock = product != null && !outOfStock && (slot?.stock_quantity ?? 0) <= 2;
+
+  const borderCls = outOfStock
+    ? "border-destructive/30 bg-destructive/5"
+    : lowStock
+      ? "border-accent/40 bg-accent/5"
+      : "border-secondary/50 bg-card";
+
   return (
-    <div className="rounded-3xl border-2 border-secondary bg-card p-4 shadow-card">
+    <div className={`rounded-3xl border-2 p-4 shadow-card ${borderCls}`}>
       <div className="flex items-center gap-4">
         <ProductImage slot={slot} large />
         <div className="min-w-0 flex-1">
@@ -381,13 +426,14 @@ function OrderSummary({ slot, amount }: { slot: ApiSlot | null; amount: number }
 }
 
 function ProductImage({ slot, large = false }: { slot: ApiSlot | null; large?: boolean }) {
-  const size = large ? "size-20" : "size-16";
+  const size = large ? "size-20 rounded-2xl" : "size-14 rounded-xl";
+  const iconSize = large ? 28 : 22;
   const image = slot?.product?.image_url;
 
   if (!image) {
     return (
-      <div className={`${size} grid shrink-0 place-items-center rounded-2xl bg-secondary text-accent`}>
-        <Package size={large ? 28 : 22} />
+      <div className={`${size} grid shrink-0 place-items-center bg-secondary text-accent`}>
+        <Package size={iconSize} />
       </div>
     );
   }
@@ -396,7 +442,7 @@ function ProductImage({ slot, large = false }: { slot: ApiSlot | null; large?: b
     <img
       src={image}
       alt={slot?.product?.name ?? ""}
-      className={`${size} shrink-0 rounded-2xl object-cover`}
+      className={`${size} w-full shrink-0 object-cover`}
     />
   );
 }

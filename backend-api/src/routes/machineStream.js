@@ -2,6 +2,7 @@
 import express from 'express';
 import { prisma } from '../lib/prisma.js';
 import { resolveMachineRef } from '../utils/resolveMachine.js';
+import { authenticateToken, requireAdmin } from '../middleware/authMiddleware.js';
 
 const router = express.Router();
 
@@ -81,7 +82,7 @@ export async function broadcastMachineStatus(machineId, payload) {
 // ─────────────────────────────────────────────
 
 // Global stream สำหรับ Admin Dashboard
-router.get('/admin/stream', (req, res) => {
+router.get('/admin/stream', authenticateToken, requireAdmin, (req, res) => {
   res.setHeader('Content-Type', 'text/event-stream');
   res.setHeader('Cache-Control', 'no-cache');
   res.setHeader('Connection', 'keep-alive');
@@ -100,7 +101,7 @@ router.get('/admin/stream', (req, res) => {
 });
 
 // Per-machine stream สำหรับหน้า detail เครื่องเดียว (รับ uuid หรือ legacy id)
-router.get('/admin/machines/:machineId/stream', async (req, res, next) => {
+router.get('/admin/machines/:machineId/stream', authenticateToken,requireAdmin,async (req, res, next) => {
   try {
     const { id: machineId } = await resolveMachineRef(req.params.machineId);
     const clientKey = String(machineId);
