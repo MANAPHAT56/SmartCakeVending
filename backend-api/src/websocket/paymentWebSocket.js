@@ -28,6 +28,8 @@ export function attachPaymentWebSocket(httpServer) {
         return;
       }
 
+      let subscribed = false;
+
       if (data.transaction_id) {
         const transactionId = Number.parseInt(data.transaction_id, 10);
         if (!Number.isInteger(transactionId) || transactionId < 1) {
@@ -62,7 +64,10 @@ export function attachPaymentWebSocket(httpServer) {
         logApplication('info', 'payments.ws.subscribed', 'Client subscribed to transaction updates', {
           transaction_id: transactionId,
         });
-      } else if (data.machine_id || data.machine_uuid) {
+        subscribed = true;
+      }
+      
+      if (data.machine_id || data.machine_uuid) {
         let machineId;
         if (data.machine_uuid) {
           try {
@@ -83,13 +88,13 @@ export function attachPaymentWebSocket(httpServer) {
 
         subscribeToRoom(`machine:${machineId}`, ws);
         
-        // We do not send initial transaction status for machine subscription here
-        // as the machine can have multiple transactions or none.
-
         logApplication('info', 'payments.ws.subscribed', 'Client subscribed to machine updates', {
           machine_id: machineId,
         });
-      } else {
+        subscribed = true;
+      }
+      
+      if (!subscribed) {
         ws.send(JSON.stringify({ type: 'error', message: 'transaction_id or machine_id is required' }));
         return;
       }

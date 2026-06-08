@@ -1,5 +1,6 @@
 import { getRedisClient, getRedisSubscriber } from '../lib/redis.js';
 import { logApplication } from './loggingService.js';
+import { getTransactionState } from './redisStateService.js';
 
 /** @type {Map<string, Set<import('ws').WebSocket>>} */
 const subscribersByRoom = new Map();
@@ -112,11 +113,14 @@ export async function publishEventToRoom(room, payload) {
 }
 
 export async function notifyPaymentUpdated(payload) {
+  const state = payload.transaction_id ? await getTransactionState(payload.transaction_id) : null;
+  const enrichedPayload = { ...payload, version: state?.version ?? payload.version };
+  
   if (payload.transaction_id) {
-    await publishEventToRoom(`transaction:${payload.transaction_id}`, payload);
+    await publishEventToRoom(`transaction:${payload.transaction_id}`, enrichedPayload);
   }
   if (payload.machine_id) {
-    await publishEventToRoom(`machine:${payload.machine_id}`, payload);
+    await publishEventToRoom(`machine:${payload.machine_id}`, enrichedPayload);
   }
 }
 
@@ -129,14 +133,19 @@ export async function notifyCustomEventToTransaction(transactionId, payload) {
 }
 
 export async function notifyCustomEvent(transactionId, payload) {
-  await notifyCustomEventToTransaction(transactionId, payload);
+  const state = await getTransactionState(transactionId);
+  const enrichedPayload = { ...payload, version: state?.version ?? payload.version };
+  await notifyCustomEventToTransaction(transactionId, enrichedPayload);
 }
 
 export async function notifyCustomEventDual(machineId, transactionId, payload) {
+  const state = transactionId ? await getTransactionState(transactionId) : null;
+  const enrichedPayload = { ...payload, version: state?.version ?? payload.version };
+  
   if (transactionId) {
-    await notifyCustomEventToTransaction(transactionId, payload);
+    await notifyCustomEventToTransaction(transactionId, enrichedPayload);
   }
   if (machineId) {
-    await notifyCustomEventToMachine(machineId, payload);
+    await notifyCustomEventToMachine(machineId, enrichedPayload);
   }
 }
