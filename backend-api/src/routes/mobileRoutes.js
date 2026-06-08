@@ -26,7 +26,10 @@ router.get('/entry/:secret', getMobileSessionBySecret);
 // Read mobile order session details
 router.get('/:transactionId/session', getMobileSession);
 
-// Protected mobile checkout APIs
+// Cancel mobile session via Kiosk Switch (ใช้สิทธิ์ของตู้เพื่อสั่งยกเลิกตามที่ client เรียก)
+router.post('/sessions/:sessionId/cancel', requireKioskAuth, invalidateMobileSession);
+
+// Protected mobile checkout APIs (สิทธิ์ฝั่งลูกค้าผ่านมือถือ)
 const checkoutRouter = Router();
 checkoutRouter.use(requireMobileAuth);
 checkoutRouter.get('/current', getCurrentMobileSession); // Just reuse the same
