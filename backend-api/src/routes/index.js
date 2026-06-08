@@ -15,7 +15,7 @@ import customerRoutes from './customerRoutes.js';
 import registrationRoutes from './registrationRoutes.js';
 import adminRegistrationRoutes from './adminRegistrationRoutes.js';
 import { requireKioskAuth } from '../middleware/kioskAuthMiddleware.js';
-
+import { requireKioskOrMobileAuth } from '../middleware/requireKioskOrMobileAuth.js';
 const router = Router();
 
 router.use(sseRouter);
@@ -25,8 +25,8 @@ router.use('/auth', authRoutes);
 router.use(registrationRoutes);
 router.use('/notifications',authenticateToken,requireAdmin, notificationRoutes);
 router.use('/customer', customerRoutes);
-router.use('/machines', requireKioskAuth, machineRoutes);
-router.use('/checkout', requireKioskAuth, checkoutRoutes);
+router.use('/machines', requireKioskOrMobileAuth, machineRoutes);
+router.use('/checkout', requireKioskOrMobileAuth, checkoutRoutes);
 router.use('/mobile', mobileRoutes);
 router.use('/transactions', authenticateToken, requireAdmin, transactionRoutes);
 router.use('/products', productRoutes);
