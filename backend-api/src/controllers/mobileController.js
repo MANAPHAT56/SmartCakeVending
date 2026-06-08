@@ -1,9 +1,10 @@
 import * as checkoutService from '../services/checkoutService.js';
 import { resolveMachineRef } from '../utils/resolveMachine.js';
 import { success } from '../utils/apiResponse.js';
-import { notifyCustomEventDual, notifyCustomEvent } from '../services/paymentEventService.js';
+import { notifyCustomEventDual } from '../services/paymentEventService.js';
 import { getTransactionStatus } from '../services/transactionService.js';
 import { getMachineSlotsWithProducts } from '../services/slotService.js';
+import { updateTransactionState } from '../services/redisStateService.js';
 import {
   buildMobileSessionDetails,
   createMobileSession as createSessionRecord,
@@ -54,10 +55,18 @@ export async function getMobileSessionBySecret(req, res, next) {
 
     setMobileSessionCookie(res, session);
 
+    // Filter out heavy payment details to keep entry lightweight and separated
     return success(res, {
-      ...details,
+      session_id: details.session_id,
+      kiosk_id: details.kiosk_id,
+      transaction_id: details.transaction_id,
+      secret: details.secret,
+      expires_at: details.expires_at,
+      completed_at: details.completed_at,
+      invalidated_at: details.invalidated_at,
       machine: inventory.machine,
       slots: inventory.slots,
+      transaction: details.transaction,
     });
   } catch (err) {
     next(err);
@@ -86,16 +95,21 @@ export async function createMobileSession(req, res, next) {
     const { id: machineId } = await resolveMachineRef(machineRef);
     const slotNumber = Number.parseInt(req.body.slot_number, 10);
 
-    // Create a real transaction so kiosk transfer can reuse the existing PromptPay flow.
     const result = await checkoutService.createCheckout({
       machineId,
       slotNumber,
-      billingEmail: req.body.billing_email,
     });
 
     const session = await createSessionRecord({
       kioskId: machineId,
       transactionId: result.transaction_id,
+    });
+    
+    // Initialize state in Redis
+    await updateTransactionState(result.transaction_id, {
+      status: 'awaiting_payment',
+      checkoutOwner: 'mobile',
+      paymentChannel: 'mobile',
     });
 
     const mobileBaseUrl = process.env.MOBILE_ORDER_BASE_URL?.replace(/\/$/, '')
@@ -103,11 +117,9 @@ export async function createMobileSession(req, res, next) {
     const qrUrl = `${mobileBaseUrl}/${session.secret}`;
 
     return success(res, {
-      ...result,
-      mobile_session: formatMobileSession(session),
       session_id: session.id,
+      secret: session.secret,
       expires_at: session.expiresAt.toISOString(),
-      transaction_id: result.transaction_id,
       qr_url: qrUrl,
     }, 201);
   } catch (err) {
@@ -118,25 +130,20 @@ export async function createMobileSession(req, res, next) {
 export async function switchSessionToKiosk(req, res, next) {
   try {
     const session = await getActiveMobileSessionById(req.params.sessionId);
-    const details = await buildMobileSessionDetails(session);
-    const transaction = details.transaction || await getTransactionStatus(session.transactionId);
 
-    const delivered = notifyCustomEventDual(session.kioskId, session.transactionId, {
-      type: 'CHECKOUT_TRANSFERRED_TO_KIOSK',
-      sessionId: session.id,
+    await updateTransactionState(session.transactionId, {
+      checkoutOwner: 'kiosk',
+      paymentChannel: 'kiosk',
+    });
+
+    await notifyCustomEventDual(session.kioskId, session.transactionId, {
+      type: 'SHOW_KIOSK_QR',
       session_id: session.id,
-      kioskId: session.kioskId,
-      kiosk_id: session.kioskId,
-      cart_id: session.transactionId,
       transaction_id: session.transactionId,
-      slot_number: transaction.slot_number,
-      amount: transaction.amount,
-      promptpay: details.payment?.promptpay || null,
-      payment_intent_id: details.payment?.payment_intent_id || null,
       at: new Date().toISOString(),
     });
 
-    return success(res, { delivered: delivered > 0 });
+    return success(res, { delivered: true });
   } catch (err) {
     next(err);
   }
@@ -150,14 +157,18 @@ export async function switchToKiosk(req, res, next) {
       return res.status(400).json({ success: false, message: 'Invalid transaction ID' });
     }
 
-    // Fallback to old behavior since we only have transactionId here.
-    // In a full implementation, we'd look up the transaction to find machineId.
-    const delivered = notifyCustomEvent(transactionId, {
-      type: 'mobile.switch_to_kiosk',
-      transaction_id: transactionId,
+    await updateTransactionState(transactionId, {
+      checkoutOwner: 'kiosk',
+      paymentChannel: 'kiosk',
     });
 
-    return success(res, { delivered: delivered > 0 });
+    await notifyCustomEventDual(null, transactionId, {
+      type: 'SHOW_KIOSK_QR',
+      transaction_id: transactionId,
+      at: new Date().toISOString(),
+    });
+
+    return success(res, { delivered: true });
   } catch (err) {
     next(err);
   }
@@ -167,14 +178,19 @@ export async function cancelSwitchToKiosk(req, res, next) {
   try {
     const session = await getActiveMobileSessionById(req.params.sessionId);
 
-    const delivered = notifyCustomEventDual(session.kioskId, session.transactionId, {
+    await updateTransactionState(session.transactionId, {
+      checkoutOwner: 'mobile',
+      paymentChannel: 'mobile',
+    });
+
+    await notifyCustomEventDual(session.kioskId, session.transactionId, {
       type: 'KIOSK_SWITCH_CANCELLED',
       session_id: session.id,
       transaction_id: session.transactionId,
       at: new Date().toISOString(),
     });
 
-    return success(res, { delivered: delivered > 0 });
+    return success(res, { delivered: true });
   } catch (err) {
     next(err);
   }
@@ -186,14 +202,14 @@ export async function invalidateMobileSession(req, res, next) {
     const { invalidateMobileSessionForTransaction } = await import('../services/mobileSessionService.js');
     await invalidateMobileSessionForTransaction(session.transactionId);
 
-    const delivered = notifyCustomEventDual(session.kioskId, session.transactionId, {
+    await notifyCustomEventDual(session.kioskId, session.transactionId, {
       type: 'SESSION_INVALIDATED',
       session_id: session.id,
       transaction_id: session.transactionId,
       at: new Date().toISOString(),
     });
 
-    return success(res, { delivered: delivered > 0 });
+    return success(res, { delivered: true });
   } catch (err) {
     next(err);
   }

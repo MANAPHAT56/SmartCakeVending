@@ -3,11 +3,12 @@ import { getStripe } from '../config/stripe.js';
 import { logger } from '../lib/logger.js';
 import { createError } from '../utils/errors.js';
 import { buildTransactionSnapshot } from '../utils/transactionSnapshot.js';
+import { updateTransactionState } from './redisStateService.js';
 
 const MIN_SLOT = 1;
 const MAX_SLOT = 12;
 
-function toStripeAmountTHB(price) {
+export function toStripeAmountTHB(price) {
   return Math.round(Number(price) * 100);
 }
 
@@ -25,8 +26,8 @@ function resolveBillingEmail(machineId, billingEmail) {
   return `machine-${machineId}@no-reply.vending.local`;
 }
 
-function extractPromptPayQr(paymentIntent) {
-  const qr = paymentIntent.next_action?.promptpay_display_qr_code;
+export function extractPromptPayQr(paymentIntent) {
+  const qr = paymentIntent?.next_action?.promptpay_display_qr_code;
 
   if (!qr) {
     return null;
@@ -39,10 +40,9 @@ function extractPromptPayQr(paymentIntent) {
   };
 }
 
-async function resolveSlotForCheckout(machineId, slotNumber) {
+export async function resolveSlotForCheckout(machineId, slotNumber) {
   const machine = await prisma.machine.findUnique({
     where: { id: machineId },
-    // 1. เปลี่ยนจาก isOnline เป็น connectionStatus
     select: { id: true, status: true, connectionStatus: true }, 
   });
 
@@ -54,7 +54,6 @@ async function resolveSlotForCheckout(machineId, slotNumber) {
     throw createError('Machine is not available for checkout', 409, 'MACHINE_UNAVAILABLE');
   }
 
-  // 2. เช็กเงื่อนไขจากค่า Enum ของ connectionStatus แทน
   if (machine.connectionStatus !== 'ONLINE') { 
     throw createError('Machine is currently offline', 409, 'MACHINE_OFFLINE');
   }
@@ -84,7 +83,7 @@ async function resolveSlotForCheckout(machineId, slotNumber) {
   return slot;
 }
 
-export async function createCheckout({ machineId, slotNumber, billingEmail }) {
+export async function createCheckout({ machineId, slotNumber }) {
   if (!Number.isInteger(machineId) || machineId < 1) {
     throw createError('machine_id must be a positive integer', 400, 'VALIDATION_ERROR');
   }
@@ -96,11 +95,6 @@ export async function createCheckout({ machineId, slotNumber, billingEmail }) {
   const slot = await resolveSlotForCheckout(machineId, slotNumber);
   const product = slot.product;
   const amount = Number(product.price);
-  const amountInSatang = toStripeAmountTHB(amount);
-
-  if (amountInSatang < 100) {
-    throw createError('Product price is below Stripe minimum for THB', 400, 'INVALID_PRICE');
-  }
 
   const snapshot = buildTransactionSnapshot(product, 1);
 
@@ -115,6 +109,55 @@ export async function createCheckout({ machineId, slotNumber, billingEmail }) {
     },
   });
 
+  return {
+    transaction_id: transaction.id,
+    amount,
+    currency: 'thb',
+    payment_status: 'PENDING',
+    product: {
+      id: product.id,
+      name: product.name,
+      price: amount,
+      image_url: product.imageUrl,
+    },
+  };
+}
+
+export async function payCheckout({ transactionId, billingEmail, owner }) {
+  const transaction = await prisma.transaction.findUnique({
+    where: { id: transactionId },
+    include: { product: true }
+  });
+
+  if (!transaction) {
+    throw createError(`Transaction ${transactionId} not found`, 404, 'TRANSACTION_NOT_FOUND');
+  }
+
+  // Check if we already have a payment intent that matches the current cart
+  if (transaction.stripePaymentIntentId) {
+    const stripe = getStripe();
+    const existingIntent = await stripe.paymentIntents.retrieve(transaction.stripePaymentIntentId);
+    
+    if (existingIntent && existingIntent.status !== 'canceled') {
+      return {
+        transaction_id: transaction.id,
+        payment_intent_id: existingIntent.id,
+        client_secret: existingIntent.client_secret,
+        amount: Number(transaction.amount),
+        currency: 'thb',
+        payment_status: existingIntent.status,
+        promptpay: extractPromptPayQr(existingIntent),
+      };
+    }
+  }
+
+  const amount = Number(transaction.amount);
+  const amountInSatang = toStripeAmountTHB(amount);
+
+  if (amountInSatang < 100) {
+    throw createError('Product price is below Stripe minimum for THB', 400, 'INVALID_PRICE');
+  }
+
   const stripe = getStripe();
 
   try {
@@ -124,9 +167,10 @@ export async function createCheckout({ machineId, slotNumber, billingEmail }) {
       payment_method_types: ['promptpay'],
       metadata: {
         transaction_id: String(transaction.id),
-        machine_id: String(machineId),
-        slot_number: String(slotNumber),
-        product_id: String(product.id),
+        machine_id: String(transaction.machineId),
+        slot_number: String(transaction.slotNumber),
+        product_id: String(transaction.productId),
+        cart_version: String((await updateTransactionState(transaction.id, {})).cartVersion),
       },
     });
 
@@ -134,7 +178,7 @@ export async function createCheckout({ machineId, slotNumber, billingEmail }) {
       payment_method_data: {
         type: 'promptpay',
         billing_details: {
-          email: resolveBillingEmail(machineId, billingEmail),
+          email: resolveBillingEmail(transaction.machineId, billingEmail),
         },
       },
     };
@@ -150,13 +194,19 @@ export async function createCheckout({ machineId, slotNumber, billingEmail }) {
       data: { stripePaymentIntentId: confirmedIntent.id },
     });
 
-    logger.info('checkout.created', 'PromptPay PaymentIntent created', {
+    // Update state to include paymentIntentId
+    await updateTransactionState(transaction.id, {
+      paymentIntentId: confirmedIntent.id
+    });
+
+    logger.info('checkout.payment_initiated', 'PromptPay PaymentIntent created via payCheckout', {
       transaction_id: transaction.id,
-      machine_id: machineId,
-      slot_number: slotNumber,
+      machine_id: transaction.machineId,
+      slot_number: transaction.slotNumber,
       payment_intent_id: confirmedIntent.id,
       amount,
       currency: 'thb',
+      owner,
     });
 
     return {
@@ -167,23 +217,12 @@ export async function createCheckout({ machineId, slotNumber, billingEmail }) {
       currency: 'thb',
       payment_status: confirmedIntent.status,
       promptpay: extractPromptPayQr(confirmedIntent),
-      product: {
-        id: product.id,
-        name: product.name,
-        price: amount,
-        image_url: product.imageUrl,
-      },
     };
   } catch (err) {
-    await prisma.transaction.update({
-      where: { id: transaction.id },
-      data: { paymentStatus: 'FAILED' },
-    });
-
     logger.error('checkout.stripe_failed', 'Failed to create or confirm PaymentIntent', {
       transaction_id: transaction.id,
-      machine_id: machineId,
-      slot_number: slotNumber,
+      machine_id: transaction.machineId,
+      slot_number: transaction.slotNumber,
       stripe_error: err.type ?? null,
       stripe_code: err.code ?? null,
       message: err.message,
@@ -199,4 +238,56 @@ export async function createCheckout({ machineId, slotNumber, billingEmail }) {
       'STRIPE_ERROR',
     );
   }
+}
+
+export async function updateCheckoutCart(transactionId, newSlotNumber) {
+  const transaction = await prisma.transaction.findUnique({
+    where: { id: transactionId },
+    include: { product: true }
+  });
+
+  if (!transaction) {
+    throw createError('Transaction not found', 404, 'TRANSACTION_NOT_FOUND');
+  }
+
+  const slot = await resolveSlotForCheckout(transaction.machineId, newSlotNumber);
+  const product = slot.product;
+  const newAmount = Number(product.price);
+  const snapshot = buildTransactionSnapshot(product, 1);
+
+  // If there was a payment intent, we might want to cancel it in Stripe
+  if (transaction.stripePaymentIntentId) {
+    try {
+      const stripe = getStripe();
+      await stripe.paymentIntents.cancel(transaction.stripePaymentIntentId);
+    } catch (e) {
+      // ignore cancellation errors
+    }
+  }
+
+  const updatedTx = await prisma.transaction.update({
+    where: { id: transactionId },
+    data: {
+      slotNumber: newSlotNumber,
+      productId: product.id,
+      amount: product.price,
+      stripePaymentIntentId: null, // invalidate old intent
+      ...snapshot,
+    }
+  });
+
+  // Increment cart version
+  await updateTransactionState(transactionId, { paymentIntentId: null }, { incrementCart: true });
+
+  return {
+    transaction_id: updatedTx.id,
+    amount: newAmount,
+    currency: 'thb',
+    product: {
+      id: product.id,
+      name: product.name,
+      price: newAmount,
+      image_url: product.imageUrl,
+    },
+  };
 }

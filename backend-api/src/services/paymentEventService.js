@@ -1,13 +1,35 @@
-/**
- * In-memory pub/sub for WebSocket updates.
- * Supports subscribing to rooms (e.g. 'transaction:123', 'machine:456').
- */
+import { getRedisClient, getRedisSubscriber } from '../lib/redis.js';
+import { logApplication } from './loggingService.js';
 
 /** @type {Map<string, Set<import('ws').WebSocket>>} */
 const subscribersByRoom = new Map();
 
 /** @type {Map<import('ws').WebSocket, Set<string>>} */
 const roomsBySocket = new Map();
+
+let isRedisSubscribed = false;
+
+export async function ensureRedisSubscription() {
+  if (isRedisSubscribed) return;
+  try {
+    const subscriber = await getRedisSubscriber();
+    await subscriber.subscribe('payment_events', (message) => {
+      try {
+        const payload = JSON.parse(message);
+        const room = payload._room;
+        if (room) {
+          delete payload._room; // Remove internal routing key before sending
+          notifyLocalRoom(room, payload);
+        }
+      } catch (err) {
+        logApplication('error', 'payment_events.parse_error', 'Failed to parse incoming Redis event', { error: err.message });
+      }
+    });
+    isRedisSubscribed = true;
+  } catch (err) {
+    logApplication('error', 'payment_events.subscribe_error', 'Failed to subscribe to Redis events', { error: err.message });
+  }
+}
 
 export function subscribeToRoom(room, ws) {
   if (!subscribersByRoom.has(room)) {
@@ -19,6 +41,8 @@ export function subscribeToRoom(room, ws) {
     roomsBySocket.set(ws, new Set());
   }
   roomsBySocket.get(ws).add(room);
+  
+  ensureRedisSubscription().catch(() => {});
 }
 
 export function unsubscribeSocket(ws) {
@@ -58,7 +82,7 @@ export function buildPaymentUpdatedPayload({
   };
 }
 
-export function notifyRoom(room, payload) {
+function notifyLocalRoom(room, payload) {
   const set = subscribersByRoom.get(room);
   if (!set || set.size === 0) {
     return 0;
@@ -77,40 +101,42 @@ export function notifyRoom(room, payload) {
   return delivered;
 }
 
-export function notifyPaymentUpdated(payload) {
-  let delivered = 0;
-  
-  // Dual-emit for zero-downtime migration
+export async function publishEventToRoom(room, payload) {
+  try {
+    const client = await getRedisClient();
+    const event = { ...payload, _room: room };
+    await client.publish('payment_events', JSON.stringify(event));
+  } catch (err) {
+    logApplication('error', 'payment_events.publish_error', 'Failed to publish event to Redis', { room, error: err.message });
+  }
+}
+
+export async function notifyPaymentUpdated(payload) {
   if (payload.transaction_id) {
-    delivered += notifyRoom(`transaction:${payload.transaction_id}`, payload);
+    await publishEventToRoom(`transaction:${payload.transaction_id}`, payload);
   }
   if (payload.machine_id) {
-    delivered += notifyRoom(`machine:${payload.machine_id}`, payload);
+    await publishEventToRoom(`machine:${payload.machine_id}`, payload);
   }
-  
-  return delivered;
 }
 
-export function notifyCustomEventToMachine(machineId, payload) {
-  return notifyRoom(`machine:${machineId}`, payload);
+export async function notifyCustomEventToMachine(machineId, payload) {
+  await publishEventToRoom(`machine:${machineId}`, payload);
 }
 
-export function notifyCustomEventToTransaction(transactionId, payload) {
-  return notifyRoom(`transaction:${transactionId}`, payload);
+export async function notifyCustomEventToTransaction(transactionId, payload) {
+  await publishEventToRoom(`transaction:${transactionId}`, payload);
 }
 
-export function notifyCustomEvent(transactionId, payload) {
-  // Alias for backward compatibility
-  return notifyCustomEventToTransaction(transactionId, payload);
+export async function notifyCustomEvent(transactionId, payload) {
+  await notifyCustomEventToTransaction(transactionId, payload);
 }
 
-export function notifyCustomEventDual(machineId, transactionId, payload) {
-  let delivered = 0;
+export async function notifyCustomEventDual(machineId, transactionId, payload) {
   if (transactionId) {
-    delivered += notifyCustomEventToTransaction(transactionId, payload);
+    await notifyCustomEventToTransaction(transactionId, payload);
   }
   if (machineId) {
-    delivered += notifyCustomEventToMachine(machineId, payload);
+    await notifyCustomEventToMachine(machineId, payload);
   }
-  return delivered;
 }

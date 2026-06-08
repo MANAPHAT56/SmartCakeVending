@@ -1,8 +1,15 @@
 import { Router } from 'express';
-import { createCheckout } from '../controllers/checkoutController.js';
+import { createCheckout, kioskPayCheckout, getKioskTransactionState } from '../controllers/checkoutController.js';
 
 const router = Router();
 
+// Used by kiosk to create a standard checkout transaction
 router.post('/', createCheckout);
+
+// Used by kiosk to fetch state of a specific transaction for recovery
+router.get('/transactions/:transactionId/state', getKioskTransactionState);
+
+// Used by kiosk to generate payment intent when it owns the checkout
+router.post('/transactions/:transactionId/pay', kioskPayCheckout);
 
 export default router;

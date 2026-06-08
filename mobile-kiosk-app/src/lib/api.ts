@@ -44,12 +44,6 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   return payload.data as T;
 }
 
-export function fetchMobileSession(transactionId: number) {
-  return request<MobileSessionResponse>(
-    `/api/mobile/${encodeURIComponent(String(transactionId))}/session`,
-  );
-}
-
 export function fetchMobileSessionBySecret(secret: string) {
   return request<MobileSessionResponse>(
     `/api/mobile/entry/${encodeURIComponent(secret)}`,
@@ -57,36 +51,33 @@ export function fetchMobileSessionBySecret(secret: string) {
 }
 
 export function fetchCurrentMobileSession() {
-  return request<MobileSessionResponse>("/api/mobile/sessions/current");
+  return request<MobileSessionResponse>("/api/mobile/checkout/current");
 }
 
-export function createMobileCheckout(machineUuid: string, slotNumber: number) {
-  return request<CheckoutResult>("/api/mobile", {
+export function selectPaymentChannel(channel: "mobile" | "kiosk") {
+  return request<{ state: any }>("/api/mobile/checkout/select-payment-channel", {
     method: "POST",
-    body: JSON.stringify({
-      machine_uuid: machineUuid,
-      slot_number: slotNumber,
-    }),
+    body: JSON.stringify({ channel }),
   });
 }
 
-export function switchToKiosk(transactionId: number) {
-  return request<{ delivered: boolean }>(
-    `/api/mobile/${encodeURIComponent(String(transactionId))}/switch-to-kiosk`,
-    { method: "POST" },
-  );
+export function payCheckout() {
+  return request<CheckoutResult>("/api/mobile/checkout/pay", {
+    method: "POST",
+  });
 }
 
-export function switchSessionToKiosk(sessionId: string) {
-  return request<{ delivered: boolean }>(
-    `/api/mobile/sessions/${encodeURIComponent(sessionId)}/switch-to-kiosk`,
-    { method: "POST" },
-  );
+export function updateCheckoutSlot(slotNumber: number) {
+  return request<CheckoutResult>("/api/mobile/checkout/update-slot", {
+    method: "POST",
+    body: JSON.stringify({ slot_number: slotNumber }),
+  });
 }
 
+// Deprecated (for backward compatibility if needed)
 export function cancelSessionKioskSwitch(sessionId: string) {
   return request<{ delivered: boolean }>(
-    `/api/mobile/sessions/${encodeURIComponent(sessionId)}/cancel-switch-to-kiosk`,
-    { method: "POST" },
+    `/api/mobile/checkout/select-payment-channel`,
+    { method: "POST", body: JSON.stringify({ channel: "mobile" }) },
   );
 }

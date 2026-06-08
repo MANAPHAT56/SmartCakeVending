@@ -15,11 +15,16 @@ import { MobileShell } from "@/components/MobileShell";
 import { ProductDetailModal } from "@/components/ProductDetailModal";
 import { StatusBlock } from "@/components/StatusBlock";
 import { CakeImage } from "@/components/CakeImage";
-import { fetchMobileSessionBySecret, switchSessionToKiosk, cancelSessionKioskSwitch, createMobileCheckout } from "@/lib/api";
+import { 
+  fetchMobileSessionBySecret, 
+  selectPaymentChannel, 
+  payCheckout, 
+  updateCheckoutSlot 
+} from "@/lib/api";
 import { usePaymentWebSocket } from "@/hooks/usePaymentWebSocket";
 import { useMachineSlots } from "@/hooks/useMachineSlots";
 import { th } from "@/i18n/th";
-import type { ApiSlot, MobileSessionResponse } from "@/types/api";
+import type { ApiSlot, CheckoutResult, MobileSessionResponse } from "@/types/api";
 
 export const Route = createFileRoute("/mobile-entry/$secret")({
   head: () => ({
@@ -49,6 +54,7 @@ function MobileEntryPage() {
   const navigate = useNavigate();
   const [session, setSession] = useState<MobileSessionResponse | null>(null);
   const [selectedSlot, setSelectedSlot] = useState<ApiSlot | null>(null);
+  const [checkoutResult, setCheckoutResult] = useState<CheckoutResult | null>(null);
   const [view, setView] = useState<ViewState>("loading");
   const [error, setError] = useState<string | null>(null);
   const [successSeconds, setSuccessSeconds] = useState(10);
@@ -78,7 +84,7 @@ function MobileEntryPage() {
     try {
       const result = await fetchMobileSessionBySecret(secret);
       const transactionSlot =
-        result.slots.find((slot) => slot.slot_number === result.transaction.slot_number) ??
+        result.slots.find((slot) => slot.slot_number === result.transaction?.slot_number) ??
         result.slots.find((slot) => slot.product && slot.stock_quantity > 0) ??
         null;
 
@@ -111,7 +117,8 @@ function MobileEntryPage() {
         }
         return prev;
       });
-    } else if (paymentStatus === "INVALIDATED") {
+    } else if (paymentStatus === "INVALIDATED" || paymentStatus === "CART_UPDATED") {
+      // CART_UPDATED from kiosk means user interacted with screen while mobile had it open
       setError("ขออภัย สินค้าในตู้อาจมีการเปลี่ยนแปลง กรุณาสแกน QR ใหม่ที่หน้าตู้");
       setView("expired");
     }
@@ -136,33 +143,11 @@ function MobileEntryPage() {
     };
   }, [view]);
 
-  useEffect(() => {
-    const currentSessionId = session?.session_id;
-    const isSwitching = view === "switching";
-
-    const handleUnload = () => {
-      if (currentSessionId && isSwitching) {
-        navigator.sendBeacon(`/api/mobile/sessions/${encodeURIComponent(currentSessionId)}/cancel-switch-to-kiosk`);
-      }
-    };
-
-    window.addEventListener("beforeunload", handleUnload);
-
-    return () => {
-      window.removeEventListener("beforeunload", handleUnload);
-      if (currentSessionId && isSwitching) {
-        fetch(`/api/mobile/sessions/${encodeURIComponent(currentSessionId)}/cancel-switch-to-kiosk`, {
-          method: "POST",
-          keepalive: true,
-        }).catch(() => {});
-      }
-    };
-  }, [session, view]);
-
   function handleBack() {
     if (view === "checkout" || view === "switching" || view === "paying") {
       if (session && (view === "switching" || view === "paying" || view === "checkout")) {
-        cancelSessionKioskSwitch(session.session_id).catch(() => {});
+        // Revert to mobile channel if user backs out of payment
+        selectPaymentChannel("mobile").catch(() => {});
       }
       setView("catalog");
       return;
@@ -178,26 +163,19 @@ function MobileEntryPage() {
     setError(null);
 
     try {
-      const isOriginalSlot = selectedSlot.slot_number === session.transaction.slot_number;
-      let targetSessionId = session.session_id;
-      let newSecret = null;
+      const isOriginalSlot = selectedSlot.slot_number === session.transaction?.slot_number;
 
       if (!isOriginalSlot) {
-        const result = await createMobileCheckout(session.machine.machine_uuid, selectedSlot.slot_number);
-        if (result.mobile_session?.session_id) {
-          targetSessionId = result.mobile_session.session_id;
-          newSecret = result.mobile_session.secret;
-        }
+        await updateCheckoutSlot(selectedSlot.slot_number);
+        // We could fetch mobile session again here if we want to ensure everything is perfect,
+        // but updating the slot already updates the backend state.
       }
 
-      const response = await switchSessionToKiosk(targetSessionId);
-      if (!response.delivered) {
-        throw new Error(th.paymentNotCompleted || "ตู้ไม่พร้อมรับคำสั่งซื้อ กรุณาสแกน QR ใหม่ที่หน้าตู้");
-      }
-
-      if (newSecret) {
-        navigate({ to: "/mobile-entry/$secret", params: { secret: newSecret }, replace: true });
-      }
+      await selectPaymentChannel("kiosk");
+      
+      // Wait for kiosk to take over, we stay in checkout screen
+      // Optionally we could show a "Look at the Kiosk screen" message
+      setView("checkout"); 
     } catch (err) {
       setError(err instanceof Error ? err.message : th.switchToKioskFailed);
       if (err instanceof Error && (err.message === th.paymentNotCompleted || err.message.includes("กรุณาสแกน"))) {
@@ -211,31 +189,30 @@ function MobileEntryPage() {
   async function handlePayOnline() {
     if (!session || !selectedSlot) return;
     setError(null);
+    setView("switching");
 
-    const isOriginalSlot = selectedSlot.slot_number === session.transaction.slot_number;
+    try {
+      const isOriginalSlot = selectedSlot.slot_number === session.transaction?.slot_number;
 
-    if (!isOriginalSlot) {
-      setView("switching");
-      try {
-        const result = await createMobileCheckout(session.machine.machine_uuid, selectedSlot.slot_number);
-        if (result.mobile_session?.secret) {
-          navigate({ to: "/mobile-entry/$secret", params: { secret: result.mobile_session.secret }, replace: true });
-          setView("paying");
-          return;
-        }
-      } catch (err) {
-        setError(err instanceof Error ? err.message : "ไม่สามารถสร้างคำสั่งซื้อใหม่ได้");
+      if (!isOriginalSlot) {
+        await updateCheckoutSlot(selectedSlot.slot_number);
+      }
+      
+      await selectPaymentChannel("mobile");
+      const result = await payCheckout();
+      setCheckoutResult(result);
+      
+      if (!result.promptpay?.image_url_png && !result.promptpay?.image_url_svg) {
+        setError(th.promptPayUnavailable);
         setView("checkout");
         return;
       }
+      
+      setView("paying");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "ไม่สามารถสร้างคำสั่งซื้อใหม่ได้");
+      setView("checkout");
     }
-
-    if (!session.payment?.promptpay?.image_url_png && !session.payment?.promptpay?.image_url_svg) {
-      setError(th.promptPayUnavailable);
-      return;
-    }
-
-    setView("paying");
   }
 
   if (view === "loading") {
@@ -255,15 +232,15 @@ function MobileEntryPage() {
   }
 
   const selectedProduct = selectedSlot?.product;
-  const isOriginalSlot = selectedSlot?.slot_number === session.transaction.slot_number;
-  const amount = isOriginalSlot ? (session.transaction.amount ?? selectedProduct?.price ?? 0) : (selectedProduct?.price ?? 0);
+  const isOriginalSlot = selectedSlot?.slot_number === session.transaction?.slot_number;
+  const amount = isOriginalSlot ? (session.transaction?.amount ?? selectedProduct?.price ?? 0) : (selectedProduct?.price ?? 0);
 
   const shellPage =
     view === "catalog"
       ? { name: "catalog" as const }
       : {
           name: "detail" as const,
-          slotNumber: selectedSlot?.slot_number ?? session.transaction.slot_number,
+          slotNumber: selectedSlot?.slot_number ?? session.transaction?.slot_number,
         };
 
   return (
@@ -277,7 +254,11 @@ function MobileEntryPage() {
       ) : view === "paying" ? (
         <section className="flex flex-1 flex-col gap-4">
           <OrderSummary slot={selectedSlot} amount={amount} />
-          <PromptPayPaymentState session={session} connectionError={connectionError} />
+          <PromptPayPaymentState 
+            session={session} 
+            checkoutResult={checkoutResult} 
+            connectionError={connectionError} 
+          />
         </section>
       ) : view === "checkout" || view === "switching" ? (
         <section className="flex flex-1 flex-col gap-4">
@@ -298,7 +279,11 @@ function MobileEntryPage() {
                 onClick={handlePayOnline}
                 className="bubble-btn flex items-center justify-center gap-2 px-5 text-base disabled:opacity-60"
               >
-                <Smartphone size={20} />
+                {view === "switching" ? (
+                  <Loader2 size={20} className="animate-spin" />
+                ) : (
+                  <Smartphone size={20} />
+                )}
                 {th.payOnMobile}
               </button>
 
@@ -308,11 +293,7 @@ function MobileEntryPage() {
                 onClick={handleSwitchToKiosk}
                 className="bubble-btn-soft flex items-center justify-center gap-2 px-5 text-base disabled:opacity-60"
               >
-                {view === "switching" ? (
-                  <Loader2 size={20} className="animate-spin" />
-                ) : (
-                  <Store size={20} />
-                )}
+                <Store size={20} />
                 {th.payAtKiosk}
               </button>
             </div>
@@ -456,12 +437,15 @@ function SlotCard({ slot, onClick }: { slot: ApiSlot; onClick: () => void }) {
 
 function PromptPayPaymentState({
   session,
+  checkoutResult,
   connectionError,
 }: {
   session: MobileSessionResponse;
+  checkoutResult: CheckoutResult | null;
   connectionError?: string | null;
 }) {
   const promptPayImage =
+    checkoutResult?.promptpay?.image_url_png ?? checkoutResult?.promptpay?.image_url_svg ??
     session.payment?.promptpay?.image_url_png ?? session.payment?.promptpay?.image_url_svg;
 
   return (
@@ -491,7 +475,7 @@ function PromptPayPaymentState({
       <p className="mt-2 text-xs font-bold text-foreground/50">
         {th.transaction(
           session.transaction_id,
-          session.payment?.status ?? session.transaction.payment_status,
+          checkoutResult?.payment_status ?? session.transaction?.payment_status ?? "PENDING",
         )}
       </p>
       {connectionError && (

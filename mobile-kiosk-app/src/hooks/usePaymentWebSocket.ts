@@ -68,6 +68,12 @@ export function usePaymentWebSocket(
         return;
       }
 
+      if (message.type === "CART_UPDATED" && isTargetTransaction) {
+        setPaymentStatus("CART_UPDATED");
+        setConnectionError(null);
+        return;
+      }
+
       if (message.type === "KIOSK_SWITCH_CANCELLED" && isTargetTransaction) {
         setPaymentStatus("CANCELLED");
         setConnectionError(null);
