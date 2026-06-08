@@ -39,7 +39,7 @@ export function HomePage() {
     if (globalWs.paymentStatus === "SWITCH_TO_KIOSK" && globalWs.lastMessage) {
       const msg = globalWs.lastMessage;
       if (msg.slot_number && msg.transaction_id) {
-        const product = products.find((p) => p.slotNumber === msg.slot_number || p.id === msg.slot_number);
+        const product = products.find((p) => p.slotNumber === msg.slot_number);
         if (product) {
           const fakeCheckout: CheckoutResult = {
             transaction_id: msg.transaction_id,
@@ -66,6 +66,10 @@ export function HomePage() {
       if (pay.state !== "success" && pay.state !== "complete") {
         setMobileOpen(false);
         pay.simulatePaid();
+      }
+    } else if (globalWs.paymentStatus === "CANCELLED") {
+      if (pay.product && pay.state === "waiting") {
+        pay.cancel();
       }
     }
   }, [globalWs.paymentStatus, globalWs.lastMessage, products, pay]);

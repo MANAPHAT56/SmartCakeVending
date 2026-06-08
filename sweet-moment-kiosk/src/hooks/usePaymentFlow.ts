@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Product } from "@/data/products";
 import type { PayState } from "@/components/QrPaymentModal";
-import { createCheckout } from "@/lib/api/client";
+import { createCheckout, cancelSessionKioskSwitch } from "@/lib/api/client";
 import type { CheckoutResult } from "@/types/kiosk";
 import { usePaymentWebSocket } from "./usePaymentWebSocket";
 import { th } from "@/i18n/th";
@@ -21,11 +21,14 @@ export function usePaymentFlow(machineUuid: string | null) {
 
   const cancel = useCallback(() => {
     requestRef.current += 1;
+    if (checkout?.session_id) {
+      cancelSessionKioskSwitch(checkout.session_id).catch(() => {});
+    }
     setProduct(null);
     setCheckout(null);
     setState("waiting");
     setError(null);
-  }, []);
+  }, [checkout]);
 
   const start = useCallback(async (p: Product) => {
     const slotNumber = p.slotNumber ?? p.id;

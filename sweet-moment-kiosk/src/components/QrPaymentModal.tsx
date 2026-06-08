@@ -80,8 +80,12 @@ export function QrPaymentModal({
             transition={{ type: "spring", stiffness: 220, damping: 22 }}
             className="relative grid h-full max-h-[900px] w-full max-w-[1180px] grid-cols-[0.9fr_1.1fr] overflow-hidden rounded-[2rem] bg-card shadow-[var(--shadow-glow)]"
           >
+            {/* ปุ่มกากบาทที่เพิ่ม onCancel เข้าไปร่วมกับ onClose */}
             <button
-              onClick={onClose}
+              onClick={() => {
+                onCancel();
+                onClose();
+              }}
               aria-label={th.closePayment}
               className="absolute right-5 top-5 z-20 flex h-14 w-14 items-center justify-center rounded-full bg-card text-foreground shadow-[var(--shadow-card)] transition hover:bg-secondary active:scale-95"
             >

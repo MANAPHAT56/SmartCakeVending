@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { motion } from "framer-motion";
 import {
   CheckCircle2,
@@ -44,6 +44,7 @@ type ViewState =
 
 function MobileEntryPage() {
   const { secret } = Route.useParams();
+  const navigate = useNavigate();
   const [session, setSession] = useState<MobileSessionResponse | null>(null);
   const [selectedSlot, setSelectedSlot] = useState<ApiSlot | null>(null);
   const [view, setView] = useState<ViewState>("loading");
@@ -63,7 +64,7 @@ function MobileEntryPage() {
   );
 
   const load = useCallback(async () => {
-    setView("loading");
+    setView((prev) => (prev === "catalog" || prev === "expired" ? "loading" : prev));
     setError(null);
 
     try {
@@ -74,8 +75,8 @@ function MobileEntryPage() {
         null;
 
       setSession(result);
-      setSelectedSlot(transactionSlot);
-      setView("catalog");
+      setSelectedSlot((prev) => prev ?? transactionSlot);
+      setView((prev) => (prev === "loading" ? "catalog" : prev));
     } catch (err) {
       const apiError = err as Error & { status?: number; code?: string };
       if (apiError.status === 410 || apiError.code === "MOBILE_SESSION_EXPIRED") {
@@ -92,16 +93,23 @@ function MobileEntryPage() {
   }, [load]);
 
   useEffect(() => {
-    if (paymentStatus === "SUCCEEDED" && view !== "success") {
-      setView("success");
+    if (paymentStatus === "SUCCEEDED") {
+      setView((prev) => (prev !== "success" ? "success" : prev));
     } else if (paymentStatus === "FAILED" || paymentStatus === "CANCELLED") {
-      setError(th.paymentNotCompleted);
-      setView("checkout");
+      setView((prev) => {
+        if (prev === "switching" || prev === "paying" || prev === "checkout") {
+          // If we are currently showing a payment or switching, show error and reset to checkout
+          setError(th.paymentNotCompleted);
+          return "checkout";
+        }
+        // If we already navigated away (e.g. to catalog), do nothing
+        return prev;
+      });
     } else if (paymentStatus === "INVALIDATED") {
       setError("ขออภัย สินค้าในตู้อาจมีการเปลี่ยนแปลง กรุณาสแกน QR ใหม่ที่หน้าตู้");
       setView("expired");
     }
-  }, [paymentStatus, view]);
+  }, [paymentStatus]);
 
   useEffect(() => {
     if (view !== "success") return;
@@ -121,6 +129,33 @@ function MobileEntryPage() {
       window.clearTimeout(reset);
     };
   }, [view]);
+
+  useEffect(() => {
+    // When the component unmounts (e.g. browser back button) or window closes, 
+    // if we were in "switching" state, we should tell the backend to cancel the switch to kiosk.
+    // We also use beforeunload for tab closing.
+    const currentSessionId = session?.session_id;
+    const isSwitching = view === "switching";
+
+    const handleUnload = () => {
+      if (currentSessionId && isSwitching) {
+        navigator.sendBeacon(`/api/mobile/sessions/${encodeURIComponent(currentSessionId)}/cancel-switch-to-kiosk`);
+      }
+    };
+
+    window.addEventListener("beforeunload", handleUnload);
+
+    return () => {
+      window.removeEventListener("beforeunload", handleUnload);
+      if (currentSessionId && isSwitching) {
+        // Send a fire-and-forget cancellation on unmount
+        fetch(`/api/mobile/sessions/${encodeURIComponent(currentSessionId)}/cancel-switch-to-kiosk`, {
+          method: "POST",
+          keepalive: true,
+        }).catch(() => {});
+      }
+    };
+  }, [session, view]);
 
   function handleBack() {
     if (view === "checkout" || view === "switching" || view === "paying") {
@@ -159,11 +194,8 @@ function MobileEntryPage() {
       }
 
       if (newSecret) {
-        window.history.replaceState(null, "", `/mobile-entry/${newSecret}`);
-        const newSession = await fetchMobileSessionBySecret(newSecret);
-        setSession(newSession);
-        // Do not return here, we can stay in "switching" or let the websocket take over.
-        // Actually, if we switch to kiosk, it waits for the kiosk to scan it.
+        navigate({ to: "/mobile-entry/$secret", params: { secret: newSecret }, replace: true });
+        // The router will trigger `load()` which will fetch the new session seamlessly.
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : th.switchToKioskFailed);
@@ -186,9 +218,7 @@ function MobileEntryPage() {
       try {
         const result = await createMobileCheckout(session.machine.machine_uuid, selectedSlot.slot_number);
         if (result.mobile_session?.secret) {
-          window.history.replaceState(null, "", `/mobile-entry/${result.mobile_session.secret}`);
-          const newSession = await fetchMobileSessionBySecret(result.mobile_session.secret);
-          setSession(newSession);
+          navigate({ to: "/mobile-entry/$secret", params: { secret: result.mobile_session.secret }, replace: true });
           setView("paying");
           return;
         }
