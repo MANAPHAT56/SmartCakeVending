@@ -117,8 +117,8 @@ function MobileEntryPage() {
         }
         return prev;
       });
-    } else if (paymentStatus === "INVALIDATED" || paymentStatus === "CART_UPDATED") {
-      // CART_UPDATED from kiosk means user interacted with screen while mobile had it open
+    } else if (paymentStatus === "INVALIDATED") {
+      // INVALIDATED from backend or kiosk means the session is no longer valid
       setError("ขออภัย สินค้าในตู้อาจมีการเปลี่ยนแปลง กรุณาสแกน QR ใหม่ที่หน้าตู้");
       setView("expired");
     }

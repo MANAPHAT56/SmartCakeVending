@@ -5,6 +5,7 @@ import { notifyCustomEventDual } from '../services/paymentEventService.js';
 import { getTransactionStatus } from '../services/transactionService.js';
 import { getMachineSlotsWithProducts } from '../services/slotService.js';
 import { updateTransactionState } from '../services/redisStateService.js';
+import { prisma } from '../lib/prisma.js';
 import {
   buildMobileSessionDetails,
   createMobileSession as createSessionRecord,
@@ -136,10 +137,17 @@ export async function switchSessionToKiosk(req, res, next) {
       paymentChannel: 'kiosk',
     });
 
+    const tx = await prisma.transaction.findUnique({
+      where: { id: session.transactionId },
+      select: { slotNumber: true, amount: true }
+    });
+
     await notifyCustomEventDual(session.kioskId, session.transactionId, {
       type: 'SHOW_KIOSK_QR',
       session_id: session.id,
       transaction_id: session.transactionId,
+      slot_number: tx.slotNumber,
+      amount: Number(tx.amount),
       at: new Date().toISOString(),
     });
 
@@ -162,9 +170,16 @@ export async function switchToKiosk(req, res, next) {
       paymentChannel: 'kiosk',
     });
 
+    const tx = await prisma.transaction.findUnique({
+      where: { id: transactionId },
+      select: { slotNumber: true, amount: true }
+    });
+
     await notifyCustomEventDual(null, transactionId, {
       type: 'SHOW_KIOSK_QR',
       transaction_id: transactionId,
+      slot_number: tx?.slotNumber,
+      amount: tx ? Number(tx.amount) : undefined,
       at: new Date().toISOString(),
     });
 

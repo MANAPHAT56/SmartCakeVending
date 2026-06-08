@@ -2,6 +2,7 @@ import * as checkoutService from '../services/checkoutService.js';
 import { success } from '../utils/apiResponse.js';
 import { updateTransactionState } from '../services/redisStateService.js';
 import { notifyCustomEventDual } from '../services/paymentEventService.js';
+import { prisma } from '../lib/prisma.js';
 
 export async function getCurrentCheckout(req, res, next) {
   try {
@@ -31,10 +32,17 @@ export async function selectPaymentChannel(req, res, next) {
     });
 
     if (channel === 'kiosk') {
+      const tx = await prisma.transaction.findUnique({
+        where: { id: transactionId },
+        select: { slotNumber: true, amount: true }
+      });
+
       await notifyCustomEventDual(session.kioskId, transactionId, {
         type: 'SHOW_KIOSK_QR',
         transaction_id: transactionId,
         session_id: session.id,
+        slot_number: tx.slotNumber,
+        amount: Number(tx.amount),
         at: new Date().toISOString(),
       });
     }
