@@ -32,7 +32,11 @@ export function MobileOrderModal({
   const handledStatusRef = useRef<string | null>(null);
   const hasRequestedRef = useRef<boolean>(false);
   const transactionId = checkout?.transaction_id;
-  const { paymentStatus, connectionError } = usePaymentWebSocket(transactionId, Boolean(open && transactionId));
+  const { paymentStatus, connectionError } = usePaymentWebSocket(
+    machineUuid,
+    transactionId,
+    Boolean(open && machineUuid)
+  );
 
   useEffect(() => {
     if (!open) {

@@ -12,6 +12,8 @@ import { usePaymentFlow } from "@/hooks/usePaymentFlow";
 import { getKioskSecret, getMachineId } from "@/lib/device";
 import { slotsToKioskProducts } from "@/lib/slots";
 import { kioskLogin } from "@/lib/api/client";
+import { usePaymentWebSocket } from "@/hooks/usePaymentWebSocket";
+import type { CheckoutResult } from "@/types/kiosk";
 import { th } from "@/i18n/th";
 
 const envMachineUuid = import.meta.env.VITE_MACHINE_UUID?.trim() || null;
@@ -27,11 +29,47 @@ export function HomePage() {
   const activeMachineUuid = authState === "ready" ? machineUuid : null;
   const slots = useMachineSlots(activeMachineUuid);
   const pay = usePaymentFlow(activeMachineUuid);
-
+  const globalWs = usePaymentWebSocket(activeMachineUuid, null, Boolean(activeMachineUuid));
   const products = useMemo<Product[]>(() => {
     if (!slots.data?.slots.length) return fallbackProducts;
     return slotsToKioskProducts(slots.data.slots);
   }, [slots.data]);
+
+  useEffect(() => {
+    if (globalWs.paymentStatus === "SWITCH_TO_KIOSK" && globalWs.lastMessage) {
+      const msg = globalWs.lastMessage;
+      if (msg.slot_number && msg.transaction_id) {
+        const product = products.find((p) => p.slotNumber === msg.slot_number || p.id === msg.slot_number);
+        if (product) {
+          const fakeCheckout: CheckoutResult = {
+            transaction_id: msg.transaction_id,
+            amount: msg.amount || product.price,
+            session_id: msg.session_id,
+            currency: "THB",
+            payment_status: "pending",
+            promptpay: msg.promptpay || null,
+            payment_intent_id: msg.payment_intent_id || undefined,
+            product: {
+              id: product.id,
+              name: product.name,
+              price: product.price,
+              image_url: product.imageUrl,
+            },
+          };
+          
+          setMobileOpen(false);
+          pay.startFromCheckout(product, fakeCheckout);
+        }
+      }
+    } else if (globalWs.paymentStatus === "SUCCEEDED") {
+      // If payment succeeds globally (e.g. from mobile app), and we're not already success
+      if (pay.state !== "success" && pay.state !== "complete") {
+        setMobileOpen(false);
+        pay.simulatePaid();
+      }
+    }
+  }, [globalWs.paymentStatus, globalWs.lastMessage, products, pay]);
+
 
   const mobileProduct = products.find((p) => p.available) ?? null;
 

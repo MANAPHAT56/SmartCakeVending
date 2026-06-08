@@ -14,8 +14,9 @@ export function usePaymentFlow(machineUuid: string | null) {
   const [error, setError] = useState<string | null>(null);
   const requestRef = useRef(0);
   const { paymentStatus, connectionError } = usePaymentWebSocket(
+    machineUuid,
     checkout?.transaction_id,
-    Boolean(checkout?.transaction_id && product && state === "waiting"),
+    Boolean(machineUuid && product && state === "waiting"),
   );
 
   const cancel = useCallback(() => {

@@ -1,8 +1,9 @@
 import { WebSocketServer } from 'ws';
 import { getTransactionStatus } from '../services/transactionService.js';
+import { resolveMachineRef } from '../utils/resolveMachine.js';
 import {
   buildPaymentUpdatedPayload,
-  subscribeToTransaction,
+  subscribeToRoom,
   unsubscribeSocket,
 } from '../services/paymentEventService.js';
 import { logApplication } from '../services/loggingService.js';
@@ -27,39 +28,71 @@ export function attachPaymentWebSocket(httpServer) {
         return;
       }
 
-      const transactionId = Number.parseInt(data.transaction_id, 10);
-      if (!Number.isInteger(transactionId) || transactionId < 1) {
-        ws.send(JSON.stringify({ type: 'error', message: 'transaction_id is required' }));
+      if (data.transaction_id) {
+        const transactionId = Number.parseInt(data.transaction_id, 10);
+        if (!Number.isInteger(transactionId) || transactionId < 1) {
+          ws.send(JSON.stringify({ type: 'error', message: 'transaction_id is invalid' }));
+          return;
+        }
+
+        subscribeToRoom(`transaction:${transactionId}`, ws);
+
+        try {
+          const current = await getTransactionStatus(transactionId);
+          ws.send(
+            JSON.stringify(
+              buildPaymentUpdatedPayload({
+                transaction_id: current.transaction_id,
+                payment_status: current.payment_status,
+                machine_id: current.machine_id,
+                slot_number: current.slot_number,
+              }),
+            ),
+          );
+        } catch (err) {
+          ws.send(
+            JSON.stringify({
+              type: 'error',
+              message: err.message ?? 'Failed to load transaction',
+              code: err.code ?? 'TRANSACTION_ERROR',
+            }),
+          );
+        }
+
+        logApplication('info', 'payments.ws.subscribed', 'Client subscribed to transaction updates', {
+          transaction_id: transactionId,
+        });
+      } else if (data.machine_id || data.machine_uuid) {
+        let machineId;
+        if (data.machine_uuid) {
+          try {
+            const resolved = await resolveMachineRef(data.machine_uuid);
+            machineId = resolved.id;
+          } catch (err) {
+            ws.send(JSON.stringify({ type: 'error', message: 'invalid machine_uuid' }));
+            return;
+          }
+        } else {
+          machineId = Number.parseInt(data.machine_id, 10);
+        }
+
+        if (!Number.isInteger(machineId) || machineId < 1) {
+          ws.send(JSON.stringify({ type: 'error', message: 'machine_id is invalid' }));
+          return;
+        }
+
+        subscribeToRoom(`machine:${machineId}`, ws);
+        
+        // We do not send initial transaction status for machine subscription here
+        // as the machine can have multiple transactions or none.
+
+        logApplication('info', 'payments.ws.subscribed', 'Client subscribed to machine updates', {
+          machine_id: machineId,
+        });
+      } else {
+        ws.send(JSON.stringify({ type: 'error', message: 'transaction_id or machine_id is required' }));
         return;
       }
-
-      subscribeToTransaction(transactionId, ws);
-
-      try {
-        const current = await getTransactionStatus(transactionId);
-        ws.send(
-          JSON.stringify(
-            buildPaymentUpdatedPayload({
-              transaction_id: current.transaction_id,
-              payment_status: current.payment_status,
-              machine_id: current.machine_id,
-              slot_number: current.slot_number,
-            }),
-          ),
-        );
-      } catch (err) {
-        ws.send(
-          JSON.stringify({
-            type: 'error',
-            message: err.message ?? 'Failed to load transaction',
-            code: err.code ?? 'TRANSACTION_ERROR',
-          }),
-        );
-      }
-
-      logApplication('info', 'payments.ws.subscribed', 'Client subscribed to payment updates', {
-        transaction_id: transactionId,
-      });
     });
 
     ws.on('close', () => {

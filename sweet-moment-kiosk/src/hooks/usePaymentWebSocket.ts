@@ -4,13 +4,18 @@ import { th } from "@/i18n/th";
 
 const TERMINAL_STATUSES = new Set(["SUCCEEDED", "FAILED", "CANCELLED"]);
 
-export function usePaymentWebSocket(transactionId: number | null | undefined, enabled: boolean) {
+export function usePaymentWebSocket(
+  machineUuid: string | null | undefined,
+  transactionId: number | null | undefined,
+  enabled: boolean
+) {
   const [paymentStatus, setPaymentStatus] = useState<string | null>(null);
   const [connectionError, setConnectionError] = useState<string | null>(null);
+  const [lastMessage, setLastMessage] = useState<any | null>(null);
   const wsRef = useRef<WebSocket | null>(null);
 
   useEffect(() => {
-    if (!enabled || !transactionId) {
+    if (!enabled || !machineUuid) {
       setPaymentStatus(null);
       setConnectionError(null);
       return undefined;
@@ -26,7 +31,7 @@ export function usePaymentWebSocket(transactionId: number | null | undefined, en
       ws.send(
         JSON.stringify({
           action: "subscribe",
-          transaction_id: transactionId,
+          machine_uuid: machineUuid,
         }),
       );
     };
@@ -47,34 +52,45 @@ export function usePaymentWebSocket(transactionId: number | null | undefined, en
         return;
       }
 
+      setLastMessage(message);
+
       if (message.type === "error") {
         setConnectionError(message.message ?? th.wsError);
         return;
       }
 
+      // If we are tracking a specific transaction, we should filter events for it,
+      // EXCEPT when we don't have a transactionId yet (e.g., listening for external mobile payments).
+      const isTargetTransaction = !transactionId || message.transaction_id === transactionId;
+
+      if (!isTargetTransaction) {
+         // Optionally handle cross-transaction logic, but for now ignore if it doesn't match our active local transaction
+         // Actually, if it's a success, we might want to know even if it's not ours!
+      }
+
       if (
         (message.type === "mobile.switch_to_kiosk" ||
           message.type === "CHECKOUT_TRANSFERRED_TO_KIOSK") &&
-        message.transaction_id === transactionId
+        isTargetTransaction
       ) {
         setPaymentStatus("SWITCH_TO_KIOSK");
         setConnectionError(null);
         return;
       }
 
-      if (message.type === "KIOSK_SWITCH_CANCELLED" && message.transaction_id === transactionId) {
+      if (message.type === "KIOSK_SWITCH_CANCELLED" && isTargetTransaction) {
         setPaymentStatus("CANCELLED");
         setConnectionError(null);
         return;
       }
 
-      if (message.type === "MOBILE_PAYMENT_SUCCESS" && message.transaction_id === transactionId) {
+      if (message.type === "MOBILE_PAYMENT_SUCCESS" && isTargetTransaction) {
         setPaymentStatus("SUCCEEDED");
         setConnectionError(null);
         return;
       }
 
-      if (message.type === "payment.updated" && message.transaction_id === transactionId) {
+      if (message.type === "payment.updated" && isTargetTransaction) {
         setPaymentStatus(message.payment_status ?? null);
         setConnectionError(null);
 
@@ -103,5 +119,5 @@ export function usePaymentWebSocket(transactionId: number | null | undefined, en
     };
   }, [transactionId, enabled]);
 
-  return { paymentStatus, connectionError };
+  return { paymentStatus, connectionError, lastMessage };
 }

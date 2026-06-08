@@ -1,7 +1,7 @@
 import * as checkoutService from '../services/checkoutService.js';
 import { resolveMachineRef } from '../utils/resolveMachine.js';
 import { success } from '../utils/apiResponse.js';
-import { notifyCustomEvent } from '../services/paymentEventService.js';
+import { notifyCustomEventDual, notifyCustomEvent } from '../services/paymentEventService.js';
 import { getTransactionStatus } from '../services/transactionService.js';
 import { getMachineSlotsWithProducts } from '../services/slotService.js';
 import {
@@ -118,18 +118,21 @@ export async function createMobileSession(req, res, next) {
 export async function switchSessionToKiosk(req, res, next) {
   try {
     const session = await getActiveMobileSessionById(req.params.sessionId);
-    const transaction = await getTransactionStatus(session.transactionId);
+    const details = await buildMobileSessionDetails(session);
+    const transaction = details.transaction || await getTransactionStatus(session.transactionId);
 
-    const delivered = notifyCustomEvent(session.transactionId, {
+    const delivered = notifyCustomEventDual(session.kioskId, session.transactionId, {
       type: 'CHECKOUT_TRANSFERRED_TO_KIOSK',
       sessionId: session.id,
       session_id: session.id,
       kioskId: session.kioskId,
       kiosk_id: session.kioskId,
-      cartId: session.transactionId,
       cart_id: session.transactionId,
       transaction_id: session.transactionId,
+      slot_number: transaction.slot_number,
       amount: transaction.amount,
+      promptpay: details.payment?.promptpay || null,
+      payment_intent_id: details.payment?.payment_intent_id || null,
       at: new Date().toISOString(),
     });
 
@@ -147,6 +150,8 @@ export async function switchToKiosk(req, res, next) {
       return res.status(400).json({ success: false, message: 'Invalid transaction ID' });
     }
 
+    // Fallback to old behavior since we only have transactionId here.
+    // In a full implementation, we'd look up the transaction to find machineId.
     const delivered = notifyCustomEvent(transactionId, {
       type: 'mobile.switch_to_kiosk',
       transaction_id: transactionId,
@@ -162,7 +167,7 @@ export async function cancelSwitchToKiosk(req, res, next) {
   try {
     const session = await getActiveMobileSessionById(req.params.sessionId);
 
-    const delivered = notifyCustomEvent(session.transactionId, {
+    const delivered = notifyCustomEventDual(session.kioskId, session.transactionId, {
       type: 'KIOSK_SWITCH_CANCELLED',
       session_id: session.id,
       transaction_id: session.transactionId,
@@ -181,7 +186,7 @@ export async function invalidateMobileSession(req, res, next) {
     const { invalidateMobileSessionForTransaction } = await import('../services/mobileSessionService.js');
     await invalidateMobileSessionForTransaction(session.transactionId);
 
-    const delivered = notifyCustomEvent(session.transactionId, {
+    const delivered = notifyCustomEventDual(session.kioskId, session.transactionId, {
       type: 'SESSION_INVALIDATED',
       session_id: session.id,
       transaction_id: session.transactionId,

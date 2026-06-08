@@ -14,7 +14,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { MobileShell } from "@/components/MobileShell";
 import { ProductDetailModal } from "@/components/ProductDetailModal";
 import { StatusBlock } from "@/components/StatusBlock";
-import { fetchMobileSessionBySecret, switchSessionToKiosk, cancelSessionKioskSwitch } from "@/lib/api";
+import { fetchMobileSessionBySecret, switchSessionToKiosk, cancelSessionKioskSwitch, createMobileCheckout } from "@/lib/api";
 import { usePaymentWebSocket } from "@/hooks/usePaymentWebSocket";
 import { th } from "@/i18n/th";
 import type { ApiSlot, MobileSessionResponse } from "@/types/api";
@@ -52,6 +52,7 @@ function MobileEntryPage() {
 
   const transactionId = session?.transaction_id;
   const { paymentStatus, connectionError } = usePaymentWebSocket(
+    session?.machine?.machine_uuid,
     transactionId,
     Boolean(session && view !== "expired" && view !== "success"),
   );
@@ -135,14 +136,34 @@ function MobileEntryPage() {
   }
 
   async function handleSwitchToKiosk() {
-    if (!session) return;
+    if (!session || !selectedSlot) return;
     setView("switching");
     setError(null);
 
     try {
-      const response = await switchSessionToKiosk(session.session_id);
+      const isOriginalSlot = selectedSlot.slot_number === session.transaction.slot_number;
+      let targetSessionId = session.session_id;
+      let newSecret = null;
+
+      if (!isOriginalSlot) {
+        const result = await createMobileCheckout(session.machine.machine_uuid, selectedSlot.slot_number);
+        if (result.mobile_session?.session_id) {
+          targetSessionId = result.mobile_session.session_id;
+          newSecret = result.mobile_session.secret;
+        }
+      }
+
+      const response = await switchSessionToKiosk(targetSessionId);
       if (!response.delivered) {
         throw new Error(th.paymentNotCompleted || "ตู้ไม่พร้อมรับคำสั่งซื้อ กรุณาสแกน QR ใหม่ที่หน้าตู้");
+      }
+
+      if (newSecret) {
+        window.history.replaceState(null, "", `/mobile-entry/${newSecret}`);
+        const newSession = await fetchMobileSessionBySecret(newSecret);
+        setSession(newSession);
+        // Do not return here, we can stay in "switching" or let the websocket take over.
+        // Actually, if we switch to kiosk, it waits for the kiosk to scan it.
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : th.switchToKioskFailed);
@@ -154,9 +175,29 @@ function MobileEntryPage() {
     }
   }
 
-  function handlePayOnline() {
-    if (!session) return;
+  async function handlePayOnline() {
+    if (!session || !selectedSlot) return;
     setError(null);
+
+    const isOriginalSlot = selectedSlot.slot_number === session.transaction.slot_number;
+
+    if (!isOriginalSlot) {
+      setView("switching"); // showing a small spinner in the button
+      try {
+        const result = await createMobileCheckout(session.machine.machine_uuid, selectedSlot.slot_number);
+        if (result.mobile_session?.secret) {
+          window.history.replaceState(null, "", `/mobile-entry/${result.mobile_session.secret}`);
+          const newSession = await fetchMobileSessionBySecret(result.mobile_session.secret);
+          setSession(newSession);
+          setView("paying");
+          return;
+        }
+      } catch (err) {
+        setError(err instanceof Error ? err.message : "ไม่สามารถสร้างคำสั่งซื้อใหม่ได้");
+        setView("checkout");
+        return;
+      }
+    }
 
     if (!session.payment?.promptpay?.image_url_png && !session.payment?.promptpay?.image_url_svg) {
       setError(th.promptPayUnavailable);
@@ -183,7 +224,8 @@ function MobileEntryPage() {
   }
 
   const selectedProduct = selectedSlot?.product;
-  const amount = session.transaction.amount ?? selectedProduct?.price ?? 0;
+  const isOriginalSlot = selectedSlot?.slot_number === session.transaction.slot_number;
+  const amount = isOriginalSlot ? (session.transaction.amount ?? selectedProduct?.price ?? 0) : (selectedProduct?.price ?? 0);
 
   const shellPage =
     view === "catalog"

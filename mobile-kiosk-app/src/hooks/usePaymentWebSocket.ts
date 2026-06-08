@@ -4,13 +4,17 @@ import { th } from "@/i18n/th";
 
 const TERMINAL_STATUSES = new Set(["SUCCEEDED", "FAILED", "CANCELLED"]);
 
-export function usePaymentWebSocket(transactionId: number | null | undefined, enabled: boolean) {
+export function usePaymentWebSocket(
+  machineUuid: string | null | undefined,
+  transactionId: number | null | undefined,
+  enabled: boolean
+) {
   const [paymentStatus, setPaymentStatus] = useState<string | null>(null);
   const [connectionError, setConnectionError] = useState<string | null>(null);
   const wsRef = useRef<WebSocket | null>(null);
 
   useEffect(() => {
-    if (!enabled || !transactionId) {
+    if (!enabled || !machineUuid) {
       setPaymentStatus(null);
       setConnectionError(null);
       return undefined;
@@ -26,7 +30,7 @@ export function usePaymentWebSocket(transactionId: number | null | undefined, en
       ws.send(
         JSON.stringify({
           action: "subscribe",
-          transaction_id: transactionId,
+          machine_uuid: machineUuid,
         }),
       );
     };
@@ -52,7 +56,13 @@ export function usePaymentWebSocket(transactionId: number | null | undefined, en
         return;
       }
 
-      if (message.type === "SESSION_INVALIDATED" && message.transaction_id === transactionId) {
+      const isTargetTransaction = !transactionId || message.transaction_id === transactionId;
+
+      if (!isTargetTransaction) {
+        return;
+      }
+
+      if (message.type === "SESSION_INVALIDATED" && isTargetTransaction) {
         setPaymentStatus("INVALIDATED");
         setConnectionError(null);
         return;
@@ -62,7 +72,7 @@ export function usePaymentWebSocket(transactionId: number | null | undefined, en
         (message.type === "payment.updated" ||
           message.type === "MOBILE_PAYMENT_SUCCESS" ||
           message.type === "CHECKOUT_TRANSFERRED_TO_KIOSK") &&
-        message.transaction_id === transactionId
+        isTargetTransaction
       ) {
         setPaymentStatus(
           message.type === "CHECKOUT_TRANSFERRED_TO_KIOSK"
