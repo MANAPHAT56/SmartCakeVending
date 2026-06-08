@@ -12,7 +12,17 @@ export type ApiSlot = {
   stock_quantity: number;
   product: ApiProduct | null;
 };
-
+export type MachineSlotsResponse = {
+  machine: {
+    machine_uuid: string;
+    name: string;
+    location: string;
+    status: string;
+    is_online: boolean;
+    registration_status?: "REGISTERED" | "UNREGISTERED";
+  };
+  slots: ApiSlot[];
+};
 export type MobileTransaction = {
   transaction_id: number;
   machine_uuid: string | null;

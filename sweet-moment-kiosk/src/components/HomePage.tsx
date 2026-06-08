@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { XCircle } from "lucide-react";
 import { HeroBanner } from "./HeroBanner";
 import { FloatingDecorations } from "./FloatingDecorations";
 import { ProductGrid } from "./ProductGrid";
@@ -35,6 +36,11 @@ export function HomePage() {
     return slotsToKioskProducts(slots.data.slots);
   }, [slots.data]);
 
+  // Derived: show blocking modal when machine is not ACTIVE or not online
+  const isMachineUnavailable =
+    slots.data != null &&
+    (slots.data.machine.status !== "ACTIVE" || !slots.data.machine.is_online);
+
   useEffect(() => {
     if (globalWs.paymentStatus === "SWITCH_TO_KIOSK" && globalWs.lastMessage) {
       const msg = globalWs.lastMessage;
@@ -56,13 +62,12 @@ export function HomePage() {
               image_url: product.imageUrl,
             },
           };
-          
+
           setMobileOpen(false);
           pay.startFromCheckout(product, fakeCheckout);
         }
       }
     } else if (globalWs.paymentStatus === "SUCCEEDED") {
-      // If payment succeeds globally (e.g. from mobile app), and we're not already success
       if (pay.state !== "success" && pay.state !== "complete") {
         setMobileOpen(false);
         pay.simulatePaid();
@@ -73,7 +78,6 @@ export function HomePage() {
       }
     }
   }, [globalWs.paymentStatus, globalWs.lastMessage, products, pay]);
-
 
   const mobileProduct = products.find((p) => p.available) ?? null;
 
@@ -178,6 +182,29 @@ export function HomePage() {
         onCancel={pay.cancel}
         onRefresh={pay.refresh}
       />
+
+      {/* ── Machine unavailable blocking overlay ── */}
+      {isMachineUnavailable && (
+        <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/70 backdrop-blur-md">
+          <div className="mx-8 w-full max-w-lg rounded-3xl border-2 border-secondary bg-card px-12 py-14 text-center shadow-card">
+            <div className="mx-auto grid size-28 place-items-center rounded-full bg-destructive/10 text-destructive">
+              <XCircle size={64} strokeWidth={1.5} />
+            </div>
+            <h2 className="mt-8 font-display text-4xl font-bold text-foreground">
+              ขออภัย
+            </h2>
+            <p className="mt-4 text-xl font-semibold text-foreground/70 leading-relaxed">
+              ขณะนี้ตู้อยู่ในสถานะ
+              <br />
+              ไม่พร้อมให้บริการ
+            </p>
+            <div className="mt-6 h-px bg-secondary" />
+            <p className="mt-6 text-base font-medium text-foreground/40">
+              กรุณารอสักครู่ ระบบกำลังตรวจสอบ...
+            </p>
+          </div>
+        </div>
+      )}
     </main>
   );
 }

@@ -14,8 +14,10 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { MobileShell } from "@/components/MobileShell";
 import { ProductDetailModal } from "@/components/ProductDetailModal";
 import { StatusBlock } from "@/components/StatusBlock";
+import { CakeImage } from "@/components/CakeImage";
 import { fetchMobileSessionBySecret, switchSessionToKiosk, cancelSessionKioskSwitch, createMobileCheckout } from "@/lib/api";
 import { usePaymentWebSocket } from "@/hooks/usePaymentWebSocket";
+import { useMachineSlots } from "@/hooks/useMachineSlots";
 import { th } from "@/i18n/th";
 import type { ApiSlot, MobileSessionResponse } from "@/types/api";
 
@@ -50,6 +52,12 @@ function MobileEntryPage() {
   const [view, setView] = useState<ViewState>("loading");
   const [error, setError] = useState<string | null>(null);
   const [successSeconds, setSuccessSeconds] = useState(10);
+
+  const machineUuid = session?.machine?.machine_uuid ?? null;
+  const slots = useMachineSlots(machineUuid);
+  const isMachineUnavailable =
+    slots.data != null &&
+    (slots.data.machine.status !== "ACTIVE" || !slots.data.machine.is_online);
 
   const transactionId = session?.transaction_id;
   const { paymentStatus, connectionError } = usePaymentWebSocket(
@@ -98,11 +106,9 @@ function MobileEntryPage() {
     } else if (paymentStatus === "FAILED" || paymentStatus === "CANCELLED") {
       setView((prev) => {
         if (prev === "switching" || prev === "paying" || prev === "checkout") {
-          // If we are currently showing a payment or switching, show error and reset to checkout
           setError(th.paymentNotCompleted);
           return "checkout";
         }
-        // If we already navigated away (e.g. to catalog), do nothing
         return prev;
       });
     } else if (paymentStatus === "INVALIDATED") {
@@ -131,9 +137,6 @@ function MobileEntryPage() {
   }, [view]);
 
   useEffect(() => {
-    // When the component unmounts (e.g. browser back button) or window closes, 
-    // if we were in "switching" state, we should tell the backend to cancel the switch to kiosk.
-    // We also use beforeunload for tab closing.
     const currentSessionId = session?.session_id;
     const isSwitching = view === "switching";
 
@@ -148,7 +151,6 @@ function MobileEntryPage() {
     return () => {
       window.removeEventListener("beforeunload", handleUnload);
       if (currentSessionId && isSwitching) {
-        // Send a fire-and-forget cancellation on unmount
         fetch(`/api/mobile/sessions/${encodeURIComponent(currentSessionId)}/cancel-switch-to-kiosk`, {
           method: "POST",
           keepalive: true,
@@ -195,7 +197,6 @@ function MobileEntryPage() {
 
       if (newSecret) {
         navigate({ to: "/mobile-entry/$secret", params: { secret: newSecret }, replace: true });
-        // The router will trigger `load()` which will fetch the new session seamlessly.
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : th.switchToKioskFailed);
@@ -214,7 +215,7 @@ function MobileEntryPage() {
     const isOriginalSlot = selectedSlot.slot_number === session.transaction.slot_number;
 
     if (!isOriginalSlot) {
-      setView("switching"); // showing a small spinner in the button
+      setView("switching");
       try {
         const result = await createMobileCheckout(session.machine.machine_uuid, selectedSlot.slot_number);
         if (result.mobile_session?.secret) {
@@ -363,14 +364,36 @@ function MobileEntryPage() {
         onClose={() => setView("catalog")}
         onBuy={() => setView("checkout")}
       />
+
+      {/* ── Machine unavailable blocking overlay ── */}
+      {isMachineUnavailable && (
+        <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/70 backdrop-blur-md">
+          <div className="mx-8 w-full max-w-sm rounded-3xl border-2 border-secondary bg-card px-8 py-12 text-center shadow-card">
+            <div className="mx-auto grid size-20 place-items-center rounded-full bg-destructive/10 text-destructive">
+              <XCircle size={48} strokeWidth={1.5} />
+            </div>
+            <h2 className="mt-6 font-display text-3xl font-bold text-foreground">
+              ขออภัย
+            </h2>
+            <p className="mt-3 text-base font-semibold text-foreground/70 leading-relaxed">
+              ขณะนี้ตู้อยู่ในสถานะ
+              <br />
+              ไม่พร้อมให้บริการ
+            </p>
+            <div className="mt-5 h-px bg-secondary" />
+            <p className="mt-5 text-sm font-medium text-foreground/40">
+              กรุณารอสักครู่ ระบบกำลังตรวจสอบ...
+            </p>
+          </div>
+        </div>
+      )}
     </MobileShell>
   );
 }
 
-/* ── SlotCard: 2-column card styled after MachineSlotRow ── */
+/* ── SlotCard: square image + info below ── */
 function SlotCard({ slot, onClick }: { slot: ApiSlot; onClick: () => void }) {
   const product = slot.product;
-  const inStock = product != null && slot.stock_quantity > 0;
   const outOfStock = product != null && slot.stock_quantity === 0;
 
   const borderCls = !product
@@ -385,35 +408,47 @@ function SlotCard({ slot, onClick }: { slot: ApiSlot; onClick: () => void }) {
     <button
       type="button"
       onClick={onClick}
-      className={`flex flex-col items-start gap-2 rounded-2xl border-2 p-3 text-left transition active:scale-[0.98] ${borderCls}`}
+      className={`flex flex-col rounded-2xl border-2 text-left transition active:scale-[0.98] overflow-hidden ${borderCls}`}
     >
-      {/* slot number badge */}
-      <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-secondary font-display text-xs font-bold text-accent">
-        {slot.slot_number}
-      </span>
-
+      {/* ── square image area ── */}
       {product ? (
-        <>
-          <ProductImage slot={slot} large />
-
-          <div className="w-full min-w-0">
-            <p className="truncate font-display text-sm font-bold text-foreground leading-tight">
-              {product.name}
-            </p>
-            <p className="mt-0.5 font-display text-base font-bold text-accent">฿{product.price}</p>
-            <p className="mt-1 text-xs font-semibold">
-              {outOfStock ? (
-                <span className="text-destructive">หมดแล้ว</span>
-              ) : slot.stock_quantity <= 2 ? (
-                <span className="text-accent">เหลือ {slot.stock_quantity} ชิ้น</span>
-              ) : (
-                <span className="text-success">มี {slot.stock_quantity} ชิ้น</span>
-              )}
-            </p>
-          </div>
-        </>
+        <div className="relative w-full aspect-square">
+          <CakeImage
+            src={product.image_url ?? ""}
+            alt={product.name}
+            className="absolute inset-0 w-full h-full rounded-none"
+          />
+          {/* slot number badge overlaid on image */}
+          <span className="absolute top-2 left-2 flex h-6 w-6 items-center justify-center rounded-lg bg-white/80 backdrop-blur-sm font-display text-xs font-bold text-accent shadow-sm">
+            {slot.slot_number}
+          </span>
+        </div>
       ) : (
-        <p className="text-xs text-foreground/50">ช่องว่าง</p>
+        <div className="relative w-full aspect-square bg-secondary/30 grid place-items-center">
+          <span className="text-foreground/30 text-xs font-semibold">ช่องว่าง</span>
+          <span className="absolute top-2 left-2 flex h-6 w-6 items-center justify-center rounded-lg bg-secondary font-display text-xs font-bold text-accent">
+            {slot.slot_number}
+          </span>
+        </div>
+      )}
+
+      {/* ── product info ── */}
+      {product && (
+        <div className="p-3 flex flex-col gap-0.5">
+          <p className="truncate font-display text-sm font-bold text-foreground leading-tight">
+            {product.name}
+          </p>
+          <p className="font-display text-base font-bold text-accent">฿{product.price}</p>
+          <p className="text-xs font-semibold mt-0.5">
+            {outOfStock ? (
+              <span className="text-destructive">หมดแล้ว</span>
+            ) : slot.stock_quantity <= 2 ? (
+              <span className="text-accent">เหลือ {slot.stock_quantity} ชิ้น</span>
+            ) : (
+              <span className="text-success">มี {slot.stock_quantity} ชิ้น</span>
+            )}
+          </p>
+        </div>
       )}
     </button>
   );
@@ -499,22 +534,21 @@ function OrderSummary({ slot, amount }: { slot: ApiSlot | null; amount: number }
 
 function ProductImage({ slot, large = false }: { slot: ApiSlot | null; large?: boolean }) {
   const size = large ? "size-20 rounded-2xl" : "size-14 rounded-xl";
-  const iconSize = large ? 28 : 22;
   const image = slot?.product?.image_url;
 
   if (!image) {
     return (
       <div className={`${size} grid shrink-0 place-items-center bg-secondary text-accent`}>
-        <Package size={iconSize} />
+        <Package size={large ? 28 : 22} />
       </div>
     );
   }
 
   return (
-    <img
+    <CakeImage
       src={image}
       alt={slot?.product?.name ?? ""}
-      className={`${size} w-full shrink-0 object-cover`}
+      className={`${size} shrink-0`}
     />
   );
 }

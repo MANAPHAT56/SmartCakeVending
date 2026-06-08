@@ -105,6 +105,6 @@ export function fetchMachines(params?: {
 
 export function fetchMachineSlots(machineUuid: string) {
   return request<MachineSlotsResponse>(
-    `/api/machines/${encodeURIComponent(machineUuid)}/slots`,
+    `/api/customer/machines/${encodeURIComponent(machineUuid)}/slots`,
   );
 }

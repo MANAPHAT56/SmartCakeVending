@@ -4,12 +4,18 @@ import type { MachineSlotsResponse } from "@/types/api";
 
 const REFRESH_MS = Number.parseInt(import.meta.env.VITE_REFRESH_MS ?? "30000", 10);
 
-export function useMachineSlots(machineUuid: string) {
+export function useMachineSlots(machineUuid: string | null) {
   const [data, setData] = useState<MachineSlotsResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
+    if (!machineUuid) {
+      setData(null);
+      setLoading(false);
+      return;
+    }
+
     try {
       setError(null);
       const result = await fetchMachineSlots(machineUuid);
@@ -22,11 +28,18 @@ export function useMachineSlots(machineUuid: string) {
   }, [machineUuid]);
 
   useEffect(() => {
+    if (!machineUuid) {
+      setData(null);
+      setLoading(false);
+      setError(null);
+      return undefined;
+    }
+
     setLoading(true);
-    load();
+    void load();
     const timer = setInterval(load, REFRESH_MS);
     return () => clearInterval(timer);
-  }, [load]);
+  }, [load, machineUuid]);
 
   return { data, loading, error, reload: load };
 }
