@@ -119,6 +119,7 @@ export async function createMobileSession(req, res, next) {
 
     return success(res, {
       session_id: session.id,
+      transaction_id: result.transaction_id,
       secret: session.secret,
       expires_at: session.expiresAt.toISOString(),
       qr_url: qrUrl,
