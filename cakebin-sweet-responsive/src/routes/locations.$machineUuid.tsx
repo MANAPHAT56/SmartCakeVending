@@ -92,7 +92,7 @@ function MachineDetailPage() {
                   machine.is_online ? "bg-success/15 text-success" : "bg-muted text-muted-foreground"
                 }`}
               >
-                {machine.is_online ? "ตู้ออนไลน์" : "ตู่ออฟไลน์"}
+                {machine.is_online ? "ตู้ออนไลน์" : "ตู้ออฟไลน์"}
               </span>
             </div>
 
