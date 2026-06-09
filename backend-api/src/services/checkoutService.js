@@ -122,7 +122,20 @@ export async function createCheckout({ machineId, slotNumber }) {
     },
   };
 }
-
+export async function findActiveCheckout(machineId) {
+  // ค้นหารายการล่าสุดของตู้นี้ที่สถานะยังไม่จบ (ยังไม่ PAID หรือ FAILED)
+  return await prisma.transaction.findFirst({
+    where: {
+      machineId,
+      paymentStatus: {
+        in: ['PENDING', 'PROCESSING'], // แมปกับ WAITING_PAYMENT และ PAYMENT_PROCESSING
+      },
+    },
+    orderBy: {
+      createdAt: 'desc',
+    },
+  });
+}
 export async function payCheckout({ transactionId, billingEmail, owner }) {
   const transaction = await prisma.transaction.findUnique({
     where: { id: transactionId },
