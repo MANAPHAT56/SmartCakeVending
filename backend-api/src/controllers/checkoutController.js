@@ -2,6 +2,7 @@ import * as checkoutService from '../services/checkoutService.js';
 import { resolveMachineRef } from '../utils/resolveMachine.js';
 import { success } from '../utils/apiResponse.js';
 import { getTransactionState } from '../services/redisStateService.js';
+import { getTransactionStatus } from '../services/transactionService.js';
 
 export async function createCheckout(req, res, next) {
   try {
@@ -90,13 +91,30 @@ export async function getKioskTransactionState(req, res, next) {
   try {
     const transactionId = Number.parseInt(req.params.transactionId, 10);
     
-    const state = await getTransactionState(transactionId);
-    
-    if (!state) {
-      return res.status(404).json({ success: false, message: 'State not found' });
-    }
+    const [state, transaction] = await Promise.all([
+      getTransactionState(transactionId),
+      getTransactionStatus(transactionId),
+    ]);
 
-    return success(res, { state });
+    const status =
+      transaction.payment_status !== 'PENDING'
+        ? transaction.payment_status
+        : state?.status ?? transaction.payment_status;
+
+    return success(res, {
+      state: {
+        ...(state ?? {}),
+        transactionId,
+        status,
+        payment_status: transaction.payment_status,
+        slot_number: transaction.slot_number,
+        amount: transaction.amount,
+        product_id: transaction.product_id,
+        product_name: transaction.product_name,
+        product_image_url: transaction.product_image_url,
+        updatedAt: transaction.updated_at,
+      },
+    });
   } catch (err) {
     next(err);
   }

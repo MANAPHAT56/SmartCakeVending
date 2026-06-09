@@ -50,6 +50,11 @@ type ViewState =
   | "success"
   | "expired";
 
+const PAYMENT_STATUS_POLL_MS = Math.max(
+  1000,
+  Number.parseInt(import.meta.env.VITE_PAYMENT_STATUS_POLL_MS ?? "3000", 10),
+);
+
 function normalizePaymentStatus(status: string | null | undefined) {
   if (!status) return null;
   const normalized = status.toUpperCase();
@@ -169,7 +174,7 @@ function MobileEntryPage() {
     void syncCurrentSession();
     const interval = window.setInterval(() => {
       void syncCurrentSession();
-    }, 3000);
+    }, PAYMENT_STATUS_POLL_MS);
 
     const onVisible = () => {
       if (document.visibilityState === "visible") {
