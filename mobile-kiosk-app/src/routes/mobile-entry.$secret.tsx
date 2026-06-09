@@ -484,10 +484,13 @@ function PromptPayPaymentState({
 function OrderSummary({ slot, amount }: { slot: ApiSlot | null; amount: number }) {
   const product = slot?.product;
   const outOfStock = product != null && (slot?.stock_quantity ?? 0) === 0;
+  const lowStock = product != null && !outOfStock && (slot?.stock_quantity ?? 0) <= 2;
 
- const borderCls = outOfStock
+  const borderCls = outOfStock
     ? "border-destructive/30 bg-destructive/5"
-    : "border-secondary/50 bg-card";
+    : lowStock
+      ? "border-accent/40 bg-accent/5"
+      : "border-secondary/50 bg-card";
 
   return (
     <div className={`rounded-3xl border-2 p-4 shadow-card ${borderCls}`}>

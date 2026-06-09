@@ -40,11 +40,12 @@ export function usePaymentWebSocket(
       setConnectionError(null);
       
       // 1. ส่งข้อมูลเพื่อลงทะเบียนเชื่อมต่อตามปกติ
-     ws.send(JSON.stringify({
-  action: "subscribe",
-  machine_uuid: machineUuid,
-  transaction_id: transactionId, // เพิ่มบรรทัดนี้
-}));
+      ws.send(
+        JSON.stringify({
+          action: "subscribe",
+          machine_uuid: machineUuid,
+        }),
+      );
 
       // 2. เริ่มทำงานระบบ Heartbeat ส่ง 'ping' ไปหาเซิร์ฟเวอร์เป็นระยะ
       stopHeartbeat(); // เคลียร์ของเก่าก่อนเพื่อความปลอดภัย
@@ -100,11 +101,11 @@ export function usePaymentWebSocket(
         return;
       }
 
-      // if (message.type === "KIOSK_SWITCH_CANCELLED" && isTargetTransaction) {
-      //   setPaymentStatus("CANCELLED");
-      //   setConnectionError(null);
-      //   return;
-      // }
+      if (message.type === "KIOSK_SWITCH_CANCELLED" && isTargetTransaction) {
+        setPaymentStatus("CANCELLED");
+        setConnectionError(null);
+        return;
+      }
 
       if (
         (message.type === "payment.updated" ||
