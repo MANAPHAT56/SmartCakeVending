@@ -12,7 +12,6 @@ let isRedisSubscribed = false;
 
 export async function ensureRedisSubscription() {
   if (isRedisSubscribed) return;
-  isRedisSubscribed = true;
   try {
     const subscriber = await getRedisSubscriber();
     await subscriber.subscribe('payment_events', (message) => {
@@ -27,8 +26,8 @@ export async function ensureRedisSubscription() {
         logApplication('error', 'payment_events.parse_error', 'Failed to parse incoming Redis event', { error: err.message });
       }
     });
+    isRedisSubscribed = true;
   } catch (err) {
-    isRedisSubscribed = false;
     logApplication('error', 'payment_events.subscribe_error', 'Failed to subscribe to Redis events', { error: err.message });
   }
 }
