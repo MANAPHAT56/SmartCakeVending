@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { createCheckout, kioskPayCheckout, getKioskTransactionState } from '../controllers/checkoutController.js';
+import { simulateKioskPayment } from '../controllers/mockPaymentController.js';
 
 const router = Router();
 
@@ -11,5 +12,8 @@ router.get('/transactions/:transactionId/state', getKioskTransactionState);
 
 // Used by kiosk to generate payment intent when it owns the checkout
 router.post('/transactions/:transactionId/pay', kioskPayCheckout);
+
+// Test-only endpoint: completes the transaction through the real fulfillment path without Stripe.
+router.post('/transactions/:transactionId/mock-pay', simulateKioskPayment);
 
 export default router;

@@ -67,6 +67,15 @@ export function payCheckout() {
   });
 }
 
+export function mockPayCheckout() {
+  return request<{ mock: boolean; payment_status: string; transaction_id: number }>(
+    "/api/mobile/checkout/mock-pay",
+    {
+      method: "POST",
+    },
+  );
+}
+
 export function updateCheckoutSlot(slotNumber: number) {
   return request<CheckoutResult>("/api/mobile/checkout/update-slot", {
     method: "POST",

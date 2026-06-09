@@ -201,7 +201,6 @@ function HomePageInner({ machineUuid, activeMachineUuid, authError }: InnerProps
     } else if (globalWs.paymentStatus === "KIOSK_SWITCH_CANCELLED" && globalWs.lastMessage) {
       if (pay.product && pay.state === "waiting") {
         handledWsMessageRef.current = globalWs.lastMessage;
-        pay.cancel();
       }
     }
   }, [globalWs.paymentStatus, globalWs.lastMessage, products, pay]);
@@ -260,7 +259,7 @@ function HomePageInner({ machineUuid, activeMachineUuid, authError }: InnerProps
         error={pay.error}
         connectionError={pay.connectionError}
         onClose={() => {
-          pay.cancel();
+              pay.reset(); // 🆕 clear product/checkout ออก ทำให้ modal ปิด
           setMobileOpen(false);
         }}
         onCancel={pay.cancel}

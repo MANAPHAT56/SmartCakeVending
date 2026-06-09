@@ -12,6 +12,7 @@ import {
   payCheckout,
   updateCheckoutSlot
 } from '../controllers/mobileCheckoutController.js';
+import { simulateMobilePayment } from '../controllers/mockPaymentController.js';
 import { requireKioskAuth } from '../middleware/kioskAuthMiddleware.js';
 import { requireMobileAuth } from '../middleware/requireMobileAuth.js';
 
@@ -35,6 +36,7 @@ checkoutRouter.use(requireMobileAuth);
 checkoutRouter.get('/current', getCurrentMobileSession); // Just reuse the same
 checkoutRouter.post('/select-payment-channel', selectPaymentChannel);
 checkoutRouter.post('/pay', payCheckout);
+checkoutRouter.post('/mock-pay', simulateMobilePayment);
 checkoutRouter.post('/update-slot', updateCheckoutSlot);
 checkoutRouter.post('/invalidate', invalidateMobileSession);
 

@@ -3,6 +3,25 @@ import { getPaymentWebSocketUrl } from "@/lib/api";
 import { th } from "@/i18n/th";
 
 const TERMINAL_STATUSES = new Set(["SUCCEEDED", "FAILED", "CANCELLED"]);
+
+function normalizePaymentStatus(status: string | null | undefined) {
+  if (!status) return null;
+  const normalized = status.toUpperCase();
+
+  if (normalized === "SUCCEEDED" || normalized === "SUCCESS" || normalized === "PAID") {
+    return "SUCCEEDED";
+  }
+
+  if (normalized === "FAILED" || normalized === "PAYMENT_FAILED") {
+    return "FAILED";
+  }
+
+  if (normalized === "CANCELED") {
+    return "CANCELLED";
+  }
+
+  return normalized;
+}
 const HEARTBEAT_INTERVAL_MS = 30000; // 30 วินาที (ปรับเปลี่ยนเวลาได้ตามคอนฟิกของหลังบ้าน)
 
 export function usePaymentWebSocket(
@@ -112,14 +131,15 @@ export function usePaymentWebSocket(
           message.type === "CHECKOUT_TRANSFERRED_TO_KIOSK") &&
         isTargetTransaction
       ) {
-        setPaymentStatus(
+        const status = normalizePaymentStatus(
           message.type === "CHECKOUT_TRANSFERRED_TO_KIOSK"
             ? "SWITCH_TO_KIOSK"
             : message.payment_status ?? "SUCCEEDED",
         );
+        setPaymentStatus(status);
         setConnectionError(null);
 
-        if (message.payment_status && TERMINAL_STATUSES.has(message.payment_status)) {
+        if (status && TERMINAL_STATUSES.has(status)) {
           ws.close();
         }
       }

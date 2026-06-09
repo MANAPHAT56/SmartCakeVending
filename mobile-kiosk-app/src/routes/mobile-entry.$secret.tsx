@@ -119,7 +119,7 @@ function MobileEntryPage() {
         return prev;
       });
     } else if (paymentStatus === "INVALIDATED") {
-      setError("ขออภัย สินค้าในตู้อาจมีการเปลี่ยนแปลง กรุณาสแกน QR ใหม่ที่หน้าตู้");
+      setError("Session ถูกยกเลิกจากตู้ กรุณาสแกน QR ใหม่");
       setView("expired");
     }
   }, [paymentStatus]);
@@ -483,9 +483,9 @@ function OrderSummary({ slot, amount }: { slot: ApiSlot | null; amount: number }
   const product = slot?.product;
   const outOfStock = product != null && (slot?.stock_quantity ?? 0) === 0;
 
- const borderCls = outOfStock
-    ? "border-destructive/30 bg-destructive/5"
-    : "border-secondary/50 bg-card";
+const borderCls = outOfStock
+  ? "border-destructive/30 bg-destructive/5"
+  : "border-secondary/50 bg-card";
 
   return (
     <div className={`rounded-3xl border-2 p-4 shadow-card ${borderCls}`}>
