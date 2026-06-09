@@ -16,6 +16,7 @@ import { ProductDetailModal } from "@/components/ProductDetailModal";
 import { StatusBlock } from "@/components/StatusBlock";
 import { CakeImage } from "@/components/CakeImage";
 import { 
+  fetchCurrentMobileSession,
   fetchMobileSessionBySecret, 
   selectPaymentChannel, 
   payCheckout, 
@@ -48,6 +49,35 @@ type ViewState =
   | "paying"
   | "success"
   | "expired";
+
+function normalizePaymentStatus(status: string | null | undefined) {
+  if (!status) return null;
+  const normalized = status.toUpperCase();
+  if (normalized === "SUCCEEDED" || normalized === "SUCCESS" || normalized === "PAID") return "SUCCEEDED";
+  if (normalized === "FAILED" || normalized === "PAYMENT_FAILED") return "FAILED";
+  if (normalized === "CANCELED") return "CANCELLED";
+  return normalized;
+}
+
+function applyCheckoutUpdate(
+  current: MobileSessionResponse,
+  checkout: CheckoutResult,
+  slotNumber: number,
+): MobileSessionResponse {
+  return {
+    ...current,
+    transaction: {
+      ...current.transaction,
+      amount: checkout.amount,
+      payment_status: checkout.payment_status ?? current.transaction.payment_status,
+      product_id: checkout.product.id,
+      product_name: checkout.product.name,
+      product_image_url: checkout.product.image_url,
+      slot_number: slotNumber,
+      unit_price: checkout.product.price,
+    },
+  };
+}
 
 function MobileEntryPage() {
   const { secret } = Route.useParams();
@@ -106,6 +136,56 @@ function MobileEntryPage() {
   useEffect(() => {
     void load();
   }, [load]);
+
+  const syncCurrentSession = useCallback(async () => {
+    if (!session || view === "loading" || view === "success" || view === "expired") return;
+
+    try {
+      const current = await fetchCurrentMobileSession();
+      setSession(current);
+
+      const transactionSlot =
+        current.slots.find((slot) => Number(slot.slot_number) === Number(current.transaction?.slot_number)) ??
+        null;
+      if (transactionSlot) {
+        setSelectedSlot(transactionSlot);
+      }
+
+      const status = normalizePaymentStatus(current.transaction?.payment_status ?? current.payment?.status);
+      if (status === "SUCCEEDED" || current.completed_at) {
+        setView("success");
+      } else if (status === "FAILED" || status === "CANCELLED") {
+        setError(th.paymentNotCompleted);
+        setView("checkout");
+      }
+    } catch {
+      // WebSocket is still the fast path; this is just recovery for sleeping mobile browsers.
+    }
+  }, [session, view]);
+
+  useEffect(() => {
+    if (!session || (view !== "checkout" && view !== "switching" && view !== "paying")) return;
+
+    void syncCurrentSession();
+    const interval = window.setInterval(() => {
+      void syncCurrentSession();
+    }, 3000);
+
+    const onVisible = () => {
+      if (document.visibilityState === "visible") {
+        void syncCurrentSession();
+      }
+    };
+
+    window.addEventListener("focus", syncCurrentSession);
+    document.addEventListener("visibilitychange", onVisible);
+
+    return () => {
+      window.clearInterval(interval);
+      window.removeEventListener("focus", syncCurrentSession);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, [session, syncCurrentSession, view]);
 
   useEffect(() => {
     if (paymentStatus === "SUCCEEDED") {
@@ -167,7 +247,8 @@ function MobileEntryPage() {
 
       if (!isOriginalSlot) {
         // ถ้ายืนยันว่าเปลี่ยนสินค้าจริงๆ ถึงจะยิงอัปเดตสล็อต
-        await updateCheckoutSlot(selectedSlot.slot_number);
+        const updated = await updateCheckoutSlot(selectedSlot.slot_number);
+        setSession((prev) => prev ? applyCheckoutUpdate(prev, updated, selectedSlot.slot_number) : prev);
       }
 
       await selectPaymentChannel("kiosk");
@@ -192,7 +273,8 @@ function MobileEntryPage() {
       const isOriginalSlot = Number(selectedSlot.slot_number) === Number(session.transaction?.slot_number);
 
       if (!isOriginalSlot) {
-        await updateCheckoutSlot(selectedSlot.slot_number);
+        const updated = await updateCheckoutSlot(selectedSlot.slot_number);
+        setSession((prev) => prev ? applyCheckoutUpdate(prev, updated, selectedSlot.slot_number) : prev);
       }
       
       await selectPaymentChannel("mobile");

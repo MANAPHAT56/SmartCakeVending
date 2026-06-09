@@ -51,8 +51,27 @@ async function getMobileSessionPayment(transaction) {
     return null;
   }
 
+  if (String(transaction.stripe_payment_intent_id).startsWith('pi_mock_')) {
+    return {
+      payment_intent_id: transaction.stripe_payment_intent_id,
+      client_secret: null,
+      status: transaction.payment_status,
+      promptpay: null,
+    };
+  }
+
   const stripe = getStripe();
-  const paymentIntent = await stripe.paymentIntents.retrieve(transaction.stripe_payment_intent_id);
+  let paymentIntent;
+  try {
+    paymentIntent = await stripe.paymentIntents.retrieve(transaction.stripe_payment_intent_id);
+  } catch {
+    return {
+      payment_intent_id: transaction.stripe_payment_intent_id,
+      client_secret: null,
+      status: transaction.payment_status,
+      promptpay: null,
+    };
+  }
 
   return {
     payment_intent_id: paymentIntent.id,
@@ -103,6 +122,10 @@ export async function getActiveMobileSessionBySecret(secret) {
 }
 
 export async function getActiveMobileSessionById(sessionId) {
+  return getMobileSessionById(sessionId);
+}
+
+export async function getMobileSessionById(sessionId, { allowInactive = false } = {}) {
   const cleanSessionId = typeof sessionId === 'string' ? sessionId.trim() : '';
   if (!cleanSessionId) {
     throw createError('Mobile session id is required', 400, 'VALIDATION_ERROR');
@@ -116,7 +139,7 @@ export async function getActiveMobileSessionById(sessionId) {
     throw createError('Mobile session not found', 404, 'MOBILE_SESSION_NOT_FOUND');
   }
 
-  if (session.invalidatedAt || session.completedAt || isExpired(session)) {
+  if (!allowInactive && (session.invalidatedAt || session.completedAt || isExpired(session))) {
     if (isExpired(session) && !session.invalidatedAt) {
       await prisma.mobileSession.update({
         where: { id: session.id },
@@ -129,19 +152,28 @@ export async function getActiveMobileSessionById(sessionId) {
   return session;
 }
 
-export async function getActiveMobileSessionFromCookie(cookieValue) {
+function readMobileSessionCookie(cookieValue) {
   if (!cookieValue) {
     throw createError('Mobile session cookie is missing', 401, 'MOBILE_SESSION_COOKIE_MISSING');
   }
 
-  let parsed;
   try {
-    parsed = typeof cookieValue === 'string' ? JSON.parse(cookieValue) : cookieValue;
+    return typeof cookieValue === 'string' ? JSON.parse(cookieValue) : cookieValue;
   } catch {
     throw createError('Invalid mobile session cookie', 401, 'MOBILE_SESSION_COOKIE_INVALID');
   }
+}
+
+export async function getActiveMobileSessionFromCookie(cookieValue) {
+  const parsed = readMobileSessionCookie(cookieValue);
 
   return getActiveMobileSessionById(parsed?.sessionId);
+}
+
+export async function getMobileSessionFromCookie(cookieValue, options = {}) {
+  const parsed = readMobileSessionCookie(cookieValue);
+
+  return getMobileSessionById(parsed?.sessionId, options);
 }
 
 export async function invalidateMobileSessionForTransaction(transactionId) {

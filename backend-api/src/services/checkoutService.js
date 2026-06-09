@@ -40,6 +40,15 @@ export function extractPromptPayQr(paymentIntent) {
   };
 }
 
+function formatCheckoutProduct(product) {
+  return {
+    id: product.id,
+    name: product.name,
+    price: Number(product.price),
+    image_url: product.imageUrl,
+  };
+}
+
 export async function resolveSlotForCheckout(machineId, slotNumber) {
   const machine = await prisma.machine.findUnique({
     where: { id: machineId },
@@ -115,10 +124,8 @@ export async function createCheckout({ machineId, slotNumber }) {
     currency: 'thb',
     payment_status: 'PENDING',
     product: {
-      id: product.id,
-      name: product.name,
+      ...formatCheckoutProduct(product),
       price: amount,
-      image_url: product.imageUrl,
     },
   };
 }
@@ -158,6 +165,7 @@ export async function payCheckout({ transactionId, billingEmail, owner }) {
         currency: 'thb',
         payment_status: existingIntent.status,
         promptpay: extractPromptPayQr(existingIntent),
+        product: formatCheckoutProduct(transaction.product),
       };
     }
   }
@@ -228,6 +236,7 @@ export async function payCheckout({ transactionId, billingEmail, owner }) {
       currency: 'thb',
       payment_status: confirmedIntent.status,
       promptpay: extractPromptPayQr(confirmedIntent),
+      product: formatCheckoutProduct(transaction.product),
     };
   } catch (err) {
     logger.error('checkout.stripe_failed', 'Failed to create or confirm PaymentIntent', {
@@ -295,10 +304,8 @@ export async function updateCheckoutCart(transactionId, newSlotNumber) {
     amount: newAmount,
     currency: 'thb',
     product: {
-      id: product.id,
-      name: product.name,
+      ...formatCheckoutProduct(product),
       price: newAmount,
-      image_url: product.imageUrl,
     },
   };
 }

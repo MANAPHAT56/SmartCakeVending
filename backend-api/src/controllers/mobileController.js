@@ -13,6 +13,7 @@ import {
   getActiveMobileSessionById,
   getActiveMobileSessionFromCookie,
   getActiveMobileSessionBySecret,
+  getMobileSessionFromCookie,
   getMobileSessionCookie,
 } from '../services/mobileSessionService.js';
 
@@ -76,7 +77,9 @@ export async function getMobileSessionBySecret(req, res, next) {
 
 export async function getCurrentMobileSession(req, res, next) {
   try {
-    const session = await getActiveMobileSessionFromCookie(req.cookies?.mobile_session);
+    const session = await getMobileSessionFromCookie(req.cookies?.mobile_session, {
+      allowInactive: true,
+    });
     const inventory = await getMachineSlotsWithProducts(session.kioskId);
     const details = await buildMobileSessionDetails(session);
 

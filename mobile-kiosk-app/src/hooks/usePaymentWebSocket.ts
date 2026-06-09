@@ -101,7 +101,8 @@ export function usePaymentWebSocket(
         return;
       }
 
-      const isTargetTransaction = !transactionId || message.transaction_id === transactionId;
+      const isTargetTransaction =
+        !transactionId || Number(message.transaction_id) === Number(transactionId);
 
       if (!isTargetTransaction) {
         return;

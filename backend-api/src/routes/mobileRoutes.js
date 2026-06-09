@@ -32,8 +32,8 @@ router.post('/sessions/:sessionId/cancel', requireKioskAuth, invalidateMobileSes
 
 // Protected mobile checkout APIs (สิทธิ์ฝั่งลูกค้าผ่านมือถือ)
 const checkoutRouter = Router();
+checkoutRouter.get('/current', getCurrentMobileSession);
 checkoutRouter.use(requireMobileAuth);
-checkoutRouter.get('/current', getCurrentMobileSession); // Just reuse the same
 checkoutRouter.post('/select-payment-channel', selectPaymentChannel);
 checkoutRouter.post('/pay', payCheckout);
 checkoutRouter.post('/mock-pay', simulateMobilePayment);
