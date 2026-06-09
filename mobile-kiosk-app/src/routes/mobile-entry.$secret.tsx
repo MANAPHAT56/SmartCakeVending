@@ -84,7 +84,8 @@ function MobileEntryPage() {
     try {
       const result = await fetchMobileSessionBySecret(secret);
       const transactionSlot =
-        result.slots.find((slot) => slot.slot_number === result.transaction?.slot_number) ??
+        // ✅ แก้บั๊ก Type Mismatch ตอนโหลดครั้งแรก
+        result.slots.find((slot) => Number(slot.slot_number) === Number(result.transaction?.slot_number)) ??
         result.slots.find((slot) => slot.product && slot.stock_quantity > 0) ??
         null;
 
@@ -118,7 +119,6 @@ function MobileEntryPage() {
         return prev;
       });
     } else if (paymentStatus === "INVALIDATED") {
-      // INVALIDATED from backend or kiosk means the session is no longer valid
       setError("ขออภัย สินค้าในตู้อาจมีการเปลี่ยนแปลง กรุณาสแกน QR ใหม่ที่หน้าตู้");
       setView("expired");
     }
@@ -146,7 +146,6 @@ function MobileEntryPage() {
   function handleBack() {
     if (view === "checkout" || view === "switching" || view === "paying") {
       if (session && (view === "switching" || view === "paying" || view === "checkout")) {
-        // Revert to mobile channel if user backs out of payment
         selectPaymentChannel("mobile").catch(() => {});
       }
       setView("catalog");
@@ -163,18 +162,15 @@ function MobileEntryPage() {
     setError(null);
 
     try {
-      const isOriginalSlot = selectedSlot.slot_number === session.transaction?.slot_number;
+      // ✅ แก้บั๊ก Type Mismatch เพื่อเช็คให้ชัวร์ว่าลูกค้าเปลี่ยนสินค้าจริงๆ ไหม
+      const isOriginalSlot = Number(selectedSlot.slot_number) === Number(session.transaction?.slot_number);
 
       if (!isOriginalSlot) {
+        // ถ้ายืนยันว่าเปลี่ยนสินค้าจริงๆ ถึงจะยิงอัปเดตสล็อต
         await updateCheckoutSlot(selectedSlot.slot_number);
-        // We could fetch mobile session again here if we want to ensure everything is perfect,
-        // but updating the slot already updates the backend state.
       }
 
       await selectPaymentChannel("kiosk");
-      
-      // Wait for kiosk to take over, we stay in checkout screen
-      // Optionally we could show a "Look at the Kiosk screen" message
       setView("checkout"); 
     } catch (err) {
       setError(err instanceof Error ? err.message : th.switchToKioskFailed);
@@ -192,7 +188,8 @@ function MobileEntryPage() {
     setView("switching");
 
     try {
-      const isOriginalSlot = selectedSlot.slot_number === session.transaction?.slot_number;
+      // ✅ แก้บั๊ก Type Mismatch เหมือนเดิม
+      const isOriginalSlot = Number(selectedSlot.slot_number) === Number(session.transaction?.slot_number);
 
       if (!isOriginalSlot) {
         await updateCheckoutSlot(selectedSlot.slot_number);
@@ -232,7 +229,8 @@ function MobileEntryPage() {
   }
 
   const selectedProduct = selectedSlot?.product;
-  const isOriginalSlot = selectedSlot?.slot_number === session.transaction?.slot_number;
+  // ✅ แก้บั๊ก Type Mismatch เพื่อให้ดึงราคาได้ถูกต้อง
+  const isOriginalSlot = Number(selectedSlot?.slot_number) === Number(session.transaction?.slot_number);
   const amount = isOriginalSlot ? (session.transaction?.amount ?? selectedProduct?.price ?? 0) : (selectedProduct?.price ?? 0);
 
   const shellPage =
@@ -320,7 +318,6 @@ function MobileEntryPage() {
             </span>
           </div>
 
-          {/* 2-column slot grid */}
           <div className="grid grid-cols-2 gap-3">
             {activeSlots.map((slot) => (
               <SlotCard
@@ -399,7 +396,6 @@ function SlotCard({ slot, onClick }: { slot: ApiSlot; onClick: () => void }) {
             alt={product.name}
             className="absolute inset-0 w-full h-full rounded-none"
           />
-          {/* slot number badge overlaid on image */}
           <span className="absolute top-2 left-2 flex h-6 w-6 items-center justify-center rounded-lg bg-white/80 backdrop-blur-sm font-display text-xs font-bold text-accent shadow-sm">
             {slot.slot_number}
           </span>

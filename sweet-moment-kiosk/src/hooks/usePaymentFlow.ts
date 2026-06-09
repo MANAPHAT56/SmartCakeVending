@@ -85,7 +85,12 @@ export function usePaymentFlow(machineUuid: string | null) {
       const payResult = await payCheckoutForKiosk(result.transaction_id);
       if (requestRef.current !== requestId) return;
       
-      setCheckout({ ...result, ...payResult });
+      // 💡 ป้องกันข้อมูลสินค้าเก่าโดนทับ
+      setCheckout({ 
+        ...result, 
+        ...payResult,
+        product: payResult.product ?? result.product 
+      });
     } catch (err) {
       if (requestRef.current !== requestId) return;
       setError(err instanceof Error ? err.message : th.createPaymentFailed);
@@ -97,11 +102,43 @@ export function usePaymentFlow(machineUuid: string | null) {
   }, []);
 
   const simulatePaid = useCallback(() => setState("success"), []);
-  const refresh = useCallback(() => {
-    if (product) {
+
+  const showSuccess = useCallback((p: Product, result: CheckoutResult) => {
+    requestRef.current += 1;
+    setError(null);
+    setProduct(p);
+    setCheckout(result);
+    setState("success");
+    setStarting(false);
+  }, []);
+
+  const refresh = useCallback(async () => {
+    if (!product) return;
+
+    if (checkout?.transaction_id) {
+      setStarting(true);
+      setError(null);
+      try {
+        const payResult = await payCheckoutForKiosk(checkout.transaction_id);
+        
+        // 💡 ป้องกันคิวอาร์ใหม่ไปดึงข้อมูลสินค้าอื่นมาทับของเดิม
+        setCheckout((prev) => {
+          if (!prev) return payResult;
+          return {
+            ...prev,
+            ...payResult,
+            product: payResult.product ?? prev.product
+          };
+        });
+      } catch (err) {
+        setError(err instanceof Error ? err.message : th.createPaymentFailed);
+      } finally {
+        setStarting(false);
+      }
+    } else {
       void start(product);
     }
-  }, [product, start]);
+  }, [product, checkout, start]);
 
   useEffect(() => {
     if (paymentStatus === "SUCCEEDED") {
@@ -132,5 +169,6 @@ export function usePaymentFlow(machineUuid: string | null) {
     cancel,
     refresh,
     simulatePaid,
+    showSuccess,
   };
 }

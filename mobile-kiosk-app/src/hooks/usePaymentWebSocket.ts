@@ -3,6 +3,7 @@ import { getPaymentWebSocketUrl } from "@/lib/api";
 import { th } from "@/i18n/th";
 
 const TERMINAL_STATUSES = new Set(["SUCCEEDED", "FAILED", "CANCELLED"]);
+const HEARTBEAT_INTERVAL_MS = 30000; // 30 วินาที (ปรับเปลี่ยนเวลาได้ตามคอนฟิกของหลังบ้าน)
 
 export function usePaymentWebSocket(
   machineUuid: string | null | undefined,
@@ -21,18 +22,38 @@ export function usePaymentWebSocket(
     }
 
     let closed = false;
+    let heartbeatIntervalId: number | undefined; // ตัวแปรสำหรับเก็บคำสั่งวนลูป Heartbeat
+    
     const ws = new WebSocket(getPaymentWebSocketUrl());
     wsRef.current = ws;
+
+    // ฟังก์ชันสำหรับเคลียร์ Heartbeat
+    const stopHeartbeat = () => {
+      if (heartbeatIntervalId !== undefined) {
+        window.clearInterval(heartbeatIntervalId);
+        heartbeatIntervalId = undefined;
+      }
+    };
 
     ws.onopen = () => {
       if (closed) return;
       setConnectionError(null);
+      
+      // 1. ส่งข้อมูลเพื่อลงทะเบียนเชื่อมต่อตามปกติ
       ws.send(
         JSON.stringify({
           action: "subscribe",
           machine_uuid: machineUuid,
         }),
       );
+
+      // 2. เริ่มทำงานระบบ Heartbeat ส่ง 'ping' ไปหาเซิร์ฟเวอร์เป็นระยะ
+      stopHeartbeat(); // เคลียร์ของเก่าก่อนเพื่อความปลอดภัย
+      heartbeatIntervalId = window.setInterval(() => {
+        if (ws.readyState === WebSocket.OPEN) {
+          ws.send(JSON.stringify({ action: "ping" }));
+        }
+      }, HEARTBEAT_INTERVAL_MS);
     };
 
     ws.onmessage = (event) => {
@@ -48,6 +69,12 @@ export function usePaymentWebSocket(
       try {
         message = JSON.parse(event.data);
       } catch {
+        return;
+      }
+
+      // ดักข้อความที่เป็นผลลัพธ์ของ Heartbeat (ถ้าเซิร์ฟเวอร์ยิง "pong" กลับมา) 
+      // เพื่อไม่ให้โค้ดส่วนล่างทำงานโดยไม่จำเป็น
+      if (message.type === "pong") {
         return;
       }
 
@@ -107,16 +134,19 @@ export function usePaymentWebSocket(
 
     ws.onclose = () => {
       wsRef.current = null;
+      stopHeartbeat(); // หยุดระบบ Heartbeat ทันทีเมื่อ WebSocket ถูกสั่งปิด
     };
 
+    // คืนค่าฟังก์ชัน Cleanup เมื่อ Component ถูก Unmount หรือค่า Dependency เปลี่ยนแแปลง
     return () => {
       closed = true;
+      stopHeartbeat(); // หยุดทำงานระบบวนลูปหน่วงเวลาทันทีป้องกัน Memory Leak
       if (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING) {
         ws.close();
       }
       wsRef.current = null;
     };
-  }, [transactionId, enabled]);
+  }, [transactionId, machineUuid, enabled]); // เพิ่ม machineUuid เข้าใน dependency array เพื่อความถูกต้องของกฎ React Hooks
 
   return { paymentStatus, connectionError };
 }

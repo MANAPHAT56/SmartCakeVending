@@ -45,6 +45,13 @@ export async function selectPaymentChannel(req, res, next) {
         amount: Number(tx.amount),
         at: new Date().toISOString(),
       });
+    } else if (channel === 'mobile') {
+      await notifyCustomEventDual(session.kioskId, transactionId, {
+        type: 'KIOSK_SWITCH_CANCELLED',
+        transaction_id: transactionId,
+        session_id: session.id,
+        at: new Date().toISOString(),
+      });
     }
 
     return success(res, { state });
