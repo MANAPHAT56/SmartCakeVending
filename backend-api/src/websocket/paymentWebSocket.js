@@ -23,6 +23,11 @@ export function attachPaymentWebSocket(httpServer) {
         return;
       }
 
+      if (data.action === 'ping') {
+        ws.send(JSON.stringify({ type: 'pong' }));
+        return;
+      }
+
       if (data.action !== 'subscribe') {
         ws.send(JSON.stringify({ type: 'error', message: 'Unknown action' }));
         return;
