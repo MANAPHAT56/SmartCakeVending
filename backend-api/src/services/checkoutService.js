@@ -123,13 +123,11 @@ export async function createCheckout({ machineId, slotNumber }) {
   };
 }
 export async function findActiveCheckout(machineId) {
-  // ค้นหารายการล่าสุดของตู้นี้ที่สถานะยังไม่จบ (ยังไม่ PAID หรือ FAILED)
+  // ค้นหารายการล่าสุดของตู้นี้ที่มีสถานะ PENDING ในฐานข้อมูล
   return await prisma.transaction.findFirst({
     where: {
       machineId,
-      paymentStatus: {
-        in: ['PENDING', 'PROCESSING'], // แมปกับ WAITING_PAYMENT และ PAYMENT_PROCESSING
-      },
+      paymentStatus: 'PENDING', // แก้จากเดิมที่เป็น Array ให้เหลือแค่ค่าที่มีใน Enum
     },
     orderBy: {
       createdAt: 'desc',
