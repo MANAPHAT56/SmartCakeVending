@@ -17,10 +17,12 @@ export async function paymentRateLimit(req, res, next) {
     const [count] = await pipeline.exec();
 
     if (count > MAX_REQUESTS) {
+      const ttl = await redis.ttl(key); // วินาทีที่เหลือใน window
       return res.status(429).json({
         success: false,
         code: 'RATE_LIMIT_EXCEEDED',
         message: 'Too many requests. Please wait a moment and try again.',
+        retryAfter: ttl > 0 ? ttl : WINDOW_SECONDS,
       });
     }
 
