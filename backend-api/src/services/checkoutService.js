@@ -213,9 +213,10 @@ export async function payCheckout({ transactionId, billingEmail, owner }) {
       data: { stripePaymentIntentId: confirmedIntent.id },
     });
 
-    // Update state to include paymentIntentId
+    // Update state to include paymentIntentId and checkoutOwner
     await updateTransactionState(transaction.id, {
-      paymentIntentId: confirmedIntent.id
+      paymentIntentId: confirmedIntent.id,
+      checkoutOwner: owner
     });
 
     logger.info('checkout.payment_initiated', 'PromptPay PaymentIntent created via payCheckout', {

@@ -7,6 +7,7 @@ import { ProductDetailModal } from "./ProductDetailModal";
 import { QrPaymentModal } from "./QrPaymentModal";
 import { MobileOrderModal } from "./MobileOrderModal";
 import { RegisterKioskPage } from "./RegisterKioskPage";
+import { RateLimitModalKiosk } from "./RateLimitModalKiosk";
 import { products as fallbackProducts, type Product } from "@/data/products";
 import { useMachineSlots } from "@/hooks/useMachineSlots";
 import { usePaymentFlow } from "@/hooks/usePaymentFlow";
@@ -96,7 +97,7 @@ function HomePageInner({ machineUuid, activeMachineUuid, authError }: InnerProps
 
   const slots = useMachineSlots(activeMachineUuid);
   const pay = usePaymentFlow(activeMachineUuid);
-  const globalWs = useWs(); // ✅ อยู่ใน WsProvider แล้ว
+  const globalWs = useWs();
 
   const products = useMemo<Product[]>(() => {
     if (!slots.data?.slots.length) return fallbackProducts;
@@ -259,13 +260,22 @@ function HomePageInner({ machineUuid, activeMachineUuid, authError }: InnerProps
         error={pay.error}
         connectionError={pay.connectionError}
         onClose={() => {
-              pay.reset(); // 🆕 clear product/checkout ออก ทำให้ modal ปิด
+          pay.reset();
           setMobileOpen(false);
         }}
         onCancel={pay.cancel}
         onRefresh={pay.refresh}
       />
 
+<RateLimitModalKiosk
+  open={pay.rateLimited}
+  onClose={() => pay.reset()}
+  onRetry={() => {
+    pay.clearRateLimit();
+    if (pay.product) void pay.start(pay.product);
+  }}
+  cooldownSeconds={pay.rateLimitRetryAfter}
+/>
       {isMachineUnavailable && (
         <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/70 backdrop-blur-md">
           <div className="mx-8 w-full max-w-lg rounded-3xl border-2 border-secondary bg-card px-12 py-14 text-center shadow-card">
