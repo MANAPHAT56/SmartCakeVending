@@ -1,3 +1,5 @@
+import { getActiveMobileSessionFromCookie } from '../services/mobileSessionService.js';
+
 export async function requireMobileAuth(req, res, next) {
   try {
     const session = await getActiveMobileSessionFromCookie(req.cookies?.mobile_session);
