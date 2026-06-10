@@ -15,7 +15,7 @@ import {
 import { simulateMobilePayment } from '../controllers/mockPaymentController.js';
 import { requireKioskAuth } from '../middleware/kioskAuthMiddleware.js';
 import { requireMobileAuth } from '../middleware/requireMobileAuth.js';
-import {paymentRatelimit} from '../middleware/paymentRateLimit.js';
+import {paymentRateLimit} from '../middleware/paymentRateLimit.js';
 const router = Router();
 
 // Create mobile order session (Returns session_id, secret, expires_at, qr_url)
