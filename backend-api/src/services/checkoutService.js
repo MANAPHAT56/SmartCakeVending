@@ -216,7 +216,8 @@ export async function payCheckout({ transactionId, billingEmail, owner }) {
     // Update state to include paymentIntentId and checkoutOwner
     await updateTransactionState(transaction.id, {
       paymentIntentId: confirmedIntent.id,
-      checkoutOwner: owner
+      checkoutOwner: owner,
+      paymentChannel: owner
     });
 
     logger.info('checkout.payment_initiated', 'PromptPay PaymentIntent created via payCheckout', {
