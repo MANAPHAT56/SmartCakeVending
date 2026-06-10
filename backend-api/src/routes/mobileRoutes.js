@@ -15,7 +15,7 @@ import {
 import { simulateMobilePayment } from '../controllers/mockPaymentController.js';
 import { requireKioskAuth } from '../middleware/kioskAuthMiddleware.js';
 import { requireMobileAuth } from '../middleware/requireMobileAuth.js';
-
+import {paymentRatelimit} from '../middleware/paymentRateLimite.js';
 const router = Router();
 
 // Create mobile order session (Returns session_id, secret, expires_at, qr_url)
@@ -34,8 +34,8 @@ router.post('/sessions/:sessionId/cancel', requireKioskAuth, invalidateMobileSes
 const checkoutRouter = Router();
 checkoutRouter.get('/current', getCurrentMobileSession);
 checkoutRouter.use(requireMobileAuth);
-checkoutRouter.post('/select-payment-channel', selectPaymentChannel);
-checkoutRouter.post('/pay', payCheckout);
+checkoutRouter.post('/select-payment-channel', paymentRateLimit, selectPaymentChannel);
+checkoutRouter.post('/pay', paymentRateLimit, payCheckout);
 checkoutRouter.post('/mock-pay', simulateMobilePayment);
 checkoutRouter.post('/update-slot', updateCheckoutSlot);
 checkoutRouter.post('/invalidate', invalidateMobileSession);

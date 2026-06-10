@@ -1,11 +1,12 @@
 import { Router } from 'express';
 import { createCheckout, kioskPayCheckout, getKioskTransactionState } from '../controllers/checkoutController.js';
 import { simulateKioskPayment } from '../controllers/mockPaymentController.js';
-
+import { paymentRateLimit } from '../middleware/paymentRateLimit.js';
+import { requireKioskAuth } from '../middleware/kioskAuthMiddleware.js';
 const router = Router();
 
 // Used by kiosk to create a standard checkout transaction
-router.post('/', createCheckout);
+router.post('/', requireKioskAuth, paymentRateLimit, createCheckout);
 
 // Used by kiosk to fetch state of a specific transaction for recovery
 router.get('/transactions/:transactionId/state', getKioskTransactionState);
