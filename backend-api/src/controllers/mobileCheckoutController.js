@@ -3,7 +3,7 @@ import { success } from '../utils/apiResponse.js';
 import { updateTransactionState } from '../services/redisStateService.js';
 import { notifyCustomEventDual } from '../services/paymentEventService.js';
 import { prisma } from '../lib/prisma.js';
-
+import { getTransactionState } from '../services/redisStateService.js';
 export async function getCurrentCheckout(req, res, next) {
   try {
     const transactionId = req.transactionId;
