@@ -98,3 +98,37 @@ export async function updateCheckoutSlot(req, res, next) {
     next(err);
   }
 }
+export async function cancelKioskSwitch(req, res, next) {
+  try {
+    const transactionId = Number.parseInt(
+      req.params.transactionId,
+      10,
+    );
+
+    const state = await getTransactionState(transactionId);
+
+    if (!state) {
+      return res.status(404).json({
+        success: false,
+        message: 'Transaction not found',
+      });
+    }
+
+    await notifyCustomEventDual(
+      state.kioskId,
+      transactionId,
+      {
+        type: 'KIOSK_SWITCH_CANCELLED',
+        transaction_id: transactionId,
+        session_id: state.sessionId,
+        at: new Date().toISOString(),
+      },
+    );
+
+    return success(res, {
+      cancelled: true,
+    });
+  } catch (err) {
+    next(err);
+  }
+}

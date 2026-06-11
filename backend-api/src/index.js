@@ -5,7 +5,7 @@ import { logApplication } from './services/loggingService.js';
 import { attachPaymentWebSocket } from './websocket/paymentWebSocket.js';
 import { connectRedis, disconnectRedis } from './lib/redis.js';
 import { startTelemetryFlushTask, stopTelemetryFlushTask } from './services/telemetryService.js';
-
+import { startScheduler } from './jobs/scheduler.js';
 const PORT = Number.parseInt(process.env.PORT ?? '3000', 10);
 
 async function start() {
@@ -32,6 +32,7 @@ async function start() {
       loki_enabled: process.env.LOKI_ENABLED !== 'false',
     });
     console.log(`Vending API listening on http://localhost:${PORT}`);
+     startScheduler(); // 👈 ตรงนี้
   });
 
   const paymentWss = attachPaymentWebSocket(server);

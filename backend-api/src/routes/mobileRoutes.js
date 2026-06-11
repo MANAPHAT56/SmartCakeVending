@@ -10,7 +10,8 @@ import {
   getCurrentCheckout,
   selectPaymentChannel,
   payCheckout,
-  updateCheckoutSlot
+  updateCheckoutSlot,
+  cancelKioskSwitch
 } from '../controllers/mobileCheckoutController.js';
 import { simulateMobilePayment } from '../controllers/mockPaymentController.js';
 import { requireKioskAuth } from '../middleware/kioskAuthMiddleware.js';
@@ -29,7 +30,7 @@ router.get('/:transactionId/session', getMobileSession);
 
 // Cancel mobile session via Kiosk Switch (ใช้สิทธิ์ของตู้เพื่อสั่งยกเลิกตามที่ client เรียก)
 router.post('/sessions/:sessionId/cancel', requireKioskAuth, invalidateMobileSession);
-
+router.post('/:transactionId/cancel-by-kiosk-switch', requireKioskAuth, cancelKioskSwitch);
 // Protected mobile checkout APIs (สิทธิ์ฝั่งลูกค้าผ่านมือถือ)
 const checkoutRouter = Router();
 checkoutRouter.get('/current', getCurrentMobileSession);

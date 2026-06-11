@@ -6,6 +6,7 @@ import type { CheckoutResult } from "@/types/kiosk";
 import { createMobileSession, invalidateMobileSession } from "@/lib/api/client";
 import { useWs } from "./WsContext";
 import { th } from "@/i18n/th";
+import { ca } from "date-fns/locale/ca";
 
 type Props = {
   open: boolean;

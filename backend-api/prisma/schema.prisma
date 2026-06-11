@@ -14,6 +14,7 @@ enum PaymentStatus {
   SUCCEEDED
   FAILED
   CANCELLED
+  EXPIRED
 }
 
 enum MachineStatus {
@@ -186,6 +187,7 @@ model Transaction {
   @@index([paymentStatus])
   @@index([paymentStatus, productId])
   @@index([stripePaymentIntentId])
+  @@index([paymentStatus, createdAt]) // 👈 เพิ่มอันนี้ครับ
   @@map("transactions")
 }
 
