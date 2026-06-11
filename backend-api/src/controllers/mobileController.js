@@ -129,7 +129,7 @@ export async function createMobileSession(req, res, next) {
     }
 
     // 2. เช็ค session เดิมว่ามีและหมดอายุหรือยัง
-    const existingSession = await findSessionByTransactionId(transactionId);
+    const existingSession = await getActiveMobileSessionById(transactionId);
     const isExpired = existingSession && existingSession.expiresAt < new Date();
 
     if (isExpired) {
