@@ -45,6 +45,13 @@ function extractPromptPayQr(paymentIntent) {
     data: qr.data ?? null,
   };
 }
+export async function findSessionByTransactionId(transactionId) {
+  if (!Number.isInteger(transactionId) || transactionId < 1) return null;
+
+  return prisma.mobileSession.findUnique({
+    where: { transactionId },
+  });
+}
 
 async function getMobileSessionPayment(transaction) {
   if (!transaction.stripe_payment_intent_id) {

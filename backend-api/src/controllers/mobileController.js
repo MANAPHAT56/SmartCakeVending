@@ -15,6 +15,7 @@ import {
   getActiveMobileSessionBySecret,
   getMobileSessionFromCookie,
   getMobileSessionCookie,
+  findSessionByTransactionId,
 } from '../services/mobileSessionService.js';
 import {findActiveCheckout} from '../services/checkoutService.js';
 function setMobileSessionCookie(res, session) {
@@ -129,7 +130,7 @@ export async function createMobileSession(req, res, next) {
     }
 
     // 2. เช็ค session เดิมว่ามีและหมดอายุหรือยัง
-    const existingSession = await getActiveMobileSessionById(transactionId);
+    const existingSession = await findSessionByTransactionId(transactionId);
     const isExpired = existingSession && existingSession.expiresAt < new Date();
 
     if (isExpired) {
