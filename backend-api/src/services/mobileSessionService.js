@@ -4,7 +4,7 @@ import { getStripe } from '../config/stripe.js';
 import { createError } from '../utils/errors.js';
 import { getTransactionStatus } from './transactionService.js';
 
-const SESSION_TTL_MS = 24 * 60 * 60 * 1000;
+const SESSION_TTL_MS = 15 * 60 * 1000;
 
 function makeSecret() {
   return crypto.randomBytes(32).toString('base64url');

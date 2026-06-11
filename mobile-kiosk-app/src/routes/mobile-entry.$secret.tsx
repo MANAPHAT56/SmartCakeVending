@@ -152,7 +152,7 @@ function MobileEntryPage() {
       const transactionSlot =
         current.slots.find((slot) => Number(slot.slot_number) === Number(current.transaction?.slot_number)) ??
         null;
-      if (transactionSlot) {
+      if (transactionSlot && (view === "checkout" || view === "switching" || view === "paying" || !selectedSlot)) {
         setSelectedSlot(transactionSlot);
       }
 
