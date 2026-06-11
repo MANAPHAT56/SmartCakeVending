@@ -104,7 +104,6 @@ export async function createCheckout({ machineId, slotNumber }) {
   const slot = await resolveSlotForCheckout(machineId, slotNumber);
   const product = slot.product;
   const amount = Number(product.price);
-
   const snapshot = buildTransactionSnapshot(product, 1);
 
   const transaction = await prisma.transaction.create({
@@ -118,11 +117,15 @@ export async function createCheckout({ machineId, slotNumber }) {
     },
   });
 
+  // 💡 คำนวณเวลาหมดอายุ (15 นาทีจากเวลาที่สร้าง)
+  const expiresAt = new Date(transaction.createdAt.getTime() + 15 * 60 * 1000);
+
   return {
     transaction_id: transaction.id,
     amount,
     currency: 'thb',
     payment_status: 'PENDING',
+    expiresAt: expiresAt, // 💡 ส่งค่านี้กลับไปให้ Controller
     product: {
       ...formatCheckoutProduct(product),
       price: amount,
