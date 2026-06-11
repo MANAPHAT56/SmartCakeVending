@@ -105,7 +105,6 @@ export async function createMobileSession(req, res, next) {
     let transactionId;
 
     if (activeTx) {
-      // กรณี PROCESSING -> Reject
       if (activeTx.paymentStatus === 'PROCESSING') {
         return res.status(409).json({
           success: false,
@@ -114,7 +113,6 @@ export async function createMobileSession(req, res, next) {
         });
       }
 
-      // กรณี PENDING -> เอาอันเดิมมาใช้ อัปเดต slot ถ้าเปลี่ยน
       if (activeTx.paymentStatus === 'PENDING') {
         if (activeTx.slotNumber !== slotNumber) {
           const updated = await checkoutService.updateCheckoutCart(activeTx.id, slotNumber);
@@ -125,21 +123,26 @@ export async function createMobileSession(req, res, next) {
       }
     }
 
-    // 2. ไม่มี Active หรือไม่ได้ PENDING -> สร้างใหม่
     if (!transactionId) {
-      const newCheckout = await checkoutService.createCheckout({
-        machineId,
-        slotNumber,
-      });
+      const newCheckout = await checkoutService.createCheckout({ machineId, slotNumber });
       transactionId = newCheckout.transaction_id;
     }
 
-    // 3. สร้าง session record และ init Redis state
-    const session = await createSessionRecord({
-      kioskId: machineId,
-      transactionId,
-    });
+    // 2. เช็ค session เดิมว่ามีและหมดอายุหรือยัง
+    const existingSession = await findSessionByTransactionId(transactionId);
+    const isExpired = existingSession && existingSession.expiresAt < new Date();
 
+    if (isExpired) {
+      // session หมดอายุ → ทิ้ง transaction เดิม สร้างใหม่ทั้งคู่
+      const newCheckout = await checkoutService.createCheckout({ machineId, slotNumber });
+      transactionId = newCheckout.transaction_id;
+    }
+
+    const session = (!existingSession || isExpired)
+      ? await createSessionRecord({ kioskId: machineId, transactionId })
+      : existingSession;
+
+    // 3. Reset Redis state เสมอ
     await updateTransactionState(transactionId, {
       status: 'awaiting_payment',
       checkoutOwner: 'mobile',
