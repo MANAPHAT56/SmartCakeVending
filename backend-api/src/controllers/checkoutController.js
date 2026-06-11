@@ -4,6 +4,7 @@ import { success } from '../utils/apiResponse.js';
 import { getTransactionState } from '../services/redisStateService.js';
 import { getTransactionStatus } from '../services/transactionService.js';
 import { notifyCustomEventDual } from '../services/paymentEventService.js';
+
 export async function createCheckout(req, res, next) {
   try {
     const machineRef = req.body.machine_uuid ?? req.body.machine_id;
@@ -16,7 +17,7 @@ export async function createCheckout(req, res, next) {
 
     if (activeTx) {
       // 2. มี Active Checkout -> เช็ค Status
-      
+
       // กรณี Status = PAYMENT_PROCESSING -> Reject (409)
       if (activeTx.paymentStatus === 'PROCESSING') {
         return res.status(409).json({
@@ -29,11 +30,16 @@ export async function createCheckout(req, res, next) {
       // กรณี Status = CREATED / WAITING_PAYMENT (ใน DB คือ PENDING)
       if (activeTx.paymentStatus === 'PENDING') {
         let txId = activeTx.id;
+        // resolvedSlot/amount ใช้สำหรับ notify — เริ่มจาก activeTx ก่อน
+        let resolvedSlotNumber = activeTx.slotNumber;
+        let resolvedAmount = activeTx.amount;
 
         // ถ้ามีการเปลี่ยน Slot/สินค้า -> ทำการ Update Items, Amount, และ PaymentIntent
         if (activeTx.slotNumber !== slotNumber) {
           const updated = await checkoutService.updateCheckoutCart(activeTx.id, slotNumber);
           txId = updated.transaction_id;
+          resolvedSlotNumber = updated.slot_number ?? slotNumber;
+          resolvedAmount = updated.amount ?? activeTx.amount;
         }
 
         // จ่ายเงิน/สร้าง PaymentIntent ใหม่สำหรับ Checkout เดิมที่อัปเดตแล้ว
@@ -42,15 +48,17 @@ export async function createCheckout(req, res, next) {
           billingEmail,
           owner: 'kiosk',
         });
-await notifyCustomEventDual(machineId, txId, {
-  type: 'KIOSK_CHECKOUT',
-  transaction_id: txId,
-  slot_number: tx.slot_number,
-  amount: Number(tx.amount),
-  promptpay: payResult.promptpay,
-  payment_intent_id: payResult.payment_intent_id,
-  at: new Date().toISOString(),
-});
+
+        await notifyCustomEventDual(machineId, txId, {
+          type: 'KIOSK_CHECKOUT',
+          transaction_id: txId,
+          slot_number: resolvedSlotNumber,
+          amount: Number(resolvedAmount),
+          promptpay: payResult.promptpay,
+          payment_intent_id: payResult.payment_intent_id,
+          at: new Date().toISOString(),
+        });
+
         return success(res, payResult, 200); // 200 OK สำหรับการ Update
       }
     }
@@ -76,7 +84,7 @@ await notifyCustomEventDual(machineId, txId, {
 export async function kioskPayCheckout(req, res, next) {
   try {
     const transactionId = Number.parseInt(req.params.transactionId, 10);
-    
+
     // Check if Kiosk really owns it
     const state = await getTransactionState(transactionId);
     if (state && state.checkoutOwner !== 'kiosk') {
@@ -98,7 +106,7 @@ export async function kioskPayCheckout(req, res, next) {
 export async function getKioskTransactionState(req, res, next) {
   try {
     const transactionId = Number.parseInt(req.params.transactionId, 10);
-    
+
     const [state, transaction] = await Promise.all([
       getTransactionState(transactionId),
       getTransactionStatus(transactionId),
