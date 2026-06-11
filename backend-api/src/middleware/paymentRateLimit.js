@@ -1,6 +1,6 @@
 import { getRedisClient } from '../lib/redis.js';
 
-const MAX_REQUESTS = 12;
+const MAX_REQUESTS = 10;
 const WINDOW_SECONDS = 60;
 
 export async function paymentRateLimit(req, res, next) {

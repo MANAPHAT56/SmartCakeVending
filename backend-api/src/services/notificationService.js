@@ -13,12 +13,11 @@ async function findActiveNotification(machineId, type) {
       type,
       isRead: false,
       resolvedAt: null,
-      createdAt: { gte: new Date(Date.now() - AGGREGATE_WINDOW_MS) },
+      // ❌ เอาเงื่อนไข createdAt ย้อนหลัง 1 ชั่วโมงออก เพื่อให้มีผลกับทุกรายการที่ยังไม่อ่าน
     },
     include: { items: true },
   });
 }
-
 function buildStockMessage(machineName, count) {
   return `ตู้ ${machineName} มีสินค้า ${count} ช่องหมดสต็อก`;
 }
@@ -100,6 +99,7 @@ export async function handleOutOfStock({ machineId, slotNumber, productId, produ
 // ใช้เฉพาะกรณี "ประตูถูกงัด / เปิดโดยไม่ได้รับอนุญาต"
 // DOOR_OPEN_ADMIN และ DOOR_OPEN_CUSTOMER ไม่ผ่านฟังก์ชันนี้
 
+// ─── DOOR_OPEN ─────────────────────────────────────────────
 export async function handleDoorOpen({ machineId }) {
   const machine = await prisma.machine.findUnique({
     where: { id: Number(machineId) },
@@ -107,10 +107,23 @@ export async function handleDoorOpen({ machineId }) {
   });
   const machineName = machine?.name ?? `#${machineId}`;
 
-  // DOOR_OPEN ไม่ aggregate — 1 เครื่อง 1 active notification
   const existing = await findActiveNotification(Number(machineId), 'DOOR_OPEN');
-  if (existing) return; // ยังค้างอยู่ ไม่สร้างซ้ำ
+  
+  if (existing) {
+    // 🟢 ถ้าเจออันเดิมที่ยังไม่อ่าน/ยังไม่เคลียร์ -> อัปเดตเวลาตัวเดิมลงไป
+    const updated = await prisma.notification.update({
+      where: { id: existing.id },
+      data: {
+        updatedAt: new Date(), // บังคับดันเวลาให้เป็นปัจจุบัน
+      },
+      include: { items: true },
+    });
 
+    await broadcastNotification(updated);
+    return updated;
+  }
+
+  // สร้างใหม่ (กรณีไม่มีค้างไว้)
   const created = await prisma.notification.create({
     data: {
       type:      'DOOR_OPEN',
@@ -126,7 +139,6 @@ export async function handleDoorOpen({ machineId }) {
 }
 
 // ─── ERROR ─────────────────────────────────────────────────
-
 export async function handleMachineError({ machineId, errorMessage }) {
   const machine = await prisma.machine.findUnique({
     where: { id: Number(machineId) },
@@ -135,8 +147,23 @@ export async function handleMachineError({ machineId, errorMessage }) {
   const machineName = machine?.name ?? `#${machineId}`;
 
   const existing = await findActiveNotification(Number(machineId), 'ERROR');
-  if (existing) return;
+  
+  if (existing) {
+    // 🟢 ถ้าเจออาการขัดข้องเดิมที่ยังไม่อ่าน -> ไม่ออกรายงานใหม่ แต่อัปเดตเวลาตัวเดิม (และอัปเดตข้อความ error เผื่อรหัสเปลี่ยน)
+    const updated = await prisma.notification.update({
+      where: { id: existing.id },
+      data: {
+        message: errorMessage ?? existing.message,
+        updatedAt: new Date(), // บังคับดันเวลาให้เป็นปัจจุบัน
+      },
+      include: { items: true },
+    });
 
+    await broadcastNotification(updated);
+    return updated;
+  }
+
+  // สร้างใหม่ (กรณีเครื่องเพิ่งเสียครั้งแรก)
   const created = await prisma.notification.create({
     data: {
       type:      'ERROR',
