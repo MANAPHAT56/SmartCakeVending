@@ -42,7 +42,15 @@ export async function createCheckout(req, res, next) {
           billingEmail,
           owner: 'kiosk',
         });
-
+await notifyCustomEventDual(machineId, txId, {
+  type: 'KIOSK_CHECKOUT',
+  transaction_id: txId,
+  slot_number: tx.slot_number,
+  amount: Number(tx.amount),
+  promptpay: payResult.promptpay,
+  payment_intent_id: payResult.payment_intent_id,
+  at: new Date().toISOString(),
+});
         return success(res, payResult, 200); // 200 OK สำหรับการ Update
       }
     }
