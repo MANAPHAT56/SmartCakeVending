@@ -16,7 +16,7 @@ import {
   getMobileSessionFromCookie,
   getMobileSessionCookie,
 } from '../services/mobileSessionService.js';
-
+import {findActiveCheckout} from '../services/checkoutService.js';
 function setMobileSessionCookie(res, session) {
   res.cookie('mobile_session', JSON.stringify(getMobileSessionCookie(session)), {
     httpOnly: true,
@@ -99,18 +99,48 @@ export async function createMobileSession(req, res, next) {
     const { id: machineId } = await resolveMachineRef(machineRef);
     const slotNumber = Number.parseInt(req.body.slot_number, 10);
 
-    const result = await checkoutService.createCheckout({
-      machineId,
-      slotNumber,
-    });
+    // 1. เช็ค Active Checkout ก่อน
+    const activeTx = await checkoutService.findActiveCheckout(machineId);
 
+    let transactionId;
+
+    if (activeTx) {
+      // กรณี PROCESSING -> Reject
+      if (activeTx.paymentStatus === 'PROCESSING') {
+        return res.status(409).json({
+          success: false,
+          code: 'PAYMENT_PROCESSING',
+          message: 'Current transaction is processing payment. Please wait.',
+        });
+      }
+
+      // กรณี PENDING -> เอาอันเดิมมาใช้ อัปเดต slot ถ้าเปลี่ยน
+      if (activeTx.paymentStatus === 'PENDING') {
+        if (activeTx.slotNumber !== slotNumber) {
+          const updated = await checkoutService.updateCheckoutCart(activeTx.id, slotNumber);
+          transactionId = updated.transaction_id;
+        } else {
+          transactionId = activeTx.id;
+        }
+      }
+    }
+
+    // 2. ไม่มี Active หรือไม่ได้ PENDING -> สร้างใหม่
+    if (!transactionId) {
+      const newCheckout = await checkoutService.createCheckout({
+        machineId,
+        slotNumber,
+      });
+      transactionId = newCheckout.transaction_id;
+    }
+
+    // 3. สร้าง session record และ init Redis state
     const session = await createSessionRecord({
       kioskId: machineId,
-      transactionId: result.transaction_id,
+      transactionId,
     });
-    
-    // Initialize state in Redis
-    await updateTransactionState(result.transaction_id, {
+
+    await updateTransactionState(transactionId, {
       status: 'awaiting_payment',
       checkoutOwner: 'mobile',
       paymentChannel: 'mobile',
@@ -122,7 +152,7 @@ export async function createMobileSession(req, res, next) {
 
     return success(res, {
       session_id: session.id,
-      transaction_id: result.transaction_id,
+      transaction_id: transactionId,
       secret: session.secret,
       expires_at: session.expiresAt.toISOString(),
       qr_url: qrUrl,
@@ -229,40 +259,6 @@ export async function invalidateMobileSession(req, res, next) {
     });
 
     return success(res, { delivered: true });
-  } catch (err) {
-    next(err);
-  }
-}
-export async function cancelKioskSwitch(req, res, next) {
-  try {
-    const transactionId = Number.parseInt(
-      req.params.transactionId,
-      10,
-    );
-
-    const state = await getTransactionState(transactionId);
-
-    if (!state) {
-      return res.status(404).json({
-        success: false,
-        message: 'Transaction not found',
-      });
-    }
-
-    await notifyCustomEventDual(
-      state.kioskId,
-      transactionId,
-      {
-        type: 'KIOSK_SWITCH_CANCELLED',
-        transaction_id: transactionId,
-        session_id: state.sessionId,
-        at: new Date().toISOString(),
-      },
-    );
-
-    return success(res, {
-      cancelled: true,
-    });
   } catch (err) {
     next(err);
   }
