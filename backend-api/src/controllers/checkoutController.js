@@ -3,7 +3,7 @@ import { resolveMachineRef } from '../utils/resolveMachine.js';
 import { success } from '../utils/apiResponse.js';
 import { getTransactionState } from '../services/redisStateService.js';
 import { getTransactionStatus } from '../services/transactionService.js';
-
+import { notifyCustomEventDual } from '../services/paymentEventService.js';
 export async function createCheckout(req, res, next) {
   try {
     const machineRef = req.body.machine_uuid ?? req.body.machine_id;
