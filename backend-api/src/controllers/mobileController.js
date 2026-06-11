@@ -100,50 +100,81 @@ export async function createMobileSession(req, res, next) {
     const { id: machineId } = await resolveMachineRef(machineRef);
     const slotNumber = Number.parseInt(req.body.slot_number, 10);
 
-    // 1. เช็ค Active Checkout ก่อน
-    const activeTx = await checkoutService.findActiveCheckout(machineId);
+    // 💡 กำหนดเส้นตาย 5 นาทีล่วงหน้า
+    const bufferTimeMs = 5 * 60 * 1000;
+    const timeLimit = new Date(Date.now() + bufferTimeMs);
 
     let transactionId;
+    let existingSession = null;
+    let shouldCreateNew = false; 
+    let finalTxExpiresAt; // 💡 1. เพิ่มตัวแปรสำหรับเก็บเวลาหมดอายุของ Transaction โดยเฉพาะ
+
+    // 1. เช็ก Active Checkout ก่อน
+    const activeTx = await checkoutService.findActiveCheckout(machineId);
 
     if (activeTx) {
-      if (activeTx.paymentStatus === 'PROCESSING') {
+      // เช็กเวลา Transaction
+      const txExpiresAt = new Date(activeTx.expiresAt || activeTx.expires_at); 
+      
+      if (txExpiresAt < timeLimit) {
+        shouldCreateNew = true; // Transaction เวลาน้อยกว่า 5 นาที -> สร้างใหม่
+      } else if (activeTx.paymentStatus === 'PROCESSING') {
         return res.status(409).json({
           success: false,
           code: 'PAYMENT_PROCESSING',
           message: 'Current transaction is processing payment. Please wait.',
         });
+      } else if (activeTx.paymentStatus === 'PENDING') {
+        transactionId = activeTx.id;
+        finalTxExpiresAt = txExpiresAt; // 💡 2. ถ้าใช้ Transaction เก่า ก็จำเวลาของเก่าเอาไว้
       }
+    } else {
+      shouldCreateNew = true; // ไม่มี Transaction เก่าเลย -> สร้างใหม่
+    }
 
-      if (activeTx.paymentStatus === 'PENDING') {
-        if (activeTx.slotNumber !== slotNumber) {
-          const updated = await checkoutService.updateCheckoutCart(activeTx.id, slotNumber);
-          transactionId = updated.transaction_id;
-        } else {
-          transactionId = activeTx.id;
+    // 2. ถ้า Transaction เก่าผ่านเกณฑ์ ให้เช็ก Session ของมันต่อ
+    if (transactionId && !shouldCreateNew) {
+      existingSession = await findSessionByTransactionId(transactionId);
+      
+      if (existingSession) {
+        const sessionExpiresAt = new Date(existingSession.expiresAt);
+        if (sessionExpiresAt < timeLimit) {
+           shouldCreateNew = true; // Session เวลาน้อยกว่า 5 นาที -> โละทิ้ง สร้างใหม่ทั้งคู่
+           existingSession = null;
         }
       }
     }
 
-    if (!transactionId) {
+    // 3. จัดการสร้าง หรือ อัปเดต Transaction
+    if (shouldCreateNew || !transactionId) {
+      // ล้างไพ่สร้างใหม่ ได้ Transaction ID ใหม่เอี่ยม
       const newCheckout = await checkoutService.createCheckout({ machineId, slotNumber });
-      transactionId = newCheckout.transaction_id;
+      transactionId = newCheckout.transaction_id || newCheckout.id;
+      
+      // 💡 3. ถ้าสร้าง Transaction ใหม่ ต้องดึงเวลาหมดอายุของมันมาเก็บไว้ด้วย 
+      // (ระวังชื่อฟิลด์ที่ Return มาจาก Service อาจจะเป็น expiresAt หรือ expires_at)
+      finalTxExpiresAt = new Date(newCheckout.expiresAt || newCheckout.expires_at); 
+      
+      existingSession = null; // ต้องสร้าง Session ใหม่ด้วย
+    } else {
+      // ใช้ Transaction เดิม แต่เช็กว่าต้องเปลี่ยนช่องสินค้าไหม
+      if (activeTx.slotNumber !== slotNumber) {
+        const updated = await checkoutService.updateCheckoutCart(transactionId, slotNumber);
+        transactionId = updated.transaction_id || updated.id;
+        
+        // (เผื่อไว้) ถ้าการเปลี่ยนช่องสินค้าทำให้เวลา Transaction ขยายออก ก็อัปเดตเวลาด้วย
+        if (updated.expiresAt || updated.expires_at) {
+           finalTxExpiresAt = new Date(updated.expiresAt || updated.expires_at);
+        }
+      }
     }
 
-    // 2. เช็ค session เดิมว่ามีและหมดอายุหรือยัง
-    const existingSession = await findSessionByTransactionId(transactionId);
-    const isExpired = existingSession && existingSession.expiresAt < new Date();
+    // 4. สร้าง Session ใหม่ (ถ้าไม่มีของเดิม หรือเพิ่งถูกโละทิ้งไป)
+    const session = existingSession
+      ? existingSession
+      : await createSessionRecord({ kioskId: machineId, transactionId });
 
-    if (isExpired) {
-      // session หมดอายุ → ทิ้ง transaction เดิม สร้างใหม่ทั้งคู่
-      const newCheckout = await checkoutService.createCheckout({ machineId, slotNumber });
-      transactionId = newCheckout.transaction_id;
-    }
-
-    const session = (!existingSession || isExpired)
-      ? await createSessionRecord({ kioskId: machineId, transactionId })
-      : existingSession;
-
-    // 3. Reset Redis state เสมอ
+    // 5. อัปเดตสถานะใน Redis
     await updateTransactionState(transactionId, {
       status: 'awaiting_payment',
       checkoutOwner: 'mobile',
@@ -158,7 +189,8 @@ export async function createMobileSession(req, res, next) {
       session_id: session.id,
       transaction_id: transactionId,
       secret: session.secret,
-      expires_at: session.expiresAt.toISOString(),
+      // 💡 4. เปลี่ยนมาส่ง finalTxExpiresAt ออกไปแทนเวลาของ session !!
+      expires_at: finalTxExpiresAt.toISOString(), 
       qr_url: qrUrl,
     }, 201);
   } catch (err) {
