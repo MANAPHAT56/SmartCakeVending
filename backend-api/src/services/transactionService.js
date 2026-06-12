@@ -2,6 +2,7 @@ import { prisma } from '../lib/prisma.js';
 import { createError } from '../utils/errors.js';
 
 function formatTransaction(transaction) {
+   const expiresAt = new Date(createdAt.getTime() + 15 * 60 * 1000);
   return {
     transaction_id: transaction.id,
     machine_uuid: transaction.machine?.uuid ?? null,
@@ -10,6 +11,7 @@ function formatTransaction(transaction) {
     payment_status: transaction.paymentStatus,
     stripe_payment_intent_id: transaction.stripePaymentIntentId,
     created_at: transaction.createdAt.toISOString(),
+        expires_at: expiresAt.toISOString(), // ← เพิ่มบรรทัดนี้
     updated_at: transaction.updatedAt.toISOString(),
     product_id: transaction.productId,
     product_name: transaction.productName,
