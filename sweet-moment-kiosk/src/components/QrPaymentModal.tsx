@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { Check, Home, Loader2, RefreshCw, X } from "lucide-react";
+import { Check, Home, Loader2, X } from "lucide-react";
 import type { Product } from "@/data/products";
 import type { CheckoutResult } from "@/types/kiosk";
 import { th } from "@/i18n/th";
@@ -32,8 +32,7 @@ export function QrPaymentModal({
 }: Props) {
   const [seconds, setSeconds] = useState(900);
   const [successSeconds, setSuccessSeconds] = useState(10);
-
-
+  const [closing, setClosing] = useState(false);
 
   useEffect(() => {
     if (!product || state !== "success") return;
@@ -44,17 +43,27 @@ export function QrPaymentModal({
     return () => window.clearInterval(id);
   }, [product, state]);
 
+  function handleClose() {
+    if (closing) return;
+    setClosing(true);
+    onClose();
+  }
+
   const mm = String(Math.floor(seconds / 60)).padStart(2, "0");
   const ss = String(seconds % 60).padStart(2, "0");
   const amount = checkout?.amount ?? product?.price ?? 0;
-  const promptPayImage = checkout?.promptpay?.image_url_png ?? checkout?.promptpay?.image_url_svg;
+  const promptPayImage =
+    checkout?.promptpay?.image_url_png ?? checkout?.promptpay?.image_url_svg;
 
   return (
     <AnimatePresence>
       {product && (
         <motion.div
           className="fixed inset-0 z-[60] flex items-center justify-center p-6 backdrop-blur-lg"
-          style={{ background: "color-mix(in oklab, var(--accent) 35%, transparent)" }}
+          style={{
+            background:
+              "color-mix(in oklab, var(--accent) 35%, transparent)",
+          }}
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
@@ -66,17 +75,32 @@ export function QrPaymentModal({
             transition={{ type: "spring", stiffness: 220, damping: 22 }}
             className="relative grid h-full max-h-[900px] w-full max-w-[1180px] grid-cols-[0.9fr_1.1fr] overflow-hidden rounded-[2rem] bg-card shadow-[var(--shadow-glow)]"
           >
-            {/* ปุ่มกากบาทที่เพิ่ม onCancel เข้าไปร่วมกับ onClose */}
+            {/* ── close button ── */}
             <button
-              onClick={() => {
-                onClose();
-              }}
+              onClick={handleClose}
+              disabled={closing}
               aria-label={th.closePayment}
-              className="absolute right-5 top-5 z-20 flex h-14 w-14 items-center justify-center rounded-full bg-card text-foreground shadow-[var(--shadow-card)] transition hover:bg-secondary active:scale-95"
+              className="absolute right-5 top-5 z-20 flex h-14 w-14 items-center justify-center rounded-full bg-card text-foreground shadow-[var(--shadow-card)] transition hover:bg-secondary active:scale-95 disabled:opacity-60"
             >
-              <X size={28} strokeWidth={2.5} />
+              {closing ? (
+                <Loader2 size={24} className="animate-spin text-accent" />
+              ) : (
+                <X size={28} strokeWidth={2.5} />
+              )}
             </button>
 
+            {/* ── closing toast ── */}
+            {closing && (
+              <div className="pointer-events-none absolute inset-0 z-10 flex items-end justify-center pb-8">
+                <div className="rounded-2xl bg-card/90 px-5 py-3 shadow-[var(--shadow-card)] backdrop-blur-sm">
+                  <p className="text-sm font-bold text-foreground/70">
+                    กำลังยกเลิก...
+                  </p>
+                </div>
+              </div>
+            )}
+
+            {/* ── left: product ── */}
             <div className="flex min-h-0 flex-col gap-4 bg-gradient-soft p-7">
               <div className="min-h-0 overflow-hidden rounded-3xl bg-card shadow-[var(--shadow-card)]">
                 <img
@@ -86,62 +110,72 @@ export function QrPaymentModal({
                 />
               </div>
               <div className="shrink-0">
-                <p className="text-xs font-bold text-accent">{th.selectedItem}</p>
+                <p className="text-xs font-bold text-accent">
+                  {th.selectedItem}
+                </p>
                 <h3 className="mt-1 line-clamp-2 font-display text-2xl text-foreground">
                   {product.name}
                 </h3>
                 <div className="mt-2 flex items-baseline justify-between">
-                  <span className="text-sm font-medium text-muted-foreground">{th.paymentAmount}</span>
-                  <span className="text-3xl font-bold text-accent">฿{amount}</span>
+                  <span className="text-sm font-medium text-muted-foreground">
+                    {th.paymentAmount}
+                  </span>
+                  <span className="text-3xl font-bold text-accent">
+                    ฿{amount}
+                  </span>
                 </div>
               </div>
             </div>
 
+            {/* ── right: payment state ── */}
             <div className="flex min-h-0 flex-col items-center justify-center p-7 text-center">
               <AnimatePresence mode="wait">
                 {state === "waiting" && (
-  <motion.div
-    key="waiting"
-    initial={{ opacity: 0, y: 10 }}
-    animate={{ opacity: 1, y: 0 }}
-    exit={{ opacity: 0, y: -10 }}
-    className="flex w-full flex-col items-center"
-  >
-    <p className="font-display text-2xl text-foreground">
-      {th.scanPromptPay}
-    </p>
+                  <motion.div
+                    key="waiting"
+                    initial={{ opacity: 0, y: 10 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: -10 }}
+                    className="flex w-full flex-col items-center"
+                  >
+                    <p className="font-display text-2xl text-foreground">
+                      {th.scanPromptPay}
+                    </p>
+                    <p className="mt-1 text-sm text-muted-foreground">
+                      {th.autoUpdateOnPay}
+                    </p>
 
-    <p className="mt-1 text-sm text-muted-foreground">
-      {th.autoUpdateOnPay}
-    </p>
+                    <div className="relative mt-5 rounded-3xl bg-card p-4 shadow-[var(--shadow-glow)]">
+                      {starting ? (
+                        <div className="flex h-[300px] w-[300px] items-center justify-center rounded-2xl bg-secondary">
+                          <Loader2
+                            size={56}
+                            className="animate-spin text-accent"
+                          />
+                        </div>
+                      ) : promptPayImage ? (
+                        <img
+                          src={promptPayImage}
+                          alt={th.promptPayQr}
+                          width={350}
+                          height={350}
+                          className="h-[300px] w-[300px] rounded-2xl bg-white"
+                        />
+                      ) : (
+                        <div className="flex h-[300px] w-[300px] items-center justify-center rounded-2xl bg-secondary p-8 text-sm font-bold text-destructive">
+                          {th.noPromptPayQr}
+                        </div>
+                      )}
+                    </div>
 
-    <div className="relative mt-5 rounded-3xl bg-card p-4 shadow-[var(--shadow-glow)]">
-      {starting ? (
-        <div className="flex h-[300px] w-[300px] items-center justify-center rounded-2xl bg-secondary">
-          <Loader2 size={56} className="animate-spin text-accent" />
-        </div>
-      ) : promptPayImage ? (
-        <img
-          src={promptPayImage}
-          alt={th.promptPayQr}
-          width={350}
-          height={350}
-          className="h-[300px] w-[300px] rounded-2xl bg-white"
-        />
-      ) : (
-        <div className="flex h-[300px] w-[300px] items-center justify-center rounded-2xl bg-secondary p-8 text-sm font-bold text-destructive">
-          {th.noPromptPayQr}
-        </div>
-      )}
-    </div>
+                    {(error || connectionError) && (
+                      <p className="mt-3 text-sm font-semibold text-destructive">
+                        {error ?? connectionError}
+                      </p>
+                    )}
+                  </motion.div>
+                )}
 
-    {(error || connectionError) && (
-      <p className="mt-3 text-sm font-semibold text-destructive">
-        {error ?? connectionError}
-      </p>
-    )}
-  </motion.div>
-)}
                 {state === "success" && (
                   <motion.div
                     key="success"
@@ -153,7 +187,11 @@ export function QrPaymentModal({
                     <motion.div
                       initial={{ scale: 0 }}
                       animate={{ scale: 1 }}
-                      transition={{ type: "spring", stiffness: 200, damping: 12 }}
+                      transition={{
+                        type: "spring",
+                        stiffness: 200,
+                        damping: 12,
+                      }}
                       className="flex h-32 w-32 items-center justify-center rounded-full bg-success text-success-foreground shadow-[var(--shadow-glow)]"
                     >
                       <Check size={64} strokeWidth={3} />
@@ -164,7 +202,11 @@ export function QrPaymentModal({
                     <p className="mt-2 text-base font-medium text-muted-foreground">
                       {th.dispensingReturn(successSeconds)}
                     </p>
-                    <ActionButton onClick={onClose} icon={<Home size={18} />} variant="primary">
+                    <ActionButton
+                      onClick={onClose}
+                      icon={<Home size={18} />}
+                      variant="primary"
+                    >
                       {th.backHome}
                     </ActionButton>
                   </motion.div>
@@ -195,6 +237,7 @@ function ActionButton({
       : variant === "ghost"
         ? "bg-transparent text-muted-foreground hover:bg-secondary"
         : "bg-card text-foreground shadow-[var(--shadow-soft)]";
+
   return (
     <motion.button
       whileTap={{ scale: 0.95 }}
