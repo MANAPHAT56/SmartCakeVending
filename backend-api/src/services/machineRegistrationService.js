@@ -80,11 +80,7 @@ export async function listRegistrationCodes({ status, page = 1, limit = 20 } = {
     meta: { total, page, limit, totalPages: Math.ceil(total / limit) },
   };
 }
-  return {
-    data: rows.map(formatCode),
-    meta: { total, page, limit, totalPages: Math.ceil(total / limit) },
-  };
-}
+
 
 export async function createRegistrationCode(userId) {
   const expiresAt = new Date(Date.now() + CODE_TTL_HOURS * 60 * 60 * 1000);
