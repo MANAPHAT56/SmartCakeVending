@@ -54,9 +54,15 @@ function formatRequest(request) {
 }
 
 // registrationService.js
+// registrationService.js
 export async function listRegistrationCodes({ status, page = 1, limit = 20 } = {}) {
   const skip = (page - 1) * limit;
-  const where = status && status !== 'ALL' ? { status } : {};
+
+  // ✅ สร้าง where object แยก แล้วใช้ร่วมกันทั้ง findMany และ count
+  const where =
+    status && status !== 'ALL' && typeof status === 'string'
+      ? { status }          // { status: "ACTIVE" }  ← string ล้วน
+      : {};                 // {}  ← ไม่กรอง
 
   const [rows, total] = await Promise.all([
     prisma.machineRegistrationCode.findMany({
@@ -69,6 +75,11 @@ export async function listRegistrationCodes({ status, page = 1, limit = 20 } = {
     prisma.machineRegistrationCode.count({ where }),
   ]);
 
+  return {
+    data: rows.map(formatCode),
+    meta: { total, page, limit, totalPages: Math.ceil(total / limit) },
+  };
+}
   return {
     data: rows.map(formatCode),
     meta: { total, page, limit, totalPages: Math.ceil(total / limit) },
