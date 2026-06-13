@@ -115,6 +115,18 @@ export function MobileOrderModal({
     }
   }, [checkout, onMobilePaid, onPayAtKiosk, open, paymentStatus, product, lastMessage, products]);
 
+  // ตั้งเวลาปิดอัตโนมัติหลังจาก 2 นาที (120,000 ms)
+  useEffect(() => {
+    if (!open) return;
+
+    const timer = setTimeout(() => {
+      onCancel(); // เพิ่ม onCancel เพื่อให้ parent component รับรู้การยกเลิกด้วย (เหมือนการกดปิดปกติ)
+      onClose();
+    }, 120000); 
+
+    return () => clearTimeout(timer);
+  }, [open, onClose, onCancel]);
+
   const mobileUrl = checkout?.qr_url ?? "";
   const qrUrl = mobileUrl
     ? `https://api.qrserver.com/v1/create-qr-code/?size=350x350&margin=10&data=${encodeURIComponent(mobileUrl)}&color=FF5C93&bgcolor=FFFFFF`
@@ -276,3 +288,4 @@ export function MobileOrderModal({
     </AnimatePresence>
   );
 }
+

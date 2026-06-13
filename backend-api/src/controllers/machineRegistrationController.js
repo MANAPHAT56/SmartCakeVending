@@ -4,9 +4,12 @@ import { signKioskCookie, kioskCookieOptions } from '../middleware/kioskAuthMidd
 
 export async function listRegistrationCodes(req, res, next) {
   try {
-    return success(res, {
-      data: await registrationService.listRegistrationCodes({ status: req.query.status }),
-    });
+    const { status, page, limit } = req.query;
+    return success(res, await registrationService.listRegistrationCodes({
+      status,
+      page: page ? parseInt(page, 10) : 1,
+      limit: limit ? parseInt(limit, 10) : 20,
+    }));
   } catch (err) {
     next(err);
   }

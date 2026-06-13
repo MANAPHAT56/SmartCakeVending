@@ -53,14 +53,26 @@ function formatRequest(request) {
   };
 }
 
-export async function listRegistrationCodes({ status } = {}) {
-  const rows = await prisma.machineRegistrationCode.findMany({
-    where: status && status !== 'ALL' ? { status } : {},
-    include: { creator: { select: { id: true, email: true } } },
-    orderBy: { createdAt: 'desc' },
-  });
+// registrationService.js
+export async function listRegistrationCodes({ status, page = 1, limit = 20 } = {}) {
+  const skip = (page - 1) * limit;
+  const where = status && status !== 'ALL' ? { status } : {};
 
-  return rows.map(formatCode);
+  const [rows, total] = await Promise.all([
+    prisma.machineRegistrationCode.findMany({
+      where,
+      include: { creator: { select: { id: true, email: true } } },
+      orderBy: { createdAt: 'desc' },
+      skip,
+      take: limit,
+    }),
+    prisma.machineRegistrationCode.count({ where }),
+  ]);
+
+  return {
+    data: rows.map(formatCode),
+    meta: { total, page, limit, totalPages: Math.ceil(total / limit) },
+  };
 }
 
 export async function createRegistrationCode(userId) {
