@@ -122,14 +122,14 @@ export async function handleDoorOpen({ machineId }) {
     await broadcastNotification(updated);
     return updated;
   }
-
   // สร้างใหม่ (กรณีไม่มีค้างไว้)
   const created = await prisma.notification.create({
     data: {
       type:      'DOOR_OPEN',
       machineId: Number(machineId),
-      title:     `ประตูเปิดค้าง — ${machineName}`,
-      message:   `ตู้ ${machineName} มีประตูเปิดค้างอยู่ กรุณาตรวจสอบ`,
+  title: `พบการเปิดประตูผิดปกติ — ${machineName}`,
+message:
+`ตู้ ${machineName} ตรวจพบการเปิดประตูโดยไม่ได้รับอนุญาต กรุณาตรวจสอบทันที`
     },
     include: { items: true },
   });
