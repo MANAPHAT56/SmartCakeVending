@@ -16,6 +16,20 @@ async function findActiveNotification(machineId, type) {
     include: { items: true },
   });
 }
+
+async function findActiveUnresolvedNotification(machineId, type) {
+  return prisma.notification.findFirst({
+    where: {
+      machineId,
+      type,
+      resolvedAt: null,
+    },
+    include: { items: true },
+    orderBy: {
+      createdAt: 'desc',
+    },
+  });
+}
 function buildStockMessage(machineName, count) {
   return `ตู้ ${machineName} มีสินค้า ${count} ช่องหมดสต็อก`;
 }
@@ -144,7 +158,7 @@ export async function handleMachineError({ machineId, errorMessage }) {
   });
   const machineName = machine?.name ?? `#${machineId}`;
 
-  const existing = await findActiveNotification(Number(machineId), 'ERROR');
+  const existing = await findActiveUnresolvedNotification(Number(machineId), 'ERROR');
   
   if (existing) {
     // 🟢 ถ้าเจออาการขัดข้องเดิมที่ยังไม่อ่าน -> ไม่ออกรายงานใหม่ แต่อัปเดตเวลาตัวเดิม (และอัปเดตข้อความ error เผื่อรหัสเปลี่ยน)
