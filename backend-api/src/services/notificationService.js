@@ -59,7 +59,7 @@ export async function handleOutOfStock({ machineId, slotNumber, productId, produ
   });
   const machineName = machine?.name ?? `#${machineId}`;
 
-  const existing = await findActiveNotification(Number(machineId), 'OUT_OF_STOCK');
+  const existing = await findActiveUnresolvedNotification(Number(machineId), 'OUT_OF_STOCK');
 
   if (existing) {
     // slot นี้มี item อยู่แล้วหรือยัง
