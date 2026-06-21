@@ -107,7 +107,7 @@ export async function handleDoorOpen({ machineId }) {
   });
   const machineName = machine?.name ?? `#${machineId}`;
 
-  const existing = await findActiveNotification(Number(machineId), 'DOOR_OPEN');
+  const existing = await findActiveDoorNotification(Number(machineId));
   
   if (existing) {
     // 🟢 ถ้าเจออันเดิมที่ยังไม่อ่าน/ยังไม่เคลียร์ -> อัปเดตเวลาตัวเดิมลงไป
@@ -177,7 +177,19 @@ export async function handleMachineError({ machineId, errorMessage }) {
   await broadcastNotification(created);
   return created;
 }
-
+async function findActiveDoorNotification(machineId) {
+  return prisma.notification.findFirst({
+    where: {
+      machineId,
+      type: 'DOOR_OPEN',
+      resolvedAt: null, // ไม่สน isRead
+    },
+    include: { items: true },
+    orderBy: {
+      createdAt: 'desc',
+    },
+  });
+}
 // ─── resolve (เมื่อ state กลับ IDLE) ──────────────────────
 // resolve เฉพาะ DOOR_OPEN (งัด) และ ERROR เท่านั้น
 // DOOR_OPEN_ADMIN / DOOR_OPEN_CUSTOMER ไม่มี notification ใน DB จึงไม่ต้อง resolve

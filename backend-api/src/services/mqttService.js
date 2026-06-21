@@ -179,6 +179,42 @@ function attachClientListeners(mqttClient) {
 
     await setConnectionStatus(machineId, 'ONLINE');
 
+    // ── HEARTBEAT: แยกออกมาต่างหาก ────────────────────────────
+    // heartbeat ไม่มี operationalState จริง ไม่ควรไปแตะ notification
+    // หรือ default เป็น IDLE เพราะจะไป resolve DOOR_OPEN/ERROR
+    // ที่ยังไม่ได้แก้จริงโดยไม่ตั้งใจ
+    if (payload.type === 'HEARTBEAT') {
+      let telemetry = null;
+
+      try {
+        telemetry = await storeLatestTelemetry(machineId, payload);
+      } catch (err) {
+        logMqttError(
+          'mqtt.telemetry_cache_failed',
+          'Failed to cache machine telemetry in Redis',
+          { machineId, message: err.message },
+        );
+      }
+
+      if (telemetry) {
+        await broadcastMachineStatus(machineId, {
+          machineId,
+          type: 'telemetry_update',
+          connectionStatus: 'ONLINE',
+          telemetry,
+        });
+      }
+
+      logMqttInfo(
+        'mqtt.heartbeat_received',
+        'Heartbeat received',
+        { machineId },
+      );
+
+      return; // หยุดตรงนี้ ไม่ไหลต่อไปยัง operationalState/notification logic
+    }
+    // ─────────────────────────────────────────────────────────
+
     const operationalState = payload.operationalState ?? payload.operational_state ?? 'IDLE';
     let telemetry = null;
 
