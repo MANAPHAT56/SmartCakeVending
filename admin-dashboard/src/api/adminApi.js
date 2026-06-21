@@ -163,12 +163,14 @@ export function openSlotApi(machineUuid, slotNumber) {
   });
 }
 
-export function fetchRegistrationCodes(status = '') {
+export function fetchRegistrationCodes({ status = '', page = 1, limit = 20 } = {}) {
   const params = new URLSearchParams();
   if (status && status !== 'ALL') params.set('status', status);
-  return apiFetch(`/api/admin/registration-codes${params.toString() ? `?${params.toString()}` : ''}`)
-    .then((data) => data.data ?? []);
+  params.set('page', page);
+  params.set('limit', limit);
+  return apiFetch(`/api/admin/registration-codes?${params.toString()}`);
 }
+
 
 export function createRegistrationCode() {
   return apiFetch('/api/admin/registration-codes', { method: 'POST' })

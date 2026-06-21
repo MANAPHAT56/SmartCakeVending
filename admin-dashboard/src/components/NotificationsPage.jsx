@@ -1,6 +1,7 @@
 // NotificationsPage.jsx
 import { useEffect, useState, useCallback, useRef } from 'react';
 import {
+  fetchNotification,
   fetchNotifications,
   markNotificationRead,
   markAllNotificationsRead,
@@ -127,11 +128,12 @@ function MetricCard({ label, value, valueColor, icon }) {
 // Notification Card
 // ─────────────────────────────────────────────────────────────
 
-function NotifCard({ notif, onRead, onResolve }) {
+function NotifCard({ notif, onRead, onResolve, onDetail }) {
   const meta = TYPE_META[notif.type] ?? TYPE_META.ERROR;
 
   const isResolved = !!notif.resolvedAt;
   const isUnread = !notif.isRead && !isResolved;
+  const canShowDetail = notif.type === 'OUT_OF_STOCK' || notif.type === 'DOOR_OPEN';
 
   return (
     <div
@@ -370,7 +372,7 @@ function NotifCard({ notif, onRead, onResolve }) {
 
           {/* Actions */}
 
-          {!isResolved && (
+          {(canShowDetail || !isResolved) && (
             <div
               style={{
                 display: 'flex',
@@ -381,7 +383,30 @@ function NotifCard({ notif, onRead, onResolve }) {
                 flexWrap: 'wrap',
               }}
             >
-              {!notif.isRead && (
+              {canShowDetail && (
+                <button
+                  onClick={() => onDetail(notif)}
+                  style={{
+                    fontSize: 12,
+                    padding: '7px 12px',
+                    borderRadius: 12,
+                    border: '1px solid var(--color-border-secondary)',
+                    background: 'var(--color-background-primary)',
+                    color: 'var(--color-text-secondary)',
+                    cursor: 'pointer',
+
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 5,
+                  }}
+                >
+                  <i className="ti ti-list-details" />
+
+                  ดูรายละเอียด
+                </button>
+              )}
+
+              {!isResolved && !notif.isRead && (
                 <button
                   onClick={() => onRead(notif.id)}
                   style={{
@@ -404,7 +429,7 @@ function NotifCard({ notif, onRead, onResolve }) {
                 </button>
               )}
 
-              {notif.type === 'OUT_OF_STOCK' && notif.isRead && (
+              {!isResolved && notif.type === 'OUT_OF_STOCK' && notif.isRead && (
                 <button
                   onClick={() => onResolve(notif.id)}
                   style={{
@@ -437,6 +462,174 @@ function NotifCard({ notif, onRead, onResolve }) {
 // ─────────────────────────────────────────────────────────────
 // Pagination — same style as TransactionsPage
 // ─────────────────────────────────────────────────────────────
+
+function NotificationDetailModal({ notification, loading, error, onClose }) {
+  const backdropRef = useRef(null);
+  const meta = TYPE_META[notification?.type] ?? TYPE_META.ERROR;
+  const items = notification?.items ?? [];
+  const machineName = notification?.machine?.name ?? `ตู้ #${notification?.machineId ?? '-'}`;
+  const machineLocation = notification?.machine?.location;
+  const isDoorOpen = notification?.type === 'DOOR_OPEN';
+  const isOutOfStock = notification?.type === 'OUT_OF_STOCK';
+
+  function handleBackdrop(e) {
+    if (e.target === backdropRef.current) onClose();
+  }
+
+  useEffect(() => {
+    const onKey = (e) => {
+      if (e.key === 'Escape') onClose();
+    };
+
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onClose]);
+
+  return (
+    <div
+      ref={backdropRef}
+      onClick={handleBackdrop}
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4"
+      style={{ background: 'rgba(15,23,42,0.55)', backdropFilter: 'blur(2px)' }}
+    >
+      <div
+        className="w-full sm:max-w-2xl bg-white rounded-t-2xl sm:rounded-2xl shadow-2xl overflow-hidden"
+        style={{ animation: 'modalIn 0.18s ease-out' }}
+      >
+        <div className="px-5 py-4 flex items-start justify-between gap-4 border-b border-cb-secondary/40">
+          <div className="min-w-0">
+            <div className="flex items-center gap-2.5">
+              <span
+                className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl"
+                style={{ background: meta.iconBg, color: meta.iconColor }}
+              >
+                <i className={`ti ${meta.icon}`} />
+              </span>
+              <div className="min-w-0">
+                <h3 className="text-base sm:text-lg font-semibold text-cb-ink truncate">
+                  {machineName}
+                </h3>
+                <p className="text-xs sm:text-sm text-cb-ink-soft mt-0.5">
+                  {isOutOfStock ? 'รายละเอียดช่องสินค้าหมด' : 'รายละเอียดช่องที่ถูกเปิดผิดปกติ'}
+                </p>
+              </div>
+            </div>
+            {machineLocation && (
+              <div className="mt-3 inline-flex items-center gap-1.5 text-xs text-cb-ink-soft">
+                <i className="ti ti-map-pin" />
+                <span>{machineLocation}</span>
+              </div>
+            )}
+          </div>
+
+          <button
+            onClick={onClose}
+            className="rounded-full p-1.5 text-cb-ink-faint hover:bg-cb-bg-soft hover:text-cb-ink-soft transition-colors"
+            aria-label="ปิด"
+          >
+            <i className="ti ti-x text-lg" />
+          </button>
+        </div>
+
+        <div className="max-h-[70vh] overflow-y-auto px-5 py-4">
+          {loading && (
+            <div className="space-y-2">
+              {[0, 1, 2].map((i) => (
+                <div key={i} className="h-12 rounded-xl bg-cb-bg-soft animate-pulse" />
+              ))}
+            </div>
+          )}
+
+          {!loading && error && (
+            <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+              {error}
+            </div>
+          )}
+
+          {!loading && !error && (
+            <>
+              {items.length > 0 ? (
+                <>
+                  <div className="hidden sm:block overflow-hidden rounded-xl border border-cb-secondary/40">
+                    <table className="w-full text-sm">
+                      <thead className="bg-cb-bg-soft text-xs text-cb-ink-soft">
+                        <tr>
+                          <th className="px-4 py-3 text-left font-semibold">ช่อง</th>
+                          {isOutOfStock && (
+                            <th className="px-4 py-3 text-left font-semibold">สินค้าที่ต้องเติม</th>
+                          )}
+                          {isDoorOpen && (
+                            <th className="px-4 py-3 text-left font-semibold">สถานะ</th>
+                          )}
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-cb-secondary/30">
+                        {items.map((item, index) => (
+                          <tr key={item.id ?? index} className="bg-white">
+                            <td className="px-4 py-3 font-semibold text-cb-ink">
+                              ช่อง {item.slotNumber ?? '-'}
+                            </td>
+                            {isOutOfStock && (
+                              <td className="px-4 py-3 text-cb-ink-soft">
+                                {item.productName ?? 'ไม่ระบุสินค้า'}
+                              </td>
+                            )}
+                            {isDoorOpen && (
+                              <td className="px-4 py-3 text-cb-ink-soft">
+                                ถูกเปิดผิดปกติ
+                              </td>
+                            )}
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+
+                  <div className="sm:hidden space-y-2">
+                    {items.map((item, index) => (
+                      <div
+                        key={item.id ?? index}
+                        className="rounded-xl border border-cb-secondary/40 bg-white px-4 py-3"
+                      >
+                        <div className="flex items-center justify-between gap-3">
+                          <span className="text-xs text-cb-ink-soft">ช่อง</span>
+                          <span className="text-sm font-semibold text-cb-ink">
+                            {item.slotNumber ?? '-'}
+                          </span>
+                        </div>
+                        <div className="mt-2 flex items-start justify-between gap-3">
+                          <span className="text-xs text-cb-ink-soft">
+                            {isOutOfStock ? 'สินค้าที่ต้องเติม' : 'สถานะ'}
+                          </span>
+                          <span className="text-sm text-cb-ink text-right">
+                            {isOutOfStock
+                              ? item.productName ?? 'ไม่ระบุสินค้า'
+                              : 'ถูกเปิดผิดปกติ'}
+                          </span>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </>
+              ) : (
+                <div className="rounded-xl border border-cb-secondary/40 bg-cb-bg-soft px-4 py-5 text-center text-sm text-cb-ink-soft">
+                  {isDoorOpen ? 'ยังไม่มีข้อมูลช่องที่ถูกเปิด' : 'ยังไม่มีข้อมูลสินค้าในรายการนี้'}
+                </div>
+              )}
+            </>
+          )}
+        </div>
+      </div>
+
+      <style>{`
+        @keyframes modalIn {
+          from { opacity: 0; transform: translateY(12px); }
+          to   { opacity: 1; transform: translateY(0); }
+        }
+      `}</style>
+    </div>
+  );
+}
 
 function Pagination({ page, totalPages, totalItems, perPage, onChange }) {
   if (totalPages <= 1) return null;
@@ -522,6 +715,12 @@ export default function NotificationsPage() {
   const initialLoadDone = useRef(false);
 
   const [actionLoading, setActionLoading] = useState(false);
+  const [detailModal, setDetailModal] = useState({
+    open: false,
+    notification: null,
+    loading: false,
+    error: null,
+  });
 
   const [filters, setFilters] = useState({
     type: 'ALL',
@@ -717,6 +916,44 @@ export default function NotificationsPage() {
     } finally {
       setActionLoading(false);
     }
+  }
+
+  async function handleOpenDetail(notification) {
+    setDetailModal({
+      open: true,
+      notification,
+      loading: true,
+      error: null,
+    });
+
+    try {
+      const detail = await fetchNotification(notification.id);
+
+      setDetailModal({
+        open: true,
+        notification: detail ?? notification,
+        loading: false,
+        error: null,
+      });
+    } catch (err) {
+      setDetailModal({
+        open: true,
+        notification,
+        loading: false,
+        error: err.message === 'SESSION_EXPIRED'
+          ? 'เซสชันหมดอายุ กรุณาเข้าสู่ระบบใหม่'
+          : err.message,
+      });
+    }
+  }
+
+  function handleCloseDetail() {
+    setDetailModal({
+      open: false,
+      notification: null,
+      loading: false,
+      error: null,
+    });
   }
 
   // ─────────────────────────────────────────────────────────
@@ -1180,6 +1417,7 @@ export default function NotificationsPage() {
                   notif={n}
                   onRead={handleRead}
                   onResolve={handleResolve}
+                  onDetail={handleOpenDetail}
                 />
               ))}
             </div>
@@ -1244,6 +1482,7 @@ export default function NotificationsPage() {
                     notif={n}
                     onRead={handleRead}
                     onResolve={handleResolve}
+                    onDetail={handleOpenDetail}
                   />
                 ))}
               </div>
@@ -1262,6 +1501,15 @@ export default function NotificationsPage() {
           />
         )}
       </main>
+
+      {detailModal.open && (
+        <NotificationDetailModal
+          notification={detailModal.notification}
+          loading={detailModal.loading}
+          error={detailModal.error}
+          onClose={handleCloseDetail}
+        />
+      )}
     </div>
   );
 }

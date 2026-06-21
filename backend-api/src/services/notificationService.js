@@ -100,12 +100,14 @@ export async function handleOutOfStock({ machineId, slotNumber, productId, produ
 // DOOR_OPEN_ADMIN และ DOOR_OPEN_CUSTOMER ไม่ผ่านฟังก์ชันนี้
 
 // ─── DOOR_OPEN ─────────────────────────────────────────────
-export async function handleDoorOpen({ machineId }) {
+export async function handleDoorOpen({ machineId, slotNumber }) {
   const machine = await prisma.machine.findUnique({
     where: { id: Number(machineId) },
     select: { name: true },
   });
   const machineName = machine?.name ?? `#${machineId}`;
+  const parsedSlotNumber = Number(slotNumber);
+  const hasSlotNumber = Number.isInteger(parsedSlotNumber) && parsedSlotNumber > 0;
 
   const existing = await findActiveDoorNotification(Number(machineId));
   
@@ -115,6 +117,16 @@ export async function handleDoorOpen({ machineId }) {
       where: { id: existing.id },
       data: {
         updatedAt: new Date(), // บังคับดันเวลาให้เป็นปัจจุบัน
+        ...(hasSlotNumber && !existing.items.some((item) => item.slotNumber === parsedSlotNumber)
+          ? {
+              items: {
+                create: {
+                  slotNumber: parsedSlotNumber,
+                  detail: 'Unauthorized door open detected',
+                },
+              },
+            }
+          : {}),
       },
       include: { items: true },
     });
@@ -129,7 +141,19 @@ export async function handleDoorOpen({ machineId }) {
       machineId: Number(machineId),
   title: `พบการเปิดประตูผิดปกติ — ${machineName}`,
 message:
-`ตู้ ${machineName} ตรวจพบการเปิดประตูโดยไม่ได้รับอนุญาต กรุณาตรวจสอบทันที`
+hasSlotNumber
+  ? `ตู้ ${machineName} ตรวจพบการเปิดช่อง ${parsedSlotNumber} โดยไม่ได้รับอนุญาต กรุณาตรวจสอบทันที`
+  : `ตู้ ${machineName} ตรวจพบการเปิดประตูโดยไม่ได้รับอนุญาต กรุณาตรวจสอบทันที`,
+      ...(hasSlotNumber
+        ? {
+            items: {
+              create: {
+                slotNumber: parsedSlotNumber,
+                detail: 'Unauthorized door open detected',
+              },
+            },
+          }
+        : {}),
     },
     include: { items: true },
   });

@@ -59,8 +59,8 @@ const PAYMENT_STATUS_CONFIG = {
     cardBorder: 'border-l-red-400',
     dot: 'bg-red-500',
   },
-  CANCELLED: {
-    label: 'ยกเลิก',
+  EXPIRED: {
+    label: 'หมดอายุ',
     badge: 'bg-slate-100 text-slate-500 ring-1 ring-slate-200',
     accent: 'bg-slate-400',
     cardBorder: 'border-l-slate-300',
@@ -254,7 +254,7 @@ function TransactionCard({ tx }) {
 
 // ── Filter Panel ──────────────────────────────────────────────────────────────
 
-const STATUS_OPTIONS = ['SUCCEEDED', 'PENDING', 'FAILED', 'CANCELLED'];
+const STATUS_OPTIONS = ['SUCCEEDED', 'PENDING', 'FAILED', 'EXPIRED'];
 
 function FilterPanel({ filters, onChange, onReset }) {
   return (

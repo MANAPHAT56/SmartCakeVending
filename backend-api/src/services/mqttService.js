@@ -254,7 +254,10 @@ function attachClientListeners(mqttClient) {
     try {
       if (operationalState === 'DOOR_OPEN') {
         // เปิดโดยไม่ได้รับอนุญาต — แจ้งเตือนภัย
-        await handleDoorOpen({ machineId: Number(machineId) });
+        await handleDoorOpen({
+          machineId: Number(machineId),
+          slotNumber: payload.slot ?? payload.slotNumber ?? payload.slot_number ?? null,
+        });
 
       } else if (operationalState === 'DOOR_OPEN_ADMIN') {
         // admin สั่งเปิดจาก dashboard — log เงียบๆ (AdminLog บันทึกไว้แล้วตอน controller)

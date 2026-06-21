@@ -488,7 +488,7 @@ export default function AuthSystem() {
           <div className="auth-header">
             <div className="auth-logo">
               <div className="auth-logo-icon"><Cake size={26} color="#fff" /></div>
-              <span className="auth-logo-text">CakeบินManager</span>
+              <span className="auth-logo-text">บ้านกล่องเค้ก Manager</span>
             </div>
             <div className="auth-title">
               {isProfile ? 'ยินดีต้อนรับ' : currentView === 'login' ? 'เข้าสู่ระบบ' : 'สมัครสมาชิก'}
