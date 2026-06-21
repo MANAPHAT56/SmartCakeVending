@@ -1,8 +1,6 @@
 import { prisma } from '../lib/prisma.js';
 import { broadcastAdminEvent } from '../routes/machineStream.js';
 
-// time window รวม event เดียวกันภายใน 1 ชั่วโมง
-const AGGREGATE_WINDOW_MS =  60 * 60 * 1000;
 
 // ─── helpers ──────────────────────────────────────────────
 
