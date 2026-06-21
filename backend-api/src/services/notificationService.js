@@ -4,18 +4,6 @@ import { broadcastAdminEvent } from '../routes/machineStream.js';
 
 // ─── helpers ──────────────────────────────────────────────
 
-async function findActiveNotification(machineId, type) {
-  return prisma.notification.findFirst({
-    where: {
-      machineId,
-      type,
-      isRead: false,
-      resolvedAt: null,
-      // ❌ เอาเงื่อนไข createdAt ย้อนหลัง 1 ชั่วโมงออก เพื่อให้มีผลกับทุกรายการที่ยังไม่อ่าน
-    },
-    include: { items: true },
-  });
-}
 
 async function findActiveUnresolvedNotification(machineId, type) {
   return prisma.notification.findFirst({
