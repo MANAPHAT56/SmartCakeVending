@@ -101,18 +101,41 @@ export async function handleOutOfStock({ machineId, slotNumber, productId, produ
 
 // ─── DOOR_OPEN ─────────────────────────────────────────────
 export async function handleDoorOpen({ machineId, slotNumber }) {
-  const machine = await prisma.machine.findUnique({
-    where: { id: Number(machineId) },
-    select: { name: true },
-  });
-  const machineName = machine?.name ?? `#${machineId}`;
+  const parsedMachineId = Number(machineId);
   const parsedSlotNumber = Number(slotNumber);
   const hasSlotNumber = Number.isInteger(parsedSlotNumber) && parsedSlotNumber > 0;
 
-  const existing = await findActiveDoorNotification(Number(machineId));
+  // 🟢 1. ตรวจสอบสต็อกสินค้าก่อน (ถ้ามีการระบุช่อง)
+  if (hasSlotNumber) {
+    const slot = await prisma.slot.findUnique({
+      where: {
+        machineId_slotNumber: {
+          machineId: parsedMachineId,
+          slotNumber: parsedSlotNumber,
+        },
+      },
+      select: { stockQuantity: true },
+    });
+
+    // หากไม่พบข้อมูลช่อง หรือ สินค้าหมดแล้ว (สต็อก <= 0) ให้หยุดการทำงานและไม่แจ้งเตือน
+    if (!slot || slot.stockQuantity <= 0) {
+      console.log(`[DOOR_OPEN] Ignored: Machine ${parsedMachineId} Slot ${parsedSlotNumber} is empty. No product to steal.`);
+      return null; 
+    }
+  }
+
+  // 🟢 2. ดึงข้อมูลตู้เพื่อใช้ตั้งชื่อ
+  const machine = await prisma.machine.findUnique({
+    where: { id: parsedMachineId },
+    select: { name: true },
+  });
+  const machineName = machine?.name ?? `#${parsedMachineId}`;
+
+  // 🟢 3. ตรวจสอบการแจ้งเตือนที่ค้างอยู่ (Active)
+  const existing = await findActiveDoorNotification(parsedMachineId);
   
   if (existing) {
-    // 🟢 ถ้าเจออันเดิมที่ยังไม่อ่าน/ยังไม่เคลียร์ -> อัปเดตเวลาตัวเดิมลงไป
+    // ถ้าเจออันเดิมที่ยังไม่อ่าน/ยังไม่เคลียร์ -> อัปเดตเวลาตัวเดิมลงไป
     const updated = await prisma.notification.update({
       where: { id: existing.id },
       data: {
@@ -134,16 +157,16 @@ export async function handleDoorOpen({ machineId, slotNumber }) {
     await broadcastNotification(updated);
     return updated;
   }
-  // สร้างใหม่ (กรณีไม่มีค้างไว้)
+
+  // 🟢 4. สร้างการแจ้งเตือนใหม่ (กรณีไม่มีค้างไว้)
   const created = await prisma.notification.create({
     data: {
-      type:      'DOOR_OPEN',
-      machineId: Number(machineId),
-  title: `พบการเปิดประตูผิดปกติ — ${machineName}`,
-message:
-hasSlotNumber
-  ? `ตู้ ${machineName} ตรวจพบการเปิดช่อง ${parsedSlotNumber} โดยไม่ได้รับอนุญาต กรุณาตรวจสอบทันที`
-  : `ตู้ ${machineName} ตรวจพบการเปิดประตูโดยไม่ได้รับอนุญาต กรุณาตรวจสอบทันที`,
+      type: 'DOOR_OPEN',
+      machineId: parsedMachineId,
+      title: `พบการเปิดประตูผิดปกติ — ${machineName}`,
+      message: hasSlotNumber
+        ? `ตู้ ${machineName} ตรวจพบการเปิดช่อง ${parsedSlotNumber} โดยไม่ได้รับอนุญาต กรุณาตรวจสอบทันที`
+        : `ตู้ ${machineName} ตรวจพบการเปิดประตูโดยไม่ได้รับอนุญาต กรุณาตรวจสอบทันที`,
       ...(hasSlotNumber
         ? {
             items: {
