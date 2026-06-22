@@ -438,7 +438,7 @@ export async function updateMachineSlot(req, res, next) {
 export async function getFillModeStatus(req, res, next) {
   try {
     const { id: machineId } = await resolveMachineRef(req.params.uuid);
-    const status = await getFillModeState(machineId, { refresh: true });
+    const status = await getFillModeState(machineId);
     const slots = await buildFillModeSlotSnapshot(machineId, []);
     return success(res, { ...status, slots });
   } catch (err) {

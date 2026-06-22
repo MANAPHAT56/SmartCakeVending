@@ -9,6 +9,7 @@ import {
 import { useMachineStream } from '../hooks/useMachineStream';
 
 const SLOT_COUNT = 12;
+const STATUS_SYNC_INTERVAL_MS = 15 * 1000;
 
 function formatTimer(seconds) {
   const safe = Math.max(0, Number(seconds) || 0);
@@ -32,9 +33,22 @@ function normalizeSlots(slots = []) {
   });
 }
 
+function remainingMsFromStatus(status) {
+  if (!status?.active) return 0;
+
+  const expiresAtMs = Number(status.expiresAtMs);
+  const serverTimeMs = Number(status.serverTimeMs);
+  if (Number.isFinite(expiresAtMs) && Number.isFinite(serverTimeMs)) {
+    return Math.max(0, expiresAtMs - serverTimeMs);
+  }
+
+  return Math.max(0, Number(status.ttlSeconds) || 0) * 1000;
+}
+
 export default function FillModePanel({ machineUuid }) {
   const [active, setActive] = useState(false);
   const [ttlSeconds, setTtlSeconds] = useState(0);
+  const [fillModeDeadlineMs, setFillModeDeadlineMs] = useState(null);
   const [slots, setSlots] = useState(() => normalizeSlots());
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -44,32 +58,61 @@ export default function FillModePanel({ machineUuid }) {
   const [selectedSlots, setSelectedSlots] = useState(() => new Set());
   const [confirmAllOpen, setConfirmAllOpen] = useState(false);
 
-  const loadStatus = useCallback(async () => {
+  const applyFillModeStatus = useCallback((status, { updateSlots = true } = {}) => {
+    const remainingMs = remainingMsFromStatus(status);
+    const nextActive = Boolean(status.active) && remainingMs > 0;
+
+    setActive(nextActive);
+    setTtlSeconds(Math.ceil(remainingMs / 1000));
+    setFillModeDeadlineMs(nextActive ? Date.now() + remainingMs : null);
+    if (!nextActive) {
+      setSelectMode(false);
+      setSelectedSlots(new Set());
+      setConfirmAllOpen(false);
+    }
+
+    if (updateSlots) {
+      setSlots(normalizeSlots(status.slots ?? []));
+    }
+  }, []);
+
+  const loadStatus = useCallback(async ({ silent = false } = {}) => {
     try {
-      setLoading(true);
+      if (!silent) setLoading(true);
       setError(null);
       const status = await fetchFillModeStatus(machineUuid);
-      setActive(Boolean(status.active));
-      setTtlSeconds(status.ttlSeconds ?? 0);
-      setSlots(normalizeSlots(status.slots ?? []));
+      applyFillModeStatus(status);
     } catch (err) {
       setError(err.message);
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
-  }, [machineUuid]);
+  }, [applyFillModeStatus, machineUuid]);
 
   useEffect(() => {
     loadStatus();
   }, [loadStatus]);
 
   useEffect(() => {
-    if (!active || ttlSeconds <= 0) return undefined;
+    if (!active || !fillModeDeadlineMs) return undefined;
     const timer = window.setInterval(() => {
-      setTtlSeconds((current) => Math.max(0, current - 1));
+      const remainingSeconds = Math.max(0, Math.ceil((fillModeDeadlineMs - Date.now()) / 1000));
+      setTtlSeconds(remainingSeconds);
+      if (remainingSeconds <= 0) {
+        setActive(false);
+        setFillModeDeadlineMs(null);
+      }
     }, 1000);
     return () => window.clearInterval(timer);
-  }, [active, ttlSeconds]);
+  }, [active, fillModeDeadlineMs]);
+
+  useEffect(() => {
+    if (!active) return undefined;
+    const timer = window.setInterval(() => {
+      loadStatus({ silent: true });
+    }, STATUS_SYNC_INTERVAL_MS);
+    return () => window.clearInterval(timer);
+  }, [active, loadStatus]);
 
   useMachineStream(machineUuid, (event) => {
     if (event.type !== 'fill_mode_update') return;
@@ -79,12 +122,13 @@ export default function FillModePanel({ machineUuid }) {
     }
 
     if (typeof event.ttlSeconds === 'number') {
-      setTtlSeconds(event.ttlSeconds);
+      applyFillModeStatus(event, { updateSlots: false });
     }
 
     if (event.active === false || event.action === 'FILLING_END') {
       setActive(false);
       setTtlSeconds(0);
+      setFillModeDeadlineMs(null);
       setSelectMode(false);
       setSelectedSlots(new Set());
       setSuccessMessage('โหมดเติมของสิ้นสุดแล้ว');
@@ -93,7 +137,7 @@ export default function FillModePanel({ machineUuid }) {
     }
 
     if (event.active === true || event.operationalState === 'DOOR_OPEN_FILL_SLOT') {
-      setActive(true);
+      applyFillModeStatus(event, { updateSlots: false });
     }
   });
 
@@ -114,8 +158,7 @@ export default function FillModePanel({ machineUuid }) {
       setBusy(true);
       setError(null);
       const status = await startFillModeApi(machineUuid);
-      setActive(true);
-      setTtlSeconds(status.ttlSeconds ?? 3600);
+      applyFillModeStatus(status, { updateSlots: false });
       await loadStatus();
       showSuccess('เริ่มโหมดเติมของแล้ว');
     } catch (err) {
@@ -132,6 +175,7 @@ export default function FillModePanel({ machineUuid }) {
       await endFillModeApi(machineUuid);
       setActive(false);
       setTtlSeconds(0);
+      setFillModeDeadlineMs(null);
       setSelectMode(false);
       setSelectedSlots(new Set());
       showSuccess('เติมของสำเร็จ');

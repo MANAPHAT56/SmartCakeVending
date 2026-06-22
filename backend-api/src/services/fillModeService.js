@@ -17,34 +17,46 @@ function normalizeOpenSlots(openSlots = []) {
   );
 }
 
+function fillModeStatusPayload(active, ttlSeconds) {
+  const serverTimeMs = Date.now();
+  return {
+    active,
+    ttlSeconds,
+    serverTimeMs,
+    expiresAtMs: active && ttlSeconds > 0 ? serverTimeMs + (ttlSeconds * 1000) : null,
+  };
+}
+
 export async function getFillModeStatus(machineId, { refresh = false } = {}) {
   const redis = await getRedisClient();
   const key = fillModeKey(machineId);
   const exists = await redis.exists(key);
 
   if (!exists) {
-    return { active: false, ttlSeconds: 0 };
+    return fillModeStatusPayload(false, 0);
   }
 
   if (refresh) {
     await redis.expire(key, FILL_MODE_TTL_SECONDS);
-    return { active: true, ttlSeconds: FILL_MODE_TTL_SECONDS };
+    return fillModeStatusPayload(true, FILL_MODE_TTL_SECONDS);
   }
 
   const ttl = await redis.ttl(key);
-  return { active: true, ttlSeconds: ttl > 0 ? ttl : 0 };
+  return ttl > 0
+    ? fillModeStatusPayload(true, ttl)
+    : fillModeStatusPayload(false, 0);
 }
 
 export async function startFillMode(machineId) {
   const redis = await getRedisClient();
   await redis.set(fillModeKey(machineId), '1', { EX: FILL_MODE_TTL_SECONDS });
-  return { active: true, ttlSeconds: FILL_MODE_TTL_SECONDS };
+  return fillModeStatusPayload(true, FILL_MODE_TTL_SECONDS);
 }
 
 export async function endFillMode(machineId) {
   const redis = await getRedisClient();
   await redis.del(fillModeKey(machineId));
-  return { active: false, ttlSeconds: 0 };
+  return fillModeStatusPayload(false, 0);
 }
 
 export async function buildFillModeSlotSnapshot(machineId, openSlots = []) {
@@ -91,8 +103,9 @@ export async function broadcastFillModeUpdate(machineId, payload = {}) {
 
 export async function handleFillModeDoorStatus(machineId, openSlots = [], payload = {}) {
   const slots = await buildFillModeSlotSnapshot(machineId, openSlots);
+  const status = await getFillModeStatus(machineId);
   await broadcastFillModeUpdate(machineId, {
-    active: true,
+    ...status,
     operationalState: 'DOOR_OPEN_FILL_SLOT',
     open_slots: Array.from(normalizeOpenSlots(openSlots)),
     slots,
