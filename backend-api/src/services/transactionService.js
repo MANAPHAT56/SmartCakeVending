@@ -75,7 +75,7 @@ export async function getTransactions(page = 1, limit = 10, filters = {}) {
 
   const skip = (page - 1) * limit;
 
-  const [totalItems, transactions] = await prisma.$transaction([
+  const [totalItems, transactions, amountSummary, statusSummary] = await prisma.$transaction([
     prisma.transaction.count({ where }),
     prisma.transaction.findMany({
       where,
@@ -86,9 +86,21 @@ export async function getTransactions(page = 1, limit = 10, filters = {}) {
         machine: { select: { uuid: true } },
       },
     }),
+    prisma.transaction.aggregate({
+      where,
+      _sum: { amount: true },
+    }),
+    prisma.transaction.groupBy({
+      by: ['paymentStatus'],
+      where,
+      _count: { _all: true },
+    }),
   ]);
 
   const totalPages = Math.ceil(totalItems / limit);
+  const statusCounts = Object.fromEntries(
+    statusSummary.map((row) => [row.paymentStatus, row._count._all]),
+  );
 
   return {
     data: transactions.map(formatTransaction),
@@ -97,6 +109,13 @@ export async function getTransactions(page = 1, limit = 10, filters = {}) {
       per_page: limit,
       total_pages: totalPages,
       total_items: totalItems,
+    },
+    summary: {
+      total_count: totalItems,
+      total_amount: Number(amountSummary._sum.amount ?? 0),
+      status_counts: statusCounts,
+      completed_count: statusCounts.SUCCEEDED ?? 0,
+      pending_count: statusCounts.PENDING ?? 0,
     },
   };
 }

@@ -515,6 +515,7 @@ const DEFAULT_FILTERS = {
 export default function TransactionsPage() {
   const [transactions, setTransactions] = useState([]);
   const [pagination, setPagination]     = useState(null);
+  const [summary, setSummary]           = useState(null);
   const [loading, setLoading]           = useState(true);
   const [error, setError]               = useState(null);
   const [page, setPage]                 = useState(1);
@@ -527,10 +528,9 @@ export default function TransactionsPage() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }, [page]);
 
-  // Summary stats from current page
-  const totalAmount    = transactions.reduce((s, tx) => s + tx.amount, 0);
-  const completedCount = transactions.filter((tx) => tx.payment_status === 'SUCCEEDED').length;
-  const pendingCount   = transactions.filter((tx) => tx.payment_status === 'PENDING').length;
+  const totalAmount    = summary?.total_amount ?? 0;
+  const completedCount = summary?.completed_count ?? 0;
+  const pendingCount   = summary?.pending_count ?? 0;
 
   const filtersKey = useMemo(() => JSON.stringify(filters), [filters]);
 
@@ -542,6 +542,7 @@ export default function TransactionsPage() {
       .then((result) => {
         setTransactions(result.data);
         setPagination(result.pagination);
+        setSummary(result.summary ?? null);
       })
       .catch((err) => setError(err.message))
       .finally(() => setLoading(false));
@@ -638,7 +639,7 @@ export default function TransactionsPage() {
               <SummaryCard
                 label="สำเร็จ"
                 value={completedCount}
-                sub={`จาก ${transactions.length} รายการ`}
+                sub="ทุกหน้าที่ตรงตัวกรอง"
                 accentClass="border-emerald-200"
                 icon={
                   <svg className="h-5 w-5 text-emerald-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -649,7 +650,7 @@ export default function TransactionsPage() {
               <SummaryCard
                 label="รอดำเนินการ"
                 value={pendingCount}
-                sub="หน้านี้"
+                sub="ทุกหน้าที่ตรงตัวกรอง"
                 accentClass="border-amber-200"
                 icon={
                   <svg className="h-5 w-5 text-amber-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -660,7 +661,7 @@ export default function TransactionsPage() {
               <SummaryCard
                 label="ยอดรวม"
                 value={formatCurrency(totalAmount)}
-                sub={`หน้า ${pagination.current_page}/${pagination.total_pages}`}
+                sub="รวมทุกหน้าที่ตรงตัวกรอง"
                 accentClass="border-indigo-200"
                 icon={
                   <svg className="h-5 w-5 text-indigo-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
