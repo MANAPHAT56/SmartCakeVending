@@ -77,9 +77,9 @@ export default function MachineDashboard({ embedded = false }) {
   }, [selectedSlotNumber]);
 
   useMachineStream(machineUuid, (event) => {
-    if (event.type === 'machine_status' || event.type === 'connection_status') {
+    if (event.type === 'machine_status' || event.type === 'connection_status' || event.type === 'telemetry_update') {
       if (event.connectionStatus) setLiveConnection(event.connectionStatus);
-      if (event.type === 'machine_status' && event.operationalState) {
+      if ((event.type === 'machine_status' || event.type === 'telemetry_update') && event.operationalState) {
         setLiveOperational(event.operationalState);
       }
     }

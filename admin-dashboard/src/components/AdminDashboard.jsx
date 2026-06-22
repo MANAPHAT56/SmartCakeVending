@@ -216,6 +216,25 @@ export default function AdminDashboard() {
         break;
       }
 
+      case 'telemetry_update': {
+        const key = sseMachineKey(data);
+        if (!key) break;
+        setLiveStatus((prev) => ({
+          ...prev,
+          [key]: {
+            connectionStatus: data.connectionStatus ?? prev[key]?.connectionStatus,
+            operationalState: data.operationalState ?? prev[key]?.operationalState ?? 'IDLE',
+          },
+        }));
+        setLiveEvents((prev) => ({
+          ...prev,
+          [key]: data.operationalState && data.operationalState !== 'IDLE'
+            ? data.operationalState.replace(/_/g, ' ').toLowerCase()
+            : prev[key] ?? '',
+        }));
+        break;
+      }
+
       case 'stock_update': {
         const key = sseMachineKey(data);
         if (!key) break;

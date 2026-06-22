@@ -92,10 +92,10 @@ export default function MachineDetailPage() {
         ...prev,
         connection_status: event.connectionStatus ?? prev.connection_status,
         connectionStatus: event.connectionStatus ?? prev.connectionStatus,
-        operational_state: event.type === 'machine_status' && event.operationalState
+        operational_state: (event.type === 'machine_status' || event.type === 'telemetry_update') && event.operationalState
           ? event.operationalState
           : prev.operational_state,
-        operationalState: event.type === 'machine_status' && event.operationalState
+        operationalState: (event.type === 'machine_status' || event.type === 'telemetry_update') && event.operationalState
           ? event.operationalState
           : prev.operationalState,
         last_seen_at: event.lastSeenAt ?? event.last_seen_at ?? prev.last_seen_at,

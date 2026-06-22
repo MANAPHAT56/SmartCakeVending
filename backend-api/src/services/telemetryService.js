@@ -219,7 +219,9 @@ export function applyLatestTelemetry(machineDto, latestTelemetry) {
   return {
     ...machineDto,
     operational_state: latestTelemetry.operationalState ?? machineDto.operational_state,
+    operationalState: latestTelemetry.operationalState ?? machineDto.operationalState,
     last_seen_at: latestTelemetry.lastSeenAt ?? machineDto.last_seen_at,
+    lastSeenAt: latestTelemetry.lastSeenAt ?? machineDto.lastSeenAt,
     telemetry: {
       ...(machineDto.telemetry ?? {}),
       firmware_version: latestTelemetry.firmwareVersion ?? machineDto.telemetry?.firmware_version ?? null,

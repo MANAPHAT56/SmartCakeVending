@@ -198,14 +198,9 @@ function attachClientListeners(mqttClient) {
     // ที่ยังไม่ได้แก้จริงโดยไม่ตั้งใจ
     if (payload.type === 'HEARTBEAT') {
       let telemetry = null;
-      const {
-        operationalState: _heartbeatOperationalState,
-        operational_state: _heartbeatOperationalStateSnake,
-        ...heartbeatTelemetry
-      } = payload;
 
       try {
-        telemetry = await storeLatestTelemetry(machineId, heartbeatTelemetry);
+        telemetry = await storeLatestTelemetry(machineId, payload);
       } catch (err) {
         logMqttError(
           'mqtt.telemetry_cache_failed',
@@ -219,6 +214,7 @@ function attachClientListeners(mqttClient) {
           machineId,
           type: 'telemetry_update',
           connectionStatus: 'ONLINE',
+          operationalState: telemetry.operationalState,
           telemetry,
         });
       }

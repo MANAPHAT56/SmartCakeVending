@@ -158,12 +158,12 @@ export default function MachineListPage() {
   useAdminStream((event) => {
     const key = sseMachineKey(event);
     if (!key) return;
-    if (event.type === 'machine_status' || event.type === 'connection_status') {
+    if (event.type === 'machine_status' || event.type === 'connection_status' || event.type === 'telemetry_update') {
       setLiveStatus((prev) => ({
         ...prev,
         [key]: {
           connectionStatus: event.connectionStatus ?? prev[key]?.connectionStatus,
-          operationalState: event.type === 'machine_status'
+          operationalState: event.type === 'machine_status' || event.type === 'telemetry_update'
             ? event.operationalState ?? prev[key]?.operationalState
             : prev[key]?.operationalState,
           lastSeenAt: event.lastSeenAt ?? event.last_seen_at ?? prev[key]?.lastSeenAt,
