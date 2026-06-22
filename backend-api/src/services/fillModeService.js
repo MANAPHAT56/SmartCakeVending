@@ -9,6 +9,10 @@ function fillModeKey(machineId) {
   return `FILL_MODE_OPEN:${machineId}`;
 }
 
+function fillModeOpenSlotsKey(machineId) {
+  return `FILL_MODE_OPEN_SLOTS:${machineId}`;
+}
+
 function normalizeOpenSlots(openSlots = []) {
   return new Set(
     openSlots
@@ -25,6 +29,28 @@ function fillModeStatusPayload(active, ttlSeconds) {
     serverTimeMs,
     expiresAtMs: active && ttlSeconds > 0 ? serverTimeMs + (ttlSeconds * 1000) : null,
   };
+}
+
+async function getCachedOpenSlots(machineId) {
+  const redis = await getRedisClient();
+  const raw = await redis.get(fillModeOpenSlotsKey(machineId));
+  if (!raw) return [];
+
+  try {
+    const parsed = JSON.parse(raw);
+    return Array.from(normalizeOpenSlots(Array.isArray(parsed) ? parsed : []));
+  } catch {
+    return [];
+  }
+}
+
+async function setCachedOpenSlots(machineId, openSlots = [], ttlSeconds = FILL_MODE_TTL_SECONDS) {
+  const redis = await getRedisClient();
+  const normalized = Array.from(normalizeOpenSlots(openSlots));
+  await redis.set(fillModeOpenSlotsKey(machineId), JSON.stringify(normalized), {
+    EX: Math.max(1, Number(ttlSeconds) || FILL_MODE_TTL_SECONDS),
+  });
+  return normalized;
 }
 
 export async function getFillModeStatus(machineId, { refresh = false } = {}) {
@@ -50,13 +76,19 @@ export async function getFillModeStatus(machineId, { refresh = false } = {}) {
 export async function startFillMode(machineId) {
   const redis = await getRedisClient();
   await redis.set(fillModeKey(machineId), '1', { EX: FILL_MODE_TTL_SECONDS });
+  await redis.del(fillModeOpenSlotsKey(machineId));
   return fillModeStatusPayload(true, FILL_MODE_TTL_SECONDS);
 }
 
 export async function endFillMode(machineId) {
   const redis = await getRedisClient();
-  await redis.del(fillModeKey(machineId));
+  await redis.del([fillModeKey(machineId), fillModeOpenSlotsKey(machineId)]);
   return fillModeStatusPayload(false, 0);
+}
+
+export async function getFillModeSlotSnapshot(machineId) {
+  const openSlots = await getCachedOpenSlots(machineId);
+  return buildFillModeSlotSnapshot(machineId, openSlots);
 }
 
 export async function buildFillModeSlotSnapshot(machineId, openSlots = []) {
@@ -102,12 +134,13 @@ export async function broadcastFillModeUpdate(machineId, payload = {}) {
 }
 
 export async function handleFillModeDoorStatus(machineId, openSlots = [], payload = {}) {
-  const slots = await buildFillModeSlotSnapshot(machineId, openSlots);
   const status = await getFillModeStatus(machineId);
+  const cachedOpenSlots = await setCachedOpenSlots(machineId, openSlots, status.ttlSeconds);
+  const slots = await buildFillModeSlotSnapshot(machineId, cachedOpenSlots);
   await broadcastFillModeUpdate(machineId, {
     ...status,
     operationalState: 'DOOR_OPEN_FILL_SLOT',
-    open_slots: Array.from(normalizeOpenSlots(openSlots)),
+    open_slots: cachedOpenSlots,
     slots,
     ts: payload.ts ?? Date.now(),
   });

@@ -14,6 +14,7 @@ import {
   broadcastFillModeUpdate,
   buildFillModeSlotSnapshot,
   endFillMode as endFillModeState,
+  getFillModeSlotSnapshot,
   getFillModeStatus as getFillModeState,
   startFillMode as startFillModeState,
 } from '../../services/fillModeService.js';
@@ -439,7 +440,7 @@ export async function getFillModeStatus(req, res, next) {
   try {
     const { id: machineId } = await resolveMachineRef(req.params.uuid);
     const status = await getFillModeState(machineId);
-    const slots = await buildFillModeSlotSnapshot(machineId, []);
+    const slots = await getFillModeSlotSnapshot(machineId);
     return success(res, { ...status, slots });
   } catch (err) {
     next(err);
