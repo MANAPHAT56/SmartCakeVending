@@ -8,16 +8,12 @@ const DEFAULT_TTL_SECONDS = 60 * 60 * 24 * 7;
 
 const TELEMETRY_FIELDS = [
   'firmwareVersion',
-  'hardwareVersion',
   'restartCount',
-  'rssi',
   'freeHeap',
   'uptimeSeconds',
+  'rssi',
   'carrier',
   'signalType',
-  'latitude',
-  'longitude',
-  'province',
 ];
 
 const VALID_OPERATIONAL_STATES = new Set([
@@ -54,25 +50,15 @@ function toNullableInt(value) {
   return Number.isFinite(n) ? n : undefined;
 }
 
-function toNullableDecimal(value) {
-  if (value === undefined || value === null || value === '') return undefined;
-  const n = Number(value);
-  return Number.isFinite(n) ? n : undefined;
-}
-
 export function normalizeTelemetryPayload(payload = {}, receivedAt = new Date()) {
   const telemetry = {
     firmwareVersion: toNullableString(readFirst(payload, 'firmwareVersion', 'firmware_version')),
-    hardwareVersion: toNullableString(readFirst(payload, 'hardwareVersion', 'hardware_version')),
     restartCount: toNullableInt(readFirst(payload, 'restartCount', 'restart_count')),
-    rssi: toNullableInt(payload.rssi),
     freeHeap: toNullableInt(readFirst(payload, 'freeHeap', 'free_heap')),
     uptimeSeconds: toNullableInt(readFirst(payload, 'uptimeSeconds', 'uptime_seconds', 'uptime')),
+    rssi: toNullableInt(payload.rssi),
     carrier: toNullableString(payload.carrier),
     signalType: toNullableString(readFirst(payload, 'signalType', 'signal_type')),
-    latitude: toNullableDecimal(payload.latitude),
-    longitude: toNullableDecimal(payload.longitude),
-    province: toNullableString(payload.province),
   };
 
   const operationalState = readFirst(payload, 'operationalState', 'operational_state') ?? 'IDLE';
@@ -216,16 +202,12 @@ export function stopTelemetryFlushTask() {
 export function telemetryFromMachine(machine) {
   return {
     firmware_version: machine.firmwareVersion ?? null,
-    hardware_version: machine.hardwareVersion ?? null,
     restart_count: machine.restartCount ?? 0,
-    rssi: machine.rssi ?? null,
     free_heap: machine.freeHeap ?? null,
     uptime_seconds: machine.uptimeSeconds ?? null,
+    rssi: machine.rssi ?? null,
     carrier: machine.carrier ?? null,
     signal_type: machine.signalType ?? null,
-    latitude: machine.latitude == null ? null : Number(machine.latitude),
-    longitude: machine.longitude == null ? null : Number(machine.longitude),
-    province: machine.province ?? null,
   };
 }
 
@@ -239,16 +221,12 @@ export function applyLatestTelemetry(machineDto, latestTelemetry) {
     telemetry: {
       ...(machineDto.telemetry ?? {}),
       firmware_version: latestTelemetry.firmwareVersion ?? machineDto.telemetry?.firmware_version ?? null,
-      hardware_version: latestTelemetry.hardwareVersion ?? machineDto.telemetry?.hardware_version ?? null,
       restart_count: latestTelemetry.restartCount ?? machineDto.telemetry?.restart_count ?? 0,
-      rssi: latestTelemetry.rssi ?? machineDto.telemetry?.rssi ?? null,
       free_heap: latestTelemetry.freeHeap ?? machineDto.telemetry?.free_heap ?? null,
       uptime_seconds: latestTelemetry.uptimeSeconds ?? machineDto.telemetry?.uptime_seconds ?? null,
+      rssi: latestTelemetry.rssi ?? machineDto.telemetry?.rssi ?? null,
       carrier: latestTelemetry.carrier ?? machineDto.telemetry?.carrier ?? null,
       signal_type: latestTelemetry.signalType ?? machineDto.telemetry?.signal_type ?? null,
-      latitude: latestTelemetry.latitude ?? machineDto.telemetry?.latitude ?? null,
-      longitude: latestTelemetry.longitude ?? machineDto.telemetry?.longitude ?? null,
-      province: latestTelemetry.province ?? machineDto.telemetry?.province ?? null,
     },
   };
 }

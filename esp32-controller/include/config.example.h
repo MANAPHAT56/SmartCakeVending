@@ -14,6 +14,11 @@
 // Must match machine id in backend / admin
 #define MACHINE_ID 1
 
+// Telemetry metadata
+#define FIRMWARE_VERSION "esp32-controller-dev"
+#define CARRIER "WiFi"
+#define SIGNAL_TYPE "WiFi"
+
 // Unique client id on the broker
 #define MQTT_CLIENT_ID "vending-esp32-machine-1"
 

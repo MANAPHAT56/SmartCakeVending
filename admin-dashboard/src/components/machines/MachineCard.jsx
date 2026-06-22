@@ -53,7 +53,6 @@ export default function MachineCard({ machine, liveStatus, onView, onEdit, onDel
         <div className="min-w-0">
           <h2 className="truncate text-base font-bold text-cb-ink">{machine.name}</h2>
           <p className="mt-1 text-sm text-cb-ink-soft">{machine.location || '-'}</p>
-          <p className="text-xs text-cb-ink-faint">{telemetry.province || '-'}</p>
         </div>
         {(machine.isDeleted ?? machine.is_deleted) && <StatusPill value="DELETED" tone="red" />}
       </div>

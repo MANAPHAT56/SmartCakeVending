@@ -153,10 +153,8 @@ function machineDataFromBody(body = {}, { partial = false } = {}) {
 
   const stringFields = [
     ['firmwareVersion', 'firmware_version'],
-    ['hardwareVersion', 'hardware_version'],
     ['carrier', 'carrier'],
     ['signalType', 'signal_type'],
-    ['province', 'province'],
   ];
   for (const [field, snake] of stringFields) {
     const value = optionalString(readValue(body, telemetry, field, snake));
@@ -174,8 +172,11 @@ function machineDataFromBody(body = {}, { partial = false } = {}) {
     if (value !== undefined) data[field] = value;
   }
 
+  const province = optionalString(body.province);
+  if (province !== undefined) data.province = province;
+
   for (const field of ['latitude', 'longitude']) {
-    const value = optionalNumber(field, readValue(body, telemetry, field));
+    const value = optionalNumber(field, body[field]);
     if (value !== undefined) data[field] = value;
   }
 

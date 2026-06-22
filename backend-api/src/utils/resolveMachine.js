@@ -111,6 +111,9 @@ export function formatMachinePublic(machine, extra = {}) {
 /** List/detail admin + public machine registry */
 export function formatMachineAdmin(machine) {
   return formatMachinePublic(machine, {
+    province: machine.province ?? null,
+    latitude: machine.latitude == null ? null : Number(machine.latitude),
+    longitude: machine.longitude == null ? null : Number(machine.longitude),
     service_status: machine.status,
     serviceStatus: machine.status,
     connection_status: machine.connectionStatus,
@@ -133,16 +136,12 @@ export function formatMachineAdmin(machine) {
     registrationStatus: machine.registrationStatus ?? 'UNREGISTERED',
     telemetry: {
       firmware_version: machine.firmwareVersion ?? null,
-      hardware_version: machine.hardwareVersion ?? null,
       restart_count: machine.restartCount ?? 0,
-      rssi: machine.rssi ?? null,
       free_heap: machine.freeHeap ?? null,
       uptime_seconds: machine.uptimeSeconds ?? null,
+      rssi: machine.rssi ?? null,
       carrier: machine.carrier ?? null,
       signal_type: machine.signalType ?? null,
-      latitude: machine.latitude == null ? null : Number(machine.latitude),
-      longitude: machine.longitude == null ? null : Number(machine.longitude),
-      province: machine.province ?? null,
     },
   });
 }

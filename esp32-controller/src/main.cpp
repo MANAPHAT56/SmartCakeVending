@@ -15,6 +15,18 @@
 #include "config.h"
 #include "pins.h"
 
+#ifndef FIRMWARE_VERSION
+#define FIRMWARE_VERSION "esp32-controller-dev"
+#endif
+
+#ifndef CARRIER
+#define CARRIER "WiFi"
+#endif
+
+#ifndef SIGNAL_TYPE
+#define SIGNAL_TYPE "WiFi"
+#endif
+
 namespace {
 
 WiFiClient wifiClient;
@@ -23,6 +35,7 @@ PubSubClient mqtt(wifiClient);
 char commandTopic[48];
 unsigned long lastMqttReconnectAttempt = 0;
 constexpr unsigned long MQTT_RECONNECT_INTERVAL_MS = 5000;
+RTC_DATA_ATTR int restartCount = 0;
 
 bool relayOnState() {
 #if RELAY_ACTIVE_LOW
@@ -63,8 +76,18 @@ void blinkStatusLed(int times, int delayMs) {
   }
 }
 
+void addTelemetry(JsonDocument& doc) {
+  doc["firmwareVersion"] = FIRMWARE_VERSION;
+  doc["restartCount"] = restartCount;
+  doc["freeHeap"] = ESP.getFreeHeap();
+  doc["uptimeSeconds"] = millis() / 1000;
+  doc["rssi"] = WiFi.status() == WL_CONNECTED ? WiFi.RSSI() : 0;
+  doc["carrier"] = CARRIER;
+  doc["signalType"] = SIGNAL_TYPE;
+}
+
 void publishStatus(const char* event, int slot, const char* detail = nullptr) {
-  StaticJsonDocument<256> doc;
+  StaticJsonDocument<512> doc;
   doc["machine_id"] = MACHINE_ID;
   doc["event"] = event;
   if (slot > 0) {
@@ -73,10 +96,9 @@ void publishStatus(const char* event, int slot, const char* detail = nullptr) {
   if (detail != nullptr) {
     doc["detail"] = detail;
   }
-  doc["rssi"] = WiFi.RSSI();
-  doc["uptime_ms"] = millis();
+  addTelemetry(doc);
 
-  char buffer[256];
+  char buffer[512];
   const size_t len = serializeJson(doc, buffer, sizeof(buffer));
   mqtt.publish(MQTT_STATUS_TOPIC, buffer, len);
 }
@@ -222,6 +244,7 @@ void ensureMqtt() {
 
 void setup() {
   Serial.begin(115200);
+  restartCount += 1;
   delay(500);
   Serial.println();
   Serial.println("=== Smart Vending ESP32 Controller ===");

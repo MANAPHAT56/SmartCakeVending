@@ -112,10 +112,8 @@ function normalizeMachinePayload(payload = {}, { partial = false } = {}) {
 
   const stringTelemetry = [
     ['firmwareVersion', 'firmware_version'],
-    ['hardwareVersion', 'hardware_version'],
     ['carrier', 'carrier'],
     ['signalType', 'signal_type'],
-    ['province', 'province'],
   ];
   for (const [field, snake] of stringTelemetry) {
     const value = read(field, snake);
@@ -141,8 +139,11 @@ function normalizeMachinePayload(payload = {}, { partial = false } = {}) {
     }
   }
 
-  for (const [field, snake] of [['latitude', 'latitude'], ['longitude', 'longitude']]) {
-    const value = read(field, snake);
+  const province = payload.province;
+  if (province !== undefined) data.province = province === null || province === '' ? null : String(province).trim();
+
+  for (const field of ['latitude', 'longitude']) {
+    const value = payload[field];
     if (value !== undefined) {
       if (value === null || value === '') {
         data[field] = null;

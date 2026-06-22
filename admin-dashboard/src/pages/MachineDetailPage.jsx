@@ -103,10 +103,11 @@ export default function MachineDetailPage() {
           ...(prev.telemetry || {}),
           ...event.telemetry,
           firmware_version: event.telemetry.firmwareVersion ?? event.telemetry.firmware_version ?? prev.telemetry?.firmware_version,
-          hardware_version: event.telemetry.hardwareVersion ?? event.telemetry.hardware_version ?? prev.telemetry?.hardware_version,
           restart_count: event.telemetry.restartCount ?? event.telemetry.restart_count ?? prev.telemetry?.restart_count,
           free_heap: event.telemetry.freeHeap ?? event.telemetry.free_heap ?? prev.telemetry?.free_heap,
           uptime_seconds: event.telemetry.uptimeSeconds ?? event.telemetry.uptime_seconds ?? prev.telemetry?.uptime_seconds,
+          rssi: event.telemetry.rssi ?? prev.telemetry?.rssi,
+          carrier: event.telemetry.carrier ?? prev.telemetry?.carrier,
           signal_type: event.telemetry.signalType ?? event.telemetry.signal_type ?? prev.telemetry?.signal_type,
         };
       }
@@ -121,7 +122,6 @@ export default function MachineDetailPage() {
   const overviewItems = useMemo(() => [
     ['Machine name',        machine?.name],
     ['Location',            machine?.location],
-    ['Province',            telemetry.province],
     ['Service status',      machine?.serviceStatus ?? machine?.service_status],
     ['Connection status',   machine?.connectionStatus ?? machine?.connection_status],
     ['Operational state',   machine?.operationalState ?? machine?.operational_state],
@@ -132,16 +132,12 @@ export default function MachineDetailPage() {
 
   const telemetryItems = [
     ['firmwareVersion', telemetry.firmware_version],
-    ['hardwareVersion', telemetry.hardware_version],
     ['restartCount', telemetry.restart_count],
-    ['rssi', telemetry.rssi],
     ['freeHeap', telemetry.free_heap],
     ['uptimeSeconds', telemetry.uptime_seconds],
+    ['rssi', telemetry.rssi],
     ['carrier', telemetry.carrier],
     ['signalType', telemetry.signal_type],
-    ['latitude', telemetry.latitude],
-    ['longitude', telemetry.longitude],
-    ['province', telemetry.province],
   ];
 
   const salesItems = [

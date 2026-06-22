@@ -101,7 +101,6 @@ export default function MachineForm({
     status: valueOf(initialMachine, 'service_status', 'ACTIVE'),
     province: valueOf(initialMachine, 'province'),
     firmware_version: valueOf(initialMachine, 'firmware_version'),
-    hardware_version: valueOf(initialMachine, 'hardware_version'),
     carrier: valueOf(initialMachine, 'carrier'),
     signal_type: valueOf(initialMachine, 'signal_type'),
     latitude: valueOf(initialMachine, 'latitude'),
@@ -124,14 +123,13 @@ export default function MachineForm({
       name: form.name,
       location: form.location,
       status: form.status,
+      province: form.province,
+      latitude: form.latitude === '' ? null : Number(form.latitude),
+      longitude: form.longitude === '' ? null : Number(form.longitude),
       telemetry: {
-        province: form.province,
         firmware_version: form.firmware_version,
-        hardware_version: form.hardware_version,
         carrier: form.carrier,
         signal_type: form.signal_type,
-        latitude: form.latitude === '' ? null : Number(form.latitude),
-        longitude: form.longitude === '' ? null : Number(form.longitude),
       },
     });
   }
@@ -199,15 +197,6 @@ export default function MachineForm({
             className="mt-1 w-full rounded-lg border-2 border-cb-secondary px-3 py-2"
             value={form.firmware_version}
             onChange={(e) => update('firmware_version', e.target.value)}
-          />
-        </label>
-
-        <label className="text-sm font-medium text-cb-ink">
-          Hardware version
-          <input
-            className="mt-1 w-full rounded-lg border-2 border-cb-secondary px-3 py-2"
-            value={form.hardware_version}
-            onChange={(e) => update('hardware_version', e.target.value)}
           />
         </label>
 
