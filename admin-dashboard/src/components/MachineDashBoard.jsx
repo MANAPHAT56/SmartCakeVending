@@ -79,7 +79,9 @@ export default function MachineDashboard({ embedded = false }) {
   useMachineStream(machineUuid, (event) => {
     if (event.type === 'machine_status' || event.type === 'connection_status') {
       if (event.connectionStatus) setLiveConnection(event.connectionStatus);
-      if (event.operationalState)  setLiveOperational(event.operationalState);
+      if (event.type === 'machine_status' && event.operationalState) {
+        setLiveOperational(event.operationalState);
+      }
     }
 
     if (event.type === 'stock_update') {

@@ -191,7 +191,7 @@ export default function AdminDashboard() {
           ...prev,
           [key]: {
             connectionStatus: data.connectionStatus,
-            operationalState: data.operationalState ?? 'IDLE',
+            operationalState: data.operationalState ?? prev[key]?.operationalState ?? 'IDLE',
           },
         }));
         setLiveEvents((prev) => ({

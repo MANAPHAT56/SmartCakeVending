@@ -163,7 +163,9 @@ export default function MachineListPage() {
         ...prev,
         [key]: {
           connectionStatus: event.connectionStatus ?? prev[key]?.connectionStatus,
-          operationalState: event.operationalState ?? prev[key]?.operationalState,
+          operationalState: event.type === 'machine_status'
+            ? event.operationalState ?? prev[key]?.operationalState
+            : prev[key]?.operationalState,
           lastSeenAt: event.lastSeenAt ?? event.last_seen_at ?? prev[key]?.lastSeenAt,
         },
       }));

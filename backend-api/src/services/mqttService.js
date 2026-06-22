@@ -177,6 +177,17 @@ function attachClientListeners(mqttClient) {
       return;
     }
 
+    if (payload.type === 'LWT') {
+      machineHeartbeatCache.delete(machineId);
+      await setConnectionStatus(machineId, 'OFFLINE');
+      logMqttInfo(
+        'mqtt.lwt_received',
+        'Machine MQTT last will received',
+        { machineId, message: payload.errorMessage ?? null },
+      );
+      return;
+    }
+
     updateHeartbeat(machineId);
 
     await setConnectionStatus(machineId, 'ONLINE');
