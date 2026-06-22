@@ -42,9 +42,8 @@ function useUnreadCount() {
   useAdminStream((event) => {
     if (event.type === 'notification.updated') {
       setCount((prev) => {
-        const { isRead, resolvedAt } = event.notification;
-        if (!isRead && !resolvedAt) return prev + 1;
-        if (isRead || resolvedAt)   return Math.max(0, prev - 1);
+        const { resolvedAt } = event.notification;
+        if (event.shouldAlert && !resolvedAt) return prev + 1;
         return prev;
       });
     }
@@ -237,4 +236,3 @@ export default function Navbar() {
     </>
   );
 }
-

@@ -8,7 +8,9 @@ import {
 import {
   handleDoorOpen,
   handleMachineError,
-  resolveNotification,
+  handleOutOfStock,
+  resolveMachineError,
+  resolveSlotNotificationItem,
 } from '../services/notificationService.js';
 import {
   updateMachineConnectionStatus,
@@ -281,11 +283,22 @@ function attachClientListeners(mqttClient) {
           errorMessage: payload.errorMessage ?? null,
         });
 
+      } else if (
+        operationalState === 'OUT_OF_STOCK' ||
+        payload.type === 'OUT_OF_STOCK' ||
+        payload.eventType === 'OUT_OF_STOCK'
+      ) {
+        await handleOutOfStock({
+          machineId: Number(machineId),
+          slotNumber: payload.slot ?? payload.slotNumber ?? payload.slot_number ?? null,
+          productId: payload.productId ?? payload.product_id ?? null,
+          productName: payload.productName ?? payload.product_name ?? null,
+        });
+
       } else if (operationalState === 'IDLE') {
-        // resolve เฉพาะ DOOR_OPEN (งัด) และ ERROR เท่านั้น
-        // DOOR_OPEN_ADMIN / DOOR_OPEN_CUSTOMER ไม่มี notification ใน DB อยู่แล้ว
-        await resolveNotification(Number(machineId), 'DOOR_OPEN');
-        await resolveNotification(Number(machineId), 'ERROR');
+        const idleSlot = payload.slot ?? payload.slotNumber ?? payload.slot_number ?? null;
+        await resolveSlotNotificationItem(Number(machineId), 'DOOR_OPEN', idleSlot);
+        await resolveMachineError(Number(machineId));
       }
     } catch (err) {
       logMqttError(

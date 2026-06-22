@@ -31,6 +31,7 @@ export async function listNotifications({ type, unreadOnly, includeResolved, sea
       orderBy: { createdAt: 'desc' },
       include: {
         machine: { select: { id: true, name: true, location: true } },
+        items:   { orderBy: [{ status: 'asc' }, { slotNumber: 'asc' }, { createdAt: 'asc' }] },
         _count:  { select: { items: true } },
       },
     })
@@ -54,7 +55,8 @@ export async function getNotificationById(id) {
     where: { id: Number(id) },
     include: {
       machine: { select: { id: true, name: true, location: true } },
-      items: true,
+      items: { orderBy: [{ status: 'asc' }, { slotNumber: 'asc' }, { createdAt: 'asc' }] },
+      activities: { orderBy: { createdAt: 'asc' } },
     },
   });
 }
@@ -86,9 +88,3 @@ export async function markAllNotificationsRead({ type }) {
   });
 }
 
-export async function resolveNotificationById(id) {
-  return prisma.notification.update({
-    where: { id: Number(id) },
-    data:  { resolvedAt: new Date() },
-  });
-}

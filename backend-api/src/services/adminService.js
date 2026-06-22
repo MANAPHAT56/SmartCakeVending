@@ -1,4 +1,5 @@
 import { prisma } from '../lib/prisma.js';
+import { resolveSlotNotificationItem } from './notificationService.js';
 import { createError } from '../utils/errors.js';
 import {
   formatMachineAdmin,
@@ -230,7 +231,7 @@ export async function updateMachineSlot(machineId, slotNumber, payload, auditCon
   });
   const oldPrice = existingSlot?.product ? Number(existingSlot.product.price) : null;
 
-  return await prisma.$transaction(async (tx) => {
+  const result = await prisma.$transaction(async (tx) => {
     let product;
 
     if (product_id) {
@@ -293,6 +294,12 @@ export async function updateMachineSlot(machineId, slotNumber, payload, auditCon
       },
     };
   });
+
+  if (result.stock_quantity > 0) {
+    await resolveSlotNotificationItem(machineId, 'OUT_OF_STOCK', slotNumber);
+  }
+
+  return result;
 }
 
 export async function updateMachineStatus(machineId, newStatus) {

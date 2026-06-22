@@ -69,6 +69,32 @@ export async function logSlotUpdated({ userId, machineId, slotNumber, before, af
   });
 }
 
+export async function logNotificationForceResolved({
+  userId,
+  machineId,
+  notificationId,
+  type,
+  unresolvedItems,
+  ipAddress,
+  userAgent,
+}) {
+  return writeLog({
+    userId,
+    machineId,
+    action: 'NOTIFICATION_FORCE_RESOLVED',
+    details: {
+      notificationId,
+      type,
+      unresolvedItems,
+      reason: 'ADMIN_FORCE_RESOLVE',
+    },
+    targetType: 'NOTIFICATION',
+    targetId: notificationId,
+    ipAddress,
+    userAgent,
+  });
+}
+
 export async function logProductCreated({ userId, productId, name, price, ipAddress, userAgent }) {
   return writeLog({
     userId,

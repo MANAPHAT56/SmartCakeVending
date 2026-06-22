@@ -1,9 +1,12 @@
 import * as notificationQueryService from '../services/notificationQueryService.js';
+import { forceResolveNotificationById } from '../services/notificationService.js';
+import { logNotificationForceResolved } from '../utils/audit-log.js';
 
 // GET /api/admin/notifications
 export async function listNotifications(req, res, next) {
   try {
-    const { type, unreadOnly, includeResolved, searchQuery, page, limit } = req.query;
+    const { type, unreadOnly, includeResolved, page, limit } = req.query;
+    const searchQuery = req.query.searchQuery ?? req.query.search;
 
     const result = await notificationQueryService.listNotifications({
       type,
@@ -41,13 +44,23 @@ export async function getNotification(req, res, next) {
 // PATCH /api/notifications/:id/resolve
 export async function resolveNotif(req, res, next) {
   try {
-    const updated = await notificationQueryService.resolveNotificationById(req.params.id);
+    const result = await forceResolveNotificationById(req.params.id);
 
-    if (!updated) {
+    if (!result?.updated) {
       return res.status(404).json({ success: false, message: 'Not found' });
     }
 
-    res.json({ success: true, data: updated });
+    await logNotificationForceResolved({
+      userId: req.user.id,
+      machineId: result.updated.machineId,
+      notificationId: result.updated.id,
+      type: result.updated.type,
+      unresolvedItems: result.unresolvedItems,
+      ipAddress: req.ip,
+      userAgent: req.headers['user-agent'],
+    });
+
+    res.json({ success: true, data: result.updated });
   } catch (err) {
     next(err);
   }

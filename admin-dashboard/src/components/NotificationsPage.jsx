@@ -9,6 +9,7 @@ import {
 } from '../api/adminApi';
 
 import { useAdminStream } from '../hooks/useAdminStream';
+import { useNotif } from '../NotifContext';
 import Navbar from './Navbar';
 
 // ─────────────────────────────────────────────────────────────
@@ -471,6 +472,9 @@ function NotificationDetailModal({ notification, loading, error, onClose }) {
   const machineLocation = notification?.machine?.location;
   const isDoorOpen = notification?.type === 'DOOR_OPEN';
   const isOutOfStock = notification?.type === 'OUT_OF_STOCK';
+  const activities = notification?.activities ?? [];
+  const activeItems = items.filter(isActiveItem);
+  const resolvedItems = items.filter((item) => !isActiveItem(item));
 
   function handleBackdrop(e) {
     if (e.target === backdropRef.current) onClose();
@@ -550,6 +554,17 @@ function NotificationDetailModal({ notification, loading, error, onClose }) {
             <>
               {items.length > 0 ? (
                 <>
+                  <div className="mb-4 grid grid-cols-2 gap-2">
+                    <div className="rounded-xl border border-red-100 bg-red-50 px-4 py-3">
+                      <div className="text-xs font-semibold text-red-700">Active slots</div>
+                      <div className="mt-1 text-2xl font-bold text-red-800">{activeItems.length}</div>
+                    </div>
+                    <div className="rounded-xl border border-emerald-100 bg-emerald-50 px-4 py-3">
+                      <div className="text-xs font-semibold text-emerald-700">Resolved slots</div>
+                      <div className="mt-1 text-2xl font-bold text-emerald-800">{resolvedItems.length}</div>
+                    </div>
+                  </div>
+
                   <div className="hidden sm:block overflow-hidden rounded-xl border border-cb-secondary/40">
                     <table className="w-full text-sm">
                       <thead className="bg-cb-bg-soft text-xs text-cb-ink-soft">
@@ -610,6 +625,38 @@ function NotificationDetailModal({ notification, loading, error, onClose }) {
                       </div>
                     ))}
                   </div>
+
+                  {activities.length > 0 && (
+                    <div className="mt-4 rounded-xl border border-cb-secondary/40 bg-cb-bg-soft px-4 py-3">
+                      <div className="mb-2 text-sm font-semibold text-cb-ink">Activity</div>
+                      <div className="space-y-2">
+                        {activities.map((activity) => (
+                          <div key={activity.id} className="flex items-start gap-2 text-sm text-cb-ink-soft">
+                            <i className={`ti ${
+                              activity.action === 'RESOLVED'
+                                ? 'ti-circle-check'
+                                : activity.action === 'FORCE_RESOLVED'
+                                  ? 'ti-shield-check'
+                                  : 'ti-alert-circle'
+                            } mt-0.5`} />
+                            <div>
+                              <div>
+                                {activity.slotNumber ? `Slot ${activity.slotNumber} - ` : ''}
+                                {activity.action === 'RESOLVED'
+                                  ? 'Resolved'
+                                  : activity.action === 'FORCE_RESOLVED'
+                                    ? 'Force resolved by admin'
+                                    : 'Triggered'}
+                              </div>
+                              <div className="text-xs text-cb-ink-faint">
+                                {new Date(activity.createdAt).toLocaleString()}
+                              </div>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
                 </>
               ) : (
                 <div className="rounded-xl border border-cb-secondary/40 bg-cb-bg-soft px-4 py-5 text-center text-sm text-cb-ink-soft">
@@ -629,6 +676,10 @@ function NotificationDetailModal({ notification, loading, error, onClose }) {
       `}</style>
     </div>
   );
+}
+
+function isActiveItem(item) {
+  return item?.status !== 'RESOLVED' && !item?.resolvedAt;
 }
 
 function Pagination({ page, totalPages, totalItems, perPage, onChange }) {
@@ -704,6 +755,7 @@ function Pagination({ page, totalPages, totalItems, perPage, onChange }) {
 // ─────────────────────────────────────────────────────────────
 
 export default function NotificationsPage() {
+  const { addNotification } = useNotif();
   const [notifications, setNotifications] = useState([]);
   const [meta, setMeta] = useState(null);
 
@@ -804,6 +856,16 @@ export default function NotificationsPage() {
 
   useAdminStream((event) => {
     if (event.type === 'notification.updated') {
+      if (event.shouldAlert) {
+        addNotification({
+          type: 'error',
+          title: event.notification?.title ?? 'การแจ้งเตือนใหม่',
+          message: event.slotNumber
+            ? `ช่อง ${event.slotNumber}: ${event.notification?.message ?? ''}`
+            : event.notification?.message,
+        });
+      }
+
       setNotifications((prev) => {
         const idx = prev.findIndex(
           (n) => n.id === event.notification.id,
@@ -821,6 +883,19 @@ export default function NotificationsPage() {
         }
 
         return [event.notification, ...prev];
+      });
+
+      setDetailModal((prev) => {
+        if (!prev.open || prev.notification?.id !== event.notification.id) return prev;
+        return {
+          ...prev,
+          notification: {
+            ...prev.notification,
+            ...event.notification,
+          },
+          loading: false,
+          error: null,
+        };
       });
     }
 
@@ -864,6 +939,9 @@ export default function NotificationsPage() {
   }
 
   async function handleResolve(id) {
+    const ok = window.confirm('Force resolve notification นี้ทั้งใบ? ระบบจะบันทึก audit log ว่าแอดมินเป็นผู้สั่งปิด แม้บางช่องอาจยังไม่กลับ IDLE จาก sensor');
+    if (!ok) return;
+
     try {
       await resolveNotification(id);
 
