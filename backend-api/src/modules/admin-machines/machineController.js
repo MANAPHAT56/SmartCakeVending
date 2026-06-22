@@ -2,6 +2,7 @@ import { prisma } from '../../lib/prisma.js';
 import { success } from '../../utils/apiResponse.js';
 import { createError } from '../../utils/errors.js';
 import { logSlotUpdated } from '../../utils/audit-log.js';
+import { buildPublicImageUrl } from '../../utils/imageUrl.js';
 import {
   applyLatestTelemetry,
   getLatestTelemetry,
@@ -364,7 +365,7 @@ export async function searchProducts(req, res, next) {
         id: product.id,
         name: product.name,
         price: Number(product.price),
-        image_url: product.imageUrl,
+        image_url: buildPublicImageUrl(product.imageUrl),
         description: product.description,
       })),
     });

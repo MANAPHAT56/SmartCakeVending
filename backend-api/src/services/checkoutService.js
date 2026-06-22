@@ -2,6 +2,7 @@ import { prisma } from '../lib/prisma.js';
 import { getStripe } from '../config/stripe.js';
 import { logger } from '../lib/logger.js';
 import { createError } from '../utils/errors.js';
+import { buildPublicImageUrl } from '../utils/imageUrl.js';
 import { buildTransactionSnapshot } from '../utils/transactionSnapshot.js';
 import { updateTransactionState } from './redisStateService.js';
 
@@ -45,7 +46,7 @@ function formatCheckoutProduct(product) {
     id: product.id,
     name: product.name,
     price: Number(product.price),
-    image_url: product.imageUrl,
+    image_url: buildPublicImageUrl(product.imageUrl),
   };
 }
 

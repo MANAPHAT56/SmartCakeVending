@@ -1,5 +1,6 @@
 import { prisma } from '../lib/prisma.js';
 import { createError } from '../utils/errors.js';
+import { buildPublicImageUrl } from '../utils/imageUrl.js';
 
 function formatTransaction(transaction) {
   const createdAt = transaction.createdAt; // ← เพิ่มบรรทัดนี้
@@ -17,7 +18,7 @@ function formatTransaction(transaction) {
     updated_at: transaction.updatedAt.toISOString(),
     product_id: transaction.productId,
     product_name: transaction.productName,
-    product_image_url: transaction.productImageUrl,
+    product_image_url: buildPublicImageUrl(transaction.productImageUrl),
     unit_price: Number(transaction.unitPrice),
     quantity: transaction.quantity,
   };
