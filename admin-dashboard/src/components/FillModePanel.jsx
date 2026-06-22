@@ -10,6 +10,7 @@ import { useMachineStream } from '../hooks/useMachineStream';
 
 const SLOT_COUNT = 12;
 const STATUS_SYNC_INTERVAL_MS = 15 * 1000;
+const OPEN_SLOT_COMMAND_DELAY_MS = 3500;
 
 function formatTimer(seconds) {
   const safe = Math.max(0, Number(seconds) || 0);
@@ -43,6 +44,12 @@ function remainingMsFromStatus(status) {
   }
 
   return Math.max(0, Number(status.ttlSeconds) || 0) * 1000;
+}
+
+function wait(ms) {
+  return new Promise((resolve) => {
+    window.setTimeout(resolve, ms);
+  });
 }
 
 export default function FillModePanel({ machineUuid }) {
@@ -200,13 +207,17 @@ export default function FillModePanel({ machineUuid }) {
     try {
       setBusy(true);
       setError(null);
-      for (const slotNumber of slotNumbers) {
+      const uniqueSlotNumbers = Array.from(new Set(slotNumbers)).sort((a, b) => a - b);
+      for (const [index, slotNumber] of uniqueSlotNumbers.entries()) {
         await openSlotApi(machineUuid, slotNumber);
+        if (index < uniqueSlotNumbers.length - 1) {
+          await wait(OPEN_SLOT_COMMAND_DELAY_MS);
+        }
       }
       setSelectedSlots(new Set());
       setSelectMode(false);
       setConfirmAllOpen(false);
-      showSuccess(`ส่งคำสั่งเปิด ${slotNumbers.length} ช่องแล้ว`);
+      showSuccess(`ส่งคำสั่งเปิด ${uniqueSlotNumbers.length} ช่องแล้ว`);
     } catch (err) {
       setError(err.message);
     } finally {
