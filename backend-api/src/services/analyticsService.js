@@ -1,4 +1,5 @@
 import { prisma } from '../lib/prisma.js';
+import { buildPublicImageUrl } from '../utils/imageUrl.js';
 
 const SUCCEEDED = 'SUCCEEDED';
 
@@ -82,7 +83,7 @@ export async function getProductSales({ productId, startDate, endDate, page = 1,
       transaction_id: tx.id,
       product_id: tx.productId,
       product_name: tx.productName,
-      product_image_url: tx.productImageUrl,
+      product_image_url: buildPublicImageUrl(tx.productImageUrl),
       unit_price: Number(tx.unitPrice),
       quantity: tx.quantity,
       amount: Number(tx.amount),

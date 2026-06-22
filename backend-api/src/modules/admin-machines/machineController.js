@@ -405,7 +405,7 @@ export async function updateMachineSlot(req, res, next) {
         productId: beforeSnapshot?.product?.id ?? null,
         productName: beforeSnapshot?.product?.name ?? null,
         price: beforeSnapshot?.product ? Number(beforeSnapshot.product.price) : null,
-        imageUrl: beforeSnapshot?.product?.imageUrl ?? null,
+        imageUrl: buildPublicImageUrl(beforeSnapshot?.product?.imageUrl),
         stockQuantity: beforeSnapshot?.stockQuantity ?? null,
       },
       after: {
