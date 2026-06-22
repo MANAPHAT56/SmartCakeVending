@@ -432,7 +432,7 @@ function NotifCard({ notif, onRead, onResolve, onDetail }) {
 
               {!isResolved && notif.type === 'OUT_OF_STOCK' && notif.isRead && (
                 <button
-                  onClick={() => onResolve(notif.id)}
+                  onClick={() => onResolve(notif)}
                   style={{
                     fontSize: 12,
                     padding: '7px 12px',
@@ -473,6 +473,9 @@ function NotificationDetailModal({ notification, loading, error, onClose }) {
   const isDoorOpen = notification?.type === 'DOOR_OPEN';
   const isOutOfStock = notification?.type === 'OUT_OF_STOCK';
   const activities = notification?.activities ?? [];
+  const visibleActivities = isOutOfStock
+    ? activities.filter((activity) => activity.action !== 'RESOLVED' && activity.action !== 'FORCE_RESOLVED')
+    : activities;
   const activeItems = items.filter(isActiveItem);
   const resolvedItems = items.filter((item) => !isActiveItem(item));
 
@@ -554,15 +557,17 @@ function NotificationDetailModal({ notification, loading, error, onClose }) {
             <>
               {items.length > 0 ? (
                 <>
-                  <div className="mb-4 grid grid-cols-2 gap-2">
+                  <div className={`mb-4 grid gap-2 ${isOutOfStock ? 'grid-cols-1' : 'grid-cols-2'}`}>
                     <div className="rounded-xl border border-red-100 bg-red-50 px-4 py-3">
                       <div className="text-xs font-semibold text-red-700">Active slots</div>
                       <div className="mt-1 text-2xl font-bold text-red-800">{activeItems.length}</div>
                     </div>
-                    <div className="rounded-xl border border-emerald-100 bg-emerald-50 px-4 py-3">
-                      <div className="text-xs font-semibold text-emerald-700">Resolved slots</div>
-                      <div className="mt-1 text-2xl font-bold text-emerald-800">{resolvedItems.length}</div>
-                    </div>
+                    {!isOutOfStock && (
+                      <div className="rounded-xl border border-emerald-100 bg-emerald-50 px-4 py-3">
+                        <div className="text-xs font-semibold text-emerald-700">Resolved slots</div>
+                        <div className="mt-1 text-2xl font-bold text-emerald-800">{resolvedItems.length}</div>
+                      </div>
+                    )}
                   </div>
 
                   <div className="hidden sm:block overflow-hidden rounded-xl border border-cb-secondary/40">
@@ -626,11 +631,11 @@ function NotificationDetailModal({ notification, loading, error, onClose }) {
                     ))}
                   </div>
 
-                  {activities.length > 0 && (
+                  {visibleActivities.length > 0 && (
                     <div className="mt-4 rounded-xl border border-cb-secondary/40 bg-cb-bg-soft px-4 py-3">
                       <div className="mb-2 text-sm font-semibold text-cb-ink">Activity</div>
                       <div className="space-y-2">
-                        {activities.map((activity) => (
+                        {visibleActivities.map((activity) => (
                           <div key={activity.id} className="flex items-start gap-2 text-sm text-cb-ink-soft">
                             <i className={`ti ${
                               activity.action === 'RESOLVED'
@@ -938,9 +943,14 @@ export default function NotificationsPage() {
     }
   }
 
-  async function handleResolve(id) {
-    const ok = window.confirm('Force resolve notification นี้ทั้งใบ? ระบบจะบันทึก audit log ว่าแอดมินเป็นผู้สั่งปิด แม้บางช่องอาจยังไม่กลับ IDLE จาก sensor');
-    if (!ok) return;
+  async function handleResolve(notificationOrId) {
+    const id = typeof notificationOrId === 'object' ? notificationOrId.id : notificationOrId;
+    const type = typeof notificationOrId === 'object' ? notificationOrId.type : null;
+
+    if (type !== 'OUT_OF_STOCK') {
+      const ok = window.confirm('Force resolve notification นี้ทั้งใบ? ระบบจะบันทึก audit log ว่าแอดมินเป็นผู้สั่งปิด แม้บางช่องอาจยังไม่กลับ IDLE จาก sensor');
+      if (!ok) return;
+    }
 
     try {
       await resolveNotification(id);

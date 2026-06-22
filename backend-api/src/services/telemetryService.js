@@ -61,11 +61,13 @@ export function normalizeTelemetryPayload(payload = {}, receivedAt = new Date())
     signalType: toNullableString(readFirst(payload, 'signalType', 'signal_type')),
   };
 
-  const operationalState = readFirst(payload, 'operationalState', 'operational_state') ?? 'IDLE';
+  const operationalState = readFirst(payload, 'operationalState', 'operational_state');
 
   return {
     ...telemetry,
-    operationalState: VALID_OPERATIONAL_STATES.has(operationalState) ? operationalState : 'IDLE',
+    ...(operationalState !== undefined
+      ? { operationalState: VALID_OPERATIONAL_STATES.has(operationalState) ? operationalState : 'IDLE' }
+      : {}),
     lastSeenAt: receivedAt.toISOString(),
   };
 }
