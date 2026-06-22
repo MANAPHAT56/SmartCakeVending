@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Edit } from 'lucide-react';
+import { Edit, PackageCheck } from 'lucide-react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { fetchAdminLogs, fetchMachine } from '../api/adminApi';
 import { useMachineStream } from '../hooks/useMachineStream';
 import Navbar from '../components/Navbar';
 import MachineDashboard from '../components/MachineDashBoard';
+import FillModePanel from '../components/FillModePanel';
 
-const TABS = ['Overview', 'Slots', 'Telemetry', 'Sales', 'Logs'];
+const TABS = ['Overview', 'Slots', 'เติมของ', 'Telemetry', 'Sales', 'Logs'];
 
 function formatMoney(value) {
   return new Intl.NumberFormat('th-TH', {
@@ -193,8 +194,9 @@ export default function MachineDetailPage() {
                   key={tab}
                   type="button"
                   onClick={() => setActiveTab(tab)}
-                  className={`border-b-2 px-3 py-2 text-sm font-semibold ${activeTab === tab ? 'border-indigo-600 text-indigo-700' : 'border-transparent text-cb-ink-soft hover:text-cb-ink'}`}
+                  className={`inline-flex items-center gap-1.5 border-b-2 px-3 py-2 text-sm font-semibold ${activeTab === tab ? 'border-indigo-600 text-indigo-700' : 'border-transparent text-cb-ink-soft hover:text-cb-ink'}`}
                 >
+                  {tab === 'เติมของ' && <PackageCheck size={16} />}
                   {tab}
                 </button>
               ))}
@@ -202,6 +204,7 @@ export default function MachineDetailPage() {
 
             {activeTab === 'Overview'  && <FieldGrid items={overviewItems} />}
             {activeTab === 'Slots'     && <MachineDashboard embedded />}
+            {activeTab === 'เติมของ'  && <FillModePanel machineUuid={machineUuid} />}
             {activeTab === 'Telemetry' && <FieldGrid items={telemetryItems} />}
             {activeTab === 'Sales'     && <FieldGrid items={salesItems} />}
             {activeTab === 'Logs'      && (

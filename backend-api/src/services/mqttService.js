@@ -19,6 +19,10 @@ import { storeLatestTelemetry } from './telemetryService.js';
 import {
   broadcastMachineStatus,
 } from '../routes/machineStream.js';
+import {
+  handleFillModeDoorStatus,
+  handleFillModeEnded,
+} from './fillModeService.js';
 
 let client = null;
 let connectPromise = null;
@@ -192,6 +196,16 @@ function attachClientListeners(mqttClient) {
 
     await setConnectionStatus(machineId, 'ONLINE');
 
+    if (payload.action === 'FILLING_END') {
+      await handleFillModeEnded(machineId);
+      logMqttInfo(
+        'mqtt.fill_mode_ended',
+        'Fill mode ended by device',
+        { machineId },
+      );
+      return;
+    }
+
     // ── HEARTBEAT: แยกออกมาต่างหาก ────────────────────────────
     // heartbeat ไม่มี operationalState จริง ไม่ควรไปแตะ notification
     // หรือ default เป็น IDLE เพราะจะไป resolve DOOR_OPEN/ERROR
@@ -230,6 +244,17 @@ function attachClientListeners(mqttClient) {
     // ─────────────────────────────────────────────────────────
 
     const operationalState = payload.operationalState ?? payload.operational_state ?? 'IDLE';
+
+    if (operationalState === 'DOOR_OPEN_FILL_SLOT') {
+      await handleFillModeDoorStatus(machineId, payload.open_slots ?? payload.openSlots ?? [], payload);
+      logMqttInfo(
+        'mqtt.fill_mode_slot_status',
+        'Fill mode slot door status received',
+        { machineId, open_slots: payload.open_slots ?? payload.openSlots ?? [] },
+      );
+      return;
+    }
+
     let telemetry = null;
 
     try {
@@ -385,9 +410,7 @@ export function getCommandTopic(machineId) {
   return `vending/${machineId}/command`;
 }
 
-// ─── shared internal helper ───────────────────────────────────────────────────
-
-async function _publishOpenDoor(machineId, slotNumber, extraPayload = {}, logMeta = {}) {
+export async function publishMachineCommand(machineId, command, logMeta = {}) {
   const brokerUrl = getBrokerUrl();
 
   if (!brokerUrl) {
@@ -405,38 +428,44 @@ async function _publishOpenDoor(machineId, slotNumber, extraPayload = {}, logMet
   }
 
   const topic = getCommandTopic(machineId);
-
-  const payload = JSON.stringify({
-    action: 'open_door',
-    slot:   slotNumber,
-    ...extraPayload,
-  });
+  const payload = JSON.stringify(command);
 
   return new Promise((resolve, reject) => {
     client.publish(topic, payload, { qos: 1 }, (err) => {
       if (err) {
-        logMqttError('mqtt.publish_failed', 'Failed to publish open_door command', {
+        logMqttError('mqtt.publish_failed', 'Failed to publish machine command', {
           topic,
-          machine_id:  machineId,
-          slot_number: slotNumber,
+          machine_id: machineId,
           payload,
-          message:     err.message,
+          message: err.message,
           ...logMeta,
         });
         reject(err);
         return;
       }
 
-      logMqttInfo('mqtt.published', 'Published open_door command', {
+      logMqttInfo('mqtt.published', 'Published machine command', {
         topic,
-        machine_id:  machineId,
-        slot_number: slotNumber,
+        machine_id: machineId,
         payload,
         ...logMeta,
       });
 
-      resolve({ topic, payload: JSON.parse(payload) });
+      resolve({ topic, payload: command });
     });
+  });
+}
+
+// ─── shared internal helper ───────────────────────────────────────────────────
+
+async function _publishOpenDoor(machineId, slotNumber, extraPayload = {}, logMeta = {}) {
+  return publishMachineCommand(machineId, {
+    action: 'open_door',
+    slot:   slotNumber,
+    ...extraPayload,
+  }, {
+    slot_number: slotNumber,
+    ...logMeta,
   });
 }
 
