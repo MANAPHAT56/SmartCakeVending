@@ -2,7 +2,7 @@ import * as adminService from '../services/adminService.js';
 import { createPresignedUpload } from '../services/s3Service.js';
 import { success } from '../utils/apiResponse.js';
 import { resolveMachineRef } from '../utils/resolveMachine.js';
-import { publishOpenDoorByAdmin } from '../services/mqttService.js';
+import { publishOpenDoorByAdmin, publishOpenDoorsByAdmin } from '../services/mqttService.js';
 import {
   logMachineStatusUpdated,
   logSlotOpened,
@@ -70,6 +70,45 @@ export async function openSlot(req, res, next) {
     });
 
     return success(res, { message: 'Open door command published', mqtt: result });
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function openSlots(req, res, next) {
+  try {
+    const { id: machineId } = await resolveMachineRef(req.params.machineId);
+    const slots = req.body.slots;
+    const adminId = req.user.id;
+
+    if (!Array.isArray(slots) || slots.length === 0) {
+      const err = new Error('Invalid slots array');
+      err.statusCode = 400;
+      throw err;
+    }
+
+    for (const slot of slots) {
+      if (Number.isNaN(slot) || slot < 1 || slot > 12) {
+        const err = new Error(`Invalid slot number: ${slot}`);
+        err.statusCode = 400;
+        throw err;
+      }
+    }
+
+    const result = await publishOpenDoorsByAdmin(machineId, slots, adminId);
+
+    for (const slotNumber of slots) {
+      await logSlotOpened({
+        userId: adminId,
+        machineId,
+        slotNumber,
+        reason: 'ADMIN_MANUAL_OPEN_BULK',
+        ipAddress: req.ip,
+        userAgent: req.headers['user-agent'],
+      });
+    }
+
+    return success(res, { message: 'Open doors command published', mqtt: result });
   } catch (err) {
     next(err);
   }

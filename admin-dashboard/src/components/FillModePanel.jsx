@@ -4,6 +4,7 @@ import {
   endFillModeApi,
   fetchFillModeStatus,
   openSlotApi,
+  openSlotsApi,
   startFillModeApi,
 } from '../api/adminApi';
 import { useMachineStream } from '../hooks/useMachineStream';
@@ -208,12 +209,13 @@ export default function FillModePanel({ machineUuid }) {
       setBusy(true);
       setError(null);
       const uniqueSlotNumbers = Array.from(new Set(slotNumbers)).sort((a, b) => a - b);
-      for (const [index, slotNumber] of uniqueSlotNumbers.entries()) {
-        await openSlotApi(machineUuid, slotNumber);
-        if (index < uniqueSlotNumbers.length - 1) {
-          await wait(OPEN_SLOT_COMMAND_DELAY_MS);
-        }
+      
+      if (uniqueSlotNumbers.length === 1) {
+        await openSlotApi(machineUuid, uniqueSlotNumbers[0]);
+      } else if (uniqueSlotNumbers.length > 1) {
+        await openSlotsApi(machineUuid, uniqueSlotNumbers);
       }
+
       setSelectedSlots(new Set());
       setSelectMode(false);
       setConfirmAllOpen(false);

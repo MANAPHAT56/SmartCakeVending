@@ -491,6 +491,19 @@ export async function publishOpenDoorByAdmin(machineId, slotNumber, adminId) {
   );
 }
 
+export async function publishOpenDoorsByAdmin(machineId, slotNumbers, adminId) {
+  return publishMachineCommand(machineId, {
+    action: 'open_doors',
+    slots: slotNumbers,
+    operationalState: 'DOOR_OPEN_ADMIN',
+    adminId,
+  }, {
+    slots: slotNumbers,
+    triggered_by: 'admin',
+    admin_id: adminId,
+  });
+}
+
 export async function disconnectMqtt() {
   if (!client) {
     return;

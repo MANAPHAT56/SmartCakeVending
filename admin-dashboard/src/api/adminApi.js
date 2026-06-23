@@ -163,6 +163,16 @@ export function openSlotApi(machineUuid, slotNumber) {
   });
 }
 
+export function openSlotsApi(machineUuid, slotNumbers) {
+  return apiFetch(`/api/admin/machines/${machinePath(machineUuid)}/open-slots`, {
+    method: 'POST',
+    body: JSON.stringify({
+      slots: slotNumbers,
+      request_id: crypto.randomUUID(),
+    }),
+  });
+}
+
 export function fetchFillModeStatus(machineUuid) {
   return apiFetch(`/api/admin/machines/${machinePath(machineUuid)}/fill-mode/status`);
 }
