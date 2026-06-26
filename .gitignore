@@ -114,7 +114,7 @@ dist
 
 # Docusaurus cache and generated files
 .docusaurus
-
+*/arduino-test/notest/
 # Serverless directories
 .serverless/
 
@@ -137,3 +137,5 @@ dist
 .yarn/install-state.gz
 .pnp.*
 .env.development
+notest/secrets.h
+notest/arduimo-test2.ino
