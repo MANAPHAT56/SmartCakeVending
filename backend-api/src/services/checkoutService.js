@@ -194,6 +194,7 @@ export async function payCheckout({ transactionId, billingEmail, owner }) {
         slot_number: String(transaction.slotNumber),
         product_id: String(transaction.productId),
         cart_version: String((await updateTransactionState(transaction.id, {})).cartVersion),
+        owner: 'bankloncake',
       },
     });
 

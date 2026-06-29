@@ -23,6 +23,7 @@ function buildMockPaymentIntent(transaction) {
       slot_number: String(transaction.slotNumber),
       product_id: String(transaction.productId),
       mock_payment: 'true',
+      owner: 'bankloncake',
     },
   };
 }

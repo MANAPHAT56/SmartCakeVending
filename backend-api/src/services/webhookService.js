@@ -229,13 +229,19 @@ const updatedSlot = await prisma.slot.findUnique({
 }
 
 export async function processStripeEvent(event) {
+  const obj = event.data?.object;
+  if (obj?.metadata?.owner && obj.metadata.owner !== 'bankloncake') {
+    logWebhookEvent('info', 'webhook.ignored', 'Ignored event not belonging to bankloncake', { type: event.type, owner: obj.metadata.owner });
+    return { handled: true, type: event.type, reason: 'ignored_not_bankloncake' };
+  }
+
   switch (event.type) {
-    case 'payment_intent.succeeded':
-      return handlePaymentIntentSucceeded(event.data.object);
+    case 'payment_intent.succeeded': {
+      return handlePaymentIntentSucceeded(obj);
+    }
 
     case 'payment_intent.payment_failed': {
-      const paymentIntent = event.data.object;
-      const transactionIdRaw = paymentIntent.metadata?.transaction_id;
+      const transactionIdRaw = obj.metadata?.transaction_id;
       const parsedId = transactionIdRaw ? Number.parseInt(transactionIdRaw, 10) : null;
 
       let machineId = null;
@@ -269,7 +275,7 @@ export async function processStripeEvent(event) {
       }
 
       logWebhookEvent('warn', 'webhook.payment_failed', 'PaymentIntent failed', {
-        payment_intent_id: paymentIntent.id,
+        payment_intent_id: obj.id,
         transaction_id: transactionIdRaw ?? null,
       });
       return { handled: true, type: event.type };
