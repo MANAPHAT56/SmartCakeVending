@@ -27,7 +27,7 @@ function Pagination({ page, totalPages, total, limit, onChange }) {
     'rounded-xl px-2.5 py-1.5 text-sm text-cb-ink-soft hover:bg-cb-bg-soft disabled:opacity-30 disabled:cursor-not-allowed transition-colors';
 
   return (
-    <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between mt-8 pb-20 sm:pb-8">
+    <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between mt-8 pb-32 sm:pb-8">
       <p className="text-sm text-cb-ink-soft">
         แสดง <span className="font-medium text-cb-ink">{from}–{to}</span> จาก{' '}
         <span className="font-medium text-cb-ink">{total.toLocaleString()}</span> รายการ
@@ -420,7 +420,7 @@ export default function ProductDashboard() {
         </div>
       )}
 
-      <main className="mx-auto max-w-7xl px-4 py-6">
+      <main className="mx-auto max-w-7xl px-4 py-6 pb-24 sm:pb-6">
         {/* Header */}
         <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
