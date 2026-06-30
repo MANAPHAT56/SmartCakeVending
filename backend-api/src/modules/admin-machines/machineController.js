@@ -10,14 +10,7 @@ import {
 } from '../../services/telemetryService.js';
 import { updateMachineSlot as updateMachineSlotAllocation } from '../../services/adminService.js';
 import { publishMachineCommand } from '../../services/mqttService.js';
-import {
-  broadcastFillModeUpdate,
-  buildFillModeSlotSnapshot,
-  endFillMode as endFillModeState,
-  getFillModeSlotSnapshot,
-  getFillModeStatus as getFillModeState,
-  startFillMode as startFillModeState,
-} from '../../services/fillModeService.js';
+
 import {
   formatMachineAdmin,
   MACHINE_SELECT_ADMIN,
@@ -435,60 +428,3 @@ export async function updateMachineSlot(req, res, next) {
   }
 }
 
-export async function getFillModeStatus(req, res, next) {
-  try {
-    const { id: machineId } = await resolveMachineRef(req.params.uuid);
-    const status = await getFillModeState(machineId);
-    const slots = await getFillModeSlotSnapshot(machineId);
-    return success(res, { ...status, slots });
-  } catch (err) {
-    next(err);
-  }
-}
-
-export async function startFillMode(req, res, next) {
-  try {
-    const { id: machineId } = await resolveMachineRef(req.params.uuid);
-    const status = await startFillModeState(machineId);
-    const mqtt = await publishMachineCommand(
-      machineId,
-      { action: 'start_fill_mode' },
-      { triggered_by: 'admin', admin_id: req.user?.id },
-    );
-
-    await broadcastFillModeUpdate(machineId, {
-      ...status,
-      action: 'FILLING_START',
-      ttlSeconds: status.ttlSeconds,
-      slots: await buildFillModeSlotSnapshot(machineId, []),
-      ts: Date.now(),
-    });
-
-    return success(res, { ...status, mqtt });
-  } catch (err) {
-    next(err);
-  }
-}
-
-export async function endFillMode(req, res, next) {
-  try {
-    const { id: machineId } = await resolveMachineRef(req.params.uuid);
-    const status = await endFillModeState(machineId);
-    const mqtt = await publishMachineCommand(
-      machineId,
-      { action: 'end_fill_mode' },
-      { triggered_by: 'admin', admin_id: req.user?.id },
-    );
-
-    await broadcastFillModeUpdate(machineId, {
-      ...status,
-      action: 'FILLING_END',
-      ttlSeconds: 0,
-      ts: Date.now(),
-    });
-
-    return success(res, { ...status, mqtt });
-  } catch (err) {
-    next(err);
-  }
-}

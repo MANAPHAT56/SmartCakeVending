@@ -17,9 +17,7 @@ import { storeLatestTelemetry } from './telemetryService.js';
 import {
   broadcastMachineStatus,
 } from '../routes/machineStream.js';
-import {
-  handleFillModeEnded,
-} from './fillModeService.js';
+
 
 let client = null;
 let connectPromise = null;
@@ -193,15 +191,6 @@ function attachClientListeners(mqttClient) {
 
     await setConnectionStatus(machineId, 'ONLINE');
 
-    if (payload.action === 'FILLING_END') {
-      await handleFillModeEnded(machineId);
-      logMqttInfo(
-        'mqtt.fill_mode_ended',
-        'Fill mode ended by device',
-        { machineId },
-      );
-      return;
-    }
 
     // ── HEARTBEAT: แยกออกมาต่างหาก ────────────────────────────
     // heartbeat ไม่มี operationalState จริง ไม่ควรไปแตะ notification

@@ -173,21 +173,6 @@ export function openSlotsApi(machineUuid, slotNumbers) {
   });
 }
 
-export function fetchFillModeStatus(machineUuid) {
-  return apiFetch(`/api/admin/machines/${machinePath(machineUuid)}/fill-mode/status`);
-}
-
-export function startFillModeApi(machineUuid) {
-  return apiFetch(`/api/admin/machines/${machinePath(machineUuid)}/fill-mode/start`, {
-    method: 'POST',
-  });
-}
-
-export function endFillModeApi(machineUuid) {
-  return apiFetch(`/api/admin/machines/${machinePath(machineUuid)}/fill-mode/end`, {
-    method: 'POST',
-  });
-}
 
 export function fetchRegistrationCodes({ status = '', page = 1, limit = 20 } = {}) {
   const params = new URLSearchParams();
