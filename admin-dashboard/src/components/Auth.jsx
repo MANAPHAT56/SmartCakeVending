@@ -221,12 +221,14 @@ const LoginForm = memo(({ loginForm, setLoginForm, showPw, setShowPw, alerts, lo
       <div className="auth-divider">หรือ</div>
       
       {/* ✅ Google Login Button */}
-      <div className="auth-google-wrap">
+      <div className="auth-google-wrap" style={{ width: '100%', overflow: 'hidden' }}>
         <GoogleLogin
           onSuccess={onGoogleLogin}
           onError={() => console.log('Google Login Failed')}
           theme="filled_black" // เข้ากับธีม Dark
           shape="pill"
+          ux_mode="popup"
+          use_fedcm_for_prompt={true}
         />
       </div>
 
@@ -309,13 +311,15 @@ const RegisterForm = memo(({ registerForm, setRegisterForm, showPw, setShowPw, a
       <div className="auth-divider">หรือ</div>
 
       {/* ✅ Google Login Button (ใช้สำหรับสมัครง่ายๆ) */}
-      <div className="auth-google-wrap">
+      <div className="auth-google-wrap" style={{ width: '100%', overflow: 'hidden' }}>
         <GoogleLogin
           onSuccess={onGoogleLogin}
           onError={() => console.log('Google Login Failed')}
           theme="filled_black"
           shape="pill"
           text="signup_with"
+          ux_mode="popup"
+          use_fedcm_for_prompt={true}
         />
       </div>
 
@@ -334,8 +338,8 @@ const UserProfile = memo(({ currentUser, onLogout, onNavigate, onNavigateAdmin }
         {currentUser?.email?.[0]?.toUpperCase() ?? <User size={28} />}
       </div>
       <div className="auth-profile-email">{currentUser?.email}</div>
-      <div className={`auth-role-badge ${currentUser?.role === 'admin' ? 'auth-role-admin' : 'auth-role-user'}`}>
-        {currentUser?.role === 'admin' ? <Shield size={10} /> : <User size={10} />}
+      <div className={`auth-role-badge ${currentUser?.role?.toLowerCase() === 'admin' ? 'auth-role-admin' : 'auth-role-user'}`}>
+        {currentUser?.role?.toLowerCase() === 'admin' ? <Shield size={10} /> : <User size={10} />}
         {currentUser?.role}
       </div>
     </div>
@@ -348,11 +352,7 @@ const UserProfile = memo(({ currentUser, onLogout, onNavigate, onNavigateAdmin }
       <button className="auth-nav-btn" onClick={onNavigate}>
         <Cake size={14} />หน้าจัดการ<ChevronRight size={13} />
       </button>
-      {currentUser?.role === 'admin' && (
-        <button className="auth-nav-btn" onClick={onNavigateAdmin}>
-          <Shield size={14} />Admin<ChevronRight size={13} />
-        </button>
-      )}
+
     </div>
   </>
 ));
@@ -487,8 +487,7 @@ export default function AuthSystem() {
 
           <div className="auth-header">
             <div className="auth-logo">
-              <div className="auth-logo-icon"><Cake size={26} color="#fff" /></div>
-              <span className="auth-logo-text">บ้านกล่องเค้ก Manager</span>
+              <span className="auth-logo-text" style={{ fontSize: '1.5rem' }}>บ้านกล่องเค้ก-Management</span>
             </div>
             <div className="auth-title">
               {isProfile ? 'ยินดีต้อนรับ' : currentView === 'login' ? 'เข้าสู่ระบบ' : 'สมัครสมาชิก'}

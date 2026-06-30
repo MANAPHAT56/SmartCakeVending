@@ -11,12 +11,10 @@ export function MachineSlotRow({ slot }: { slot: ApiSlot }) {
     <div
       className={`flex items-center gap-4 rounded-2xl border-2 p-3 sm:p-4 ${
         !product
-          ? "border-dashed border-secondary/60 bg-secondary/20"
+          ? "border-dashed border-secondary/60 bg-secondary/20" // ช่องว่าง
           : outOfStock
-            ? "border-destructive/30 bg-destructive/5"
-            : slot.stock_quantity <= 2
-              ? "border-accent/40 bg-accent/5"
-              : "border-secondary/50 bg-card"
+            ? "border-destructive/30 bg-destructive/5"         // สินค้าหมด
+            : "border-secondary/50 bg-card"                    // มีสินค้า (แถบสีเดียวกันหมดแล้ว)
       }`}
     >
       <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-secondary font-display font-bold text-accent">
@@ -36,9 +34,8 @@ export function MachineSlotRow({ slot }: { slot: ApiSlot }) {
             <p className="mt-1 text-xs font-semibold">
               {!inStock ? (
                 <span className="text-destructive">หมดแล้ว</span>
-              ) : slot.stock_quantity <= 2 ? (
-                <span className="text-accent">เหลือ {slot.stock_quantity} ชิ้น</span>
               ) : (
+                // ยุบเหลือเงื่อนไขเดียว ใช้สีเขียว text-success เท่ากันทั้งหมด ไม่ว่าจะเหลือกี่ชิ้นครับ
                 <span className="text-success">มี {slot.stock_quantity} ชิ้น</span>
               )}
             </p>
@@ -59,3 +56,4 @@ export function MachineSlotRow({ slot }: { slot: ApiSlot }) {
     </div>
   );
 }
+

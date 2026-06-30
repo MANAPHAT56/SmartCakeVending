@@ -59,6 +59,14 @@ const ACTION_META = {
   },
 };
 
+const NOTIFICATION_TYPE_LABEL = {
+  OUT_OF_STOCK: 'สินค้าหมดสต๊อก',
+};
+
+const FORCE_RESOLVE_REASON_LABEL = {
+  ADMIN_FORCE_RESOLVE: 'แอดมินบังคับปิดแจ้งเตือน',
+};
+
 const DEFAULT_META = {
   label: 'อื่นๆ',
   badge: 'bg-slate-100 text-slate-500 ring-1 ring-slate-200',
@@ -249,6 +257,30 @@ function DetailModal({ log, onClose }) {
             <DetailRow label="ราคา"       value={formatPrice(details.price)} />
           </>
         );
+      case 'NOTIFICATION_FORCE_RESOLVED': {
+        const items = details.unresolvedItems ?? [];
+        return (
+          <>
+            <DetailRow label="ประเภท"   value={NOTIFICATION_TYPE_LABEL[details.type] ?? details.type} highlight />
+            <DetailRow label="สาเหตุ"   value={FORCE_RESOLVE_REASON_LABEL[details.reason] ?? details.reason} />
+            {items.length > 0 && (
+              <div className="flex items-start justify-between gap-4 py-2.5 border-b border-cb-secondary/40 last:border-0">
+                <span className="text-xs font-medium text-cb-ink-soft shrink-0 w-28">ช่องที่ได้รับผล</span>
+                <div className="flex flex-wrap justify-end gap-1.5">
+                  {items.map((it, i) => (
+                    <span
+                      key={i}
+                      className="inline-flex items-center rounded-lg bg-slate-100 text-slate-600 ring-1 ring-slate-200 px-2 py-0.5 text-xs font-semibold"
+                    >
+                      Slot #{it.slotNumber}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            )}
+          </>
+        );
+      }
       default:
         return (
           <pre className="text-xs text-cb-ink-soft bg-cb-bg-soft rounded-xl p-3 overflow-x-auto whitespace-pre-wrap break-all my-1">

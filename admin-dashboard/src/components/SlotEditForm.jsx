@@ -221,7 +221,8 @@ export default function SlotEditForm({ machineUuid, slot, onSaved }) {
 
       {mode === 'EXISTING' && (
         <div className="space-y-4">
-          <div className="relative">
+          {/* ✅ FIX: min-w-0 ป้องกัน relative container ขยายออก, dropdown ใช้ left-0 right-0 แทน w-full */}
+          <div className="relative min-w-0">
             <label className="mb-1 block text-sm font-medium text-cb-ink">Product</label>
             <input
               value={productQuery}
@@ -232,7 +233,8 @@ export default function SlotEditForm({ machineUuid, slot, onSaved }) {
             />
 
             {showSuggestions && (
-              <div className="absolute z-20 mt-1 max-h-72 w-full overflow-auto rounded-lg border border-cb-secondary bg-white shadow-lg">
+              /* ✅ FIX: left-0 right-0 แทน w-full, overflow-x-hidden ป้องกันล้นข้าง */
+              <div className="absolute left-0 right-0 z-20 mt-1 max-h-72 overflow-y-auto overflow-x-hidden rounded-lg border border-cb-secondary bg-white shadow-lg">
                 {searching && (
                   <div className="px-3 py-2 text-sm text-cb-ink-soft">Searching...</div>
                 )}
@@ -248,11 +250,12 @@ export default function SlotEditForm({ machineUuid, slot, onSaved }) {
                     className="flex w-full items-center gap-3 px-3 py-2 text-left hover:bg-cb-bg-soft"
                   >
                     {product.image_url ? (
-                      <img src={product.image_url} alt="" className="h-10 w-10 rounded object-cover" />
+                      <img src={product.image_url} alt="" className="h-10 w-10 flex-shrink-0 rounded object-cover" />
                     ) : (
-                      <div className="h-10 w-10 rounded bg-cb-secondary" />
+                      <div className="h-10 w-10 flex-shrink-0 rounded bg-cb-secondary" />
                     )}
-                    <span className="min-w-0 flex-1">
+                    {/* ✅ FIX: overflow-hidden บน wrapper ให้ truncate ทำงานได้ถูกต้อง */}
+                    <span className="min-w-0 flex-1 overflow-hidden">
                       <span className="block truncate text-sm font-semibold text-cb-ink">{product.name}</span>
                       <span className="block text-xs text-cb-ink-soft">{product.price ?? 0} THB</span>
                     </span>
@@ -263,11 +266,12 @@ export default function SlotEditForm({ machineUuid, slot, onSaved }) {
           </div>
 
           {selectedProduct && (
-            <div className="flex items-center gap-3 rounded-lg border border-dashed border-cb-secondary bg-cb-bg-soft p-3">
+            /* ✅ FIX: min-w-0 + overflow-hidden ป้องกัน card ขยายออกด้านข้าง */
+            <div className="flex min-w-0 items-center gap-3 overflow-hidden rounded-lg border border-dashed border-cb-secondary bg-cb-bg-soft p-3">
               {form.image_url ? (
-                <img src={form.image_url} alt="" className="h-12 w-12 rounded object-cover" />
+                <img src={form.image_url} alt="" className="h-12 w-12 flex-shrink-0 rounded object-cover" />
               ) : (
-                <div className="h-12 w-12 rounded bg-cb-secondary" />
+                <div className="h-12 w-12 flex-shrink-0 rounded bg-cb-secondary" />
               )}
               <div className="min-w-0 flex-1">
                 <p className="truncate text-sm font-semibold text-cb-ink">{form.name}</p>
@@ -345,7 +349,9 @@ export default function SlotEditForm({ machineUuid, slot, onSaved }) {
             uploading={uploading}
             error={uploadError}
           />
-
+{/* เพิ่มตรงนี้ */}
+<p className="mt-1 text-xs text-red-500 font-medium">⚠️ แนะนำรูปภาพขนาด 800 × 800 พิกเซล (1:1) เพื่อผลลัพธ์ที่ดีที่สุด</p>
+<p className="mt-0.5 text-xs text-cb-ink-faint">หรือใส่ URL รูปภาพด้านล่าง</p>
           <div>
             <label className="mb-1 block text-sm font-medium text-cb-ink">Image URL</label>
             <input

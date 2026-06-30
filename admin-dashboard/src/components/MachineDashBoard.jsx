@@ -24,7 +24,6 @@ const OPERATIONAL_STYLE = {
   IDLE:            'bg-cb-bg-soft text-cb-ink-soft border-slate-200',
   PAYMENT_PENDING: 'bg-blue-50 text-blue-700 border-blue-200',
   DISPENSING:      'bg-indigo-50 text-cb-primary-deep border-indigo-200',
-  DOOR_OPEN:       'bg-orange-50 text-orange-700 border-orange-200',
   ERROR:           'bg-red-50 text-red-700 border-red-200',
 };
 
@@ -217,9 +216,10 @@ export default function MachineDashboard({ embedded = false }) {
         </div>
       </header>}
 
+      {/* ✅ FIX: เพิ่ม min-w-0 ให้ aside และ section เพื่อป้องกัน grid column ขยายตาม content */}
       <main className={embedded ? "grid gap-6 pb-24 lg:grid-cols-[280px_1fr]" : "mx-auto grid max-w-7xl gap-6 p-6 pb-24 lg:grid-cols-[280px_1fr]"}>
         {/* Sidebar */}
-        <aside className="rounded-xl border border-cb-secondary/60 bg-white/85 backdrop-blur p-4 shadow-sm">
+        <aside className="min-w-0 rounded-xl border border-cb-secondary/60 bg-white/85 backdrop-blur p-4 shadow-sm">
           <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-cb-ink-soft">
             เลือกช่อง (1–12)
           </h2>
@@ -259,8 +259,9 @@ export default function MachineDashboard({ embedded = false }) {
         </aside>
 
         {/* Main content */}
-        <section className="space-y-4">
-          
+        {/* ✅ FIX: min-w-0 ป้องกัน section ขยายเกิน grid column ที่กำหนด */}
+        <section className="min-w-0 space-y-4">
+
           {/* ส่วนนี้จะแสดงปุ่มจัดการสินค้า เมื่อแสดงผลแบบฝังในแท็บ */}
           {embedded && !loading && !error && (
             <div className="flex justify-end mb-2">

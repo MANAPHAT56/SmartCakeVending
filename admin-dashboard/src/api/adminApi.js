@@ -325,7 +325,7 @@ export function getTransactions(page = 1, limit = 15, filters = {}) {
 /**
  * GET /api/admin/notifications
  * @param {{
- *   type?: 'OUT_OF_STOCK' | 'DOOR_OPEN' | 'ERROR',
+ *   type?: 'OUT_OF_STOCK' | 'ERROR',
  *   unreadOnly?: boolean,
  *   includeResolved?: boolean,
  * }} filters

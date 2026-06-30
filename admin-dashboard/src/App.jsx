@@ -15,6 +15,7 @@ import AdminLogs from './components/AdminLogs';
 import ProductDashboard from './components/productDashboard';
 import RegistrationRequestsPage from './pages/RegistrationRequestsPage';
 import RegistrationCodesPage from './pages/RegistrationCodesPage';
+import InstallPWA from './components/InstallPWA';
 
 function PageTransition({ children }) {
   return (
@@ -59,6 +60,7 @@ export default function App() {
         <AuthProvider>
           <AnimatedRoutes />
           <GlobalNotification />
+          <InstallPWA />
         </AuthProvider>
       </BrowserRouter>
     </NotifProvider>

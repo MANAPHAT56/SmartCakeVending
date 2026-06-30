@@ -6,11 +6,9 @@ import {
   logMqttInfo,
 } from './loggingService.js';
 import {
-  handleDoorOpen,
   handleMachineError,
   handleOutOfStock,
   resolveMachineError,
-  resolveSlotNotificationItem,
 } from '../services/notificationService.js';
 import {
   updateMachineConnectionStatus,
@@ -20,7 +18,6 @@ import {
   broadcastMachineStatus,
 } from '../routes/machineStream.js';
 import {
-  handleFillModeDoorStatus,
   handleFillModeEnded,
 } from './fillModeService.js';
 
@@ -245,16 +242,6 @@ function attachClientListeners(mqttClient) {
 
     const operationalState = payload.operationalState ?? payload.operational_state ?? 'IDLE';
 
-    if (operationalState === 'DOOR_OPEN_FILL_SLOT') {
-      await handleFillModeDoorStatus(machineId, payload.open_slots ?? payload.openSlots ?? [], payload);
-      logMqttInfo(
-        'mqtt.fill_mode_slot_status',
-        'Fill mode slot door status received',
-        { machineId, open_slots: payload.open_slots ?? payload.openSlots ?? [] },
-      );
-      return;
-    }
-
     let telemetry = null;
 
     try {
@@ -291,14 +278,7 @@ function attachClientListeners(mqttClient) {
 
     // ── Notification aggregation ──────────────────────────────
     try {
-      if (operationalState === 'DOOR_OPEN') {
-        // เปิดโดยไม่ได้รับอนุญาต — แจ้งเตือนภัย
-        await handleDoorOpen({
-          machineId: Number(machineId),
-          slotNumber: payload.slot ?? payload.slotNumber ?? payload.slot_number ?? null,
-        });
-
-      } else if (operationalState === 'DOOR_OPEN_ADMIN') {
+      if (operationalState === 'DOOR_OPEN_ADMIN') {
         // admin สั่งเปิดจาก dashboard — log เงียบๆ (AdminLog บันทึกไว้แล้วตอน controller)
         logMqttInfo(
           'mqtt.door_open_admin',
@@ -333,8 +313,6 @@ function attachClientListeners(mqttClient) {
         });
 
       } else if (operationalState === 'IDLE') {
-        const idleSlot = payload.slot ?? payload.slotNumber ?? payload.slot_number ?? null;
-        await resolveSlotNotificationItem(Number(machineId), 'DOOR_OPEN', idleSlot);
         await resolveMachineError(Number(machineId));
       }
     } catch (err) {

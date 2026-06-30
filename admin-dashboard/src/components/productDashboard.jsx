@@ -143,7 +143,8 @@ function ProductModal({ product, onClose, onSaved }) {
               )}
             </div>
             <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={handleFile} />
-            <p className="mt-1 text-xs text-cb-ink-faint">หรือใส่ URL รูปภาพด้านล่าง</p>
+<p className="mt-1 text-xs text-red-500 font-medium">⚠️ แนะนำรูปภาพขนาด 800 × 800 พิกเซล (1:1) เพื่อผลลัพธ์ที่ดีที่สุด</p>
+<p className="mt-0.5 text-xs text-cb-ink-faint">หรือใส่ URL รูปภาพด้านล่าง</p>
             <input
               type="url"
               placeholder="https://example.com/image.jpg"

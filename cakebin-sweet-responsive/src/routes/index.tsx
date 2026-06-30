@@ -69,7 +69,7 @@ function HomePage() {
             >
               เค้กสด
               <br />
-              <span className="bg-gradient-pink bg-clip-text text-transparent">ทุกที่</span> ทุกเวลา
+              ✨ทุกที่ ทุกเวลา
             </motion.h1>
             <motion.p
               initial={{ opacity: 0, y: 18 }}

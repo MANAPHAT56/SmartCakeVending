@@ -31,6 +31,7 @@ export function summarizeSlotInventory(slots: ApiSlot[]): SlotInventorySummary {
 export function machineStockLabel(summary: SlotInventorySummary) {
   if (summary.assignedSlots === 0) return "ยังไม่มีสินค้าในตู้";
   if (!summary.hasAnyStock) return "สินค้าหมดทุกช่อง";
-  if (summary.lowStockSlots > 0) return `มีสินค้า ${summary.inStockSlots} ช่อง · บางช่องใกล้หมด`;
+  
+  // ลบเงื่อนไขแสดงข้อความ "บางช่องใกล้หมด" ออกเรียบร้อยแล้ว
   return `มีสินค้า ${summary.inStockSlots} ช่อง`;
 }

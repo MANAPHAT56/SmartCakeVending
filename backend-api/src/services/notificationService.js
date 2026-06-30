@@ -3,7 +3,7 @@ import { Prisma } from '@prisma/client';
 import { prisma } from '../lib/prisma.js';
 import { broadcastAdminEvent } from '../routes/machineStream.js';
 
-const SLOT_NOTIFICATION_TYPES = new Set(['DOOR_OPEN', 'OUT_OF_STOCK']);
+const SLOT_NOTIFICATION_TYPES = new Set(['OUT_OF_STOCK']);
 
 function activeDedupKey(machineId, type) {
   return `${Number(machineId)}:${type}`;
@@ -16,22 +16,12 @@ function toSlotNumber(slotNumber) {
 
 function buildTitle(type, machineName) {
   if (type === 'OUT_OF_STOCK') return `สินค้าหมด - ${machineName}`;
-  if (type === 'DOOR_OPEN') return `พบการเปิดประตูผิดปกติ - ${machineName}`;
   return `เครื่องขัดข้อง - ${machineName}`;
 }
 
 function buildMessage(type, machineName, activeCount, slotNumber = null) {
   if (type === 'OUT_OF_STOCK') {
     return `ตู้ ${machineName} มีสินค้า ${activeCount} ช่องที่ยังหมดสต็อก`;
-  }
-
-  if (type === 'DOOR_OPEN') {
-    if (activeCount > 1) {
-      return `ตู้ ${machineName} มี ${activeCount} ช่องที่ยังเปิดผิดปกติ`;
-    }
-    return slotNumber
-      ? `ตู้ ${machineName} ตรวจพบการเปิดช่อง ${slotNumber} โดยไม่ได้รับอนุญาต`
-      : `ตู้ ${machineName} ตรวจพบการเปิดประตูโดยไม่ได้รับอนุญาต`;
   }
 
   return `ตู้ ${machineName} รายงานข้อผิดพลาด`;
@@ -264,34 +254,6 @@ export async function handleOutOfStock({ machineId, slotNumber, productId, produ
   });
 }
 
-export async function handleDoorOpen({ machineId, slotNumber }) {
-  const parsedMachineId = Number(machineId);
-  const parsedSlotNumber = toSlotNumber(slotNumber);
-
-  if (parsedSlotNumber) {
-    const slot = await prisma.slot.findUnique({
-      where: {
-        machineId_slotNumber: {
-          machineId: parsedMachineId,
-          slotNumber: parsedSlotNumber,
-        },
-      },
-      select: { stockQuantity: true },
-    });
-
-    if (!slot || slot.stockQuantity <= 0) {
-      console.log(`[DOOR_OPEN] Ignored: Machine ${parsedMachineId} Slot ${parsedSlotNumber} is empty. No product to steal.`);
-      return null;
-    }
-  }
-
-  return upsertSlotNotification({
-    machineId: parsedMachineId,
-    type: 'DOOR_OPEN',
-    slotNumber: parsedSlotNumber,
-    detail: 'Unauthorized door open detected',
-  });
-}
 
 export async function handleMachineError({ machineId, errorMessage }) {
   const parsedMachineId = Number(machineId);

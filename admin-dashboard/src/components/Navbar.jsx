@@ -61,16 +61,13 @@ function Brand() {
         initial={{ rotate: -8 }}
         animate={{ rotate: [-8, 8, -8] }}
         transition={{ duration: 3.2, repeat: Infinity, ease: 'easeInOut' }}
-        className="grid h-9 w-9 place-items-center rounded-2xl bg-gradient-to-br from-cb-primary to-cb-primary-deep shadow-[var(--shadow-cb-sm)]"
+        className="grid h-9 w-9 place-items-center rounded-2xl shadow-[var(--shadow-cb-sm)] overflow-hidden bg-white/50"
       >
-        <Cake className="h-5 w-5 text-white" />
+        <img src="/logo-v1.png" alt="Logo" className="w-full h-full object-cover" />
       </motion.div>
         <div className="leading-tight">
         <p className="font-display text-base font-extrabold text-cb-ink">
-          บ้านกล่อง<span className="cb-gradient-text">เค้ก</span>
-        </p>
-        <p className="hidden text-[10px] font-semibold uppercase tracking-wider text-cb-ink-faint sm:block">
-          Admin Studio
+          บ้านกล่องเค้ก<span className="cb-gradient-text">-Management</span>
         </p>
       </div>
     </div>

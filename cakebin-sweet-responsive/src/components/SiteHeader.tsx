@@ -2,7 +2,7 @@ import { Link } from "@tanstack/react-router";
 import { motion } from "framer-motion";
 import { Menu, X } from "lucide-react";
 import { useState } from "react";
-import mascot from "@/assets/mascot.png";
+import logo from "@/assets/logo-v1.png";
 
 const links = [
   { to: "/", label: "หน้าแรก" },
@@ -18,11 +18,11 @@ export function SiteHeader() {
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-10 h-16 sm:h-20 flex items-center justify-between">
         <Link to="/" className="flex items-center gap-2 group">
           <motion.img
-            src={mascot}
-            alt="มาสคอต บ้านกล่องเค้ก"
+            src={logo}
+            alt="โลโก้ บ้านกล่องเค้ก"
             width={48}
             height={48}
-            className="size-10 sm:size-12 drop-shadow-[0_4px_10px_rgba(255,92,147,0.35)]"
+            className="size-10 sm:size-12 drop-shadow-[0_4px_10px_rgba(255,92,147,0.35)] rounded-2xl"
             whileHover={{ rotate: [-5, 5, -5, 0], transition: { duration: 0.6 } }}
           />
           <span className="font-display font-bold text-xl sm:text-2xl tracking-tight">

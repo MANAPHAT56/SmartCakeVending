@@ -119,7 +119,6 @@ export async function buildFillModeSlotSnapshot(machineId, openSlots = []) {
       slot_number: slotNumber,
       stock_quantity: slot?.stockQuantity ?? 0,
       is_empty: !slot || slot.stockQuantity <= 0,
-      door_open: openSlotSet.has(slotNumber),
       product,
     };
   });
@@ -133,19 +132,6 @@ export async function broadcastFillModeUpdate(machineId, payload = {}) {
   });
 }
 
-export async function handleFillModeDoorStatus(machineId, openSlots = [], payload = {}) {
-  const status = await getFillModeStatus(machineId);
-  const cachedOpenSlots = await setCachedOpenSlots(machineId, openSlots, status.ttlSeconds);
-  const slots = await buildFillModeSlotSnapshot(machineId, cachedOpenSlots);
-  await broadcastFillModeUpdate(machineId, {
-    ...status,
-    operationalState: 'DOOR_OPEN_FILL_SLOT',
-    open_slots: cachedOpenSlots,
-    slots,
-    ts: payload.ts ?? Date.now(),
-  });
-  return slots;
-}
 
 export async function handleFillModeEnded(machineId) {
   await endFillMode(machineId);
