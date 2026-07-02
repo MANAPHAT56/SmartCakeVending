@@ -1,12 +1,9 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+// usePaymentWebSocket.ts
+import { useEffect, useRef, useState } from "react";
 import { fetchTransactionState, getPaymentWebSocketUrl } from "@/lib/api/client";
 import { th } from "@/i18n/th";
 
 const TERMINAL_STATUSES = new Set(["SUCCEEDED", "FAILED", "CANCELLED", "INVALIDATED", "KIOSK_SWITCH_CANCELLED"]);
-const REALTIME_UNAVAILABLE_MS = Math.max(
-  5000,
-  Number.parseInt(import.meta.env.VITE_REALTIME_UNAVAILABLE_MS ?? "15000", 10),
-);
 
 function normalizePaymentStatus(status: string | null | undefined) {
   if (!status) return null;
@@ -34,34 +31,10 @@ export function usePaymentWebSocket(
 ) {
   const [paymentStatus, setPaymentStatus] = useState<string | null>(null);
   const [connectionError, setConnectionError] = useState<string | null>(null);
-  const [connectionState, setConnectionState] = useState<"connecting" | "connected" | "reconnecting" | "unavailable">("connecting");
   const [lastMessage, setLastMessage] = useState<any | null>(null);
   const wsRef = useRef<WebSocket | null>(null);
   const latestVersionRef = useRef(0);
-  const versionOwnerRef = useRef<number | null>(null);
-
-  const resetPaymentStatus = useCallback(() => {
-    setPaymentStatus(null);
-  }, []);
-
-  const sendJson = useCallback((payload: Record<string, unknown>) => {
-    const ws = wsRef.current;
-    if (!ws || ws.readyState !== WebSocket.OPEN) {
-      return false;
-    }
-    ws.send(JSON.stringify(payload));
-    return true;
-  }, []);
-
-  const sendOpenLockerRequest = useCallback(
-    (transactionId: number) =>
-      sendJson({
-        action: "open_locker_request",
-        type: "open_locker_request",
-        transaction_id: transactionId,
-      }),
-    [sendJson],
-  );
+  const versionOwnerRef = useRef<number | null>(null); // 🆕 track ว่า version นี้เป็นของ transaction ไหน
 
   useEffect(() => {
     if (!enabled || !machineUuid) {
@@ -73,7 +46,6 @@ export function usePaymentWebSocket(
     let closed = false;
     let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
     let heartbeatTimer: ReturnType<typeof setInterval> | null = null;
-    let unavailableTimer: ReturnType<typeof setTimeout> | null = null;
     let reconnectDelay = 2000;
 
     function connect() {
@@ -84,6 +56,7 @@ export function usePaymentWebSocket(
             if (closed) return;
             const state = res.state;
             if (state) {
+              // 🆕 reset version ref ถ้าเป็น transaction ใหม่
               if (versionOwnerRef.current !== transactionId) {
                 versionOwnerRef.current = transactionId;
                 latestVersionRef.current = 0;
@@ -93,7 +66,7 @@ export function usePaymentWebSocket(
 
               const status = normalizePaymentStatus(state.status);
 
-              if (state.paymentChannel === "kiosk" && state.status === "awaiting_payment") {
+              if (state.paymentChannel === 'kiosk' && state.status === 'awaiting_payment') {
                 setPaymentStatus("SWITCH_TO_KIOSK");
               } else if (status && TERMINAL_STATUSES.has(status)) {
                 setPaymentStatus(status);
@@ -123,21 +96,15 @@ export function usePaymentWebSocket(
       connect();
       const ws = new WebSocket(getPaymentWebSocketUrl());
       wsRef.current = ws;
-      setConnectionState(reconnectDelay === 2000 ? "connecting" : "reconnecting");
 
       ws.onopen = () => {
         if (closed) return;
         setConnectionError(null);
-        setConnectionState("connected");
-        if (unavailableTimer) clearTimeout(unavailableTimer);
-        reconnectDelay = 2000;
-        ws.send(
-          JSON.stringify({
-            action: "subscribe",
-            machine_uuid: machineUuid,
-            transaction_id: transactionId,
-          })
-        );
+        ws.send(JSON.stringify({
+          action: "subscribe",
+          machine_uuid: machineUuid,
+          transaction_id: transactionId,
+        }));
         startHeartbeat(ws);
       };
 
@@ -160,9 +127,11 @@ export function usePaymentWebSocket(
 
         if (message.type === "pong") return;
 
+        // 🆕 version deduplication แบบ scope ต่อ transaction
         if (message.version != null) {
           const msgTxId = message.transaction_id ?? null;
           if (msgTxId !== null && versionOwnerRef.current !== msgTxId) {
+            // เปลี่ยน transaction → reset version
             versionOwnerRef.current = msgTxId;
             latestVersionRef.current = 0;
           }
@@ -202,10 +171,7 @@ export function usePaymentWebSocket(
           return;
         }
 
-        if (
-          (message.type === "SESSION_INVALIDATED" || message.type === "PAYMENT_INVALIDATED") &&
-          isTargetTransaction
-        ) {
+        if ((message.type === "SESSION_INVALIDATED" || message.type === "PAYMENT_INVALIDATED") && isTargetTransaction) {
           setPaymentStatus("INVALIDATED");
           setConnectionError(null);
           return;
@@ -214,24 +180,17 @@ export function usePaymentWebSocket(
         if (message.type === "MOBILE_PAYMENT_SUCCESS" && isTargetTransaction) {
           setPaymentStatus("SUCCEEDED");
           setConnectionError(null);
+          ws.close();
           return;
         }
 
-        if ((message.type === "payment.updated" || message.type === "payment_success") && isTargetTransaction) {
+        if (message.type === "payment.updated" && isTargetTransaction) {
           const status = normalizePaymentStatus(message.payment_status);
           setPaymentStatus(status);
           setConnectionError(null);
-          return;
-        }
-
-        if (
-          (message.type === "locker_opening" ||
-            message.type === "locker_opened" ||
-            message.type === "locker_open_failed") &&
-          isTargetTransaction
-        ) {
-          setPaymentStatus(message.type.toUpperCase());
-          setConnectionError(message.type === "locker_open_failed" ? message.message ?? th.wsError : null);
+          if (status && TERMINAL_STATUSES.has(status)) {
+            ws.close();
+          }
         }
       };
 
@@ -243,13 +202,6 @@ export function usePaymentWebSocket(
         wsRef.current = null;
         if (heartbeatTimer) clearInterval(heartbeatTimer);
         if (!closed) {
-          setConnectionState("reconnecting");
-          if (!unavailableTimer) {
-            unavailableTimer = setTimeout(() => {
-              setConnectionState("unavailable");
-              setConnectionError("ขออภัย ตู้ไม่พร้อมให้บริการ");
-            }, REALTIME_UNAVAILABLE_MS);
-          }
           reconnectTimer = setTimeout(() => {
             reconnectDelay = Math.min(reconnectDelay * 1.5, 10000);
             initWs();
@@ -264,17 +216,12 @@ export function usePaymentWebSocket(
       closed = true;
       if (reconnectTimer) clearTimeout(reconnectTimer);
       if (heartbeatTimer) clearInterval(heartbeatTimer);
-      if (unavailableTimer) clearTimeout(unavailableTimer);
-      if (
-        wsRef.current &&
-        (wsRef.current.readyState === WebSocket.OPEN ||
-          wsRef.current.readyState === WebSocket.CONNECTING)
-      ) {
+      if (wsRef.current && (wsRef.current.readyState === WebSocket.OPEN || wsRef.current.readyState === WebSocket.CONNECTING)) {
         wsRef.current.close();
       }
       wsRef.current = null;
     };
   }, [transactionId, enabled, machineUuid]);
 
-  return { paymentStatus, connectionError, connectionState, lastMessage, resetPaymentStatus, sendOpenLockerRequest };
+  return { paymentStatus, connectionError, lastMessage };
 }

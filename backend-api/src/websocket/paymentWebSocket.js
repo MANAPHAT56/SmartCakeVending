@@ -1,106 +1,14 @@
 import { WebSocketServer } from 'ws';
-import { prisma } from '../lib/prisma.js';
-import { getRedisClient } from '../lib/redis.js';
-import { publishOpenDoorByCustomer } from '../services/mqttService.js';
 import { getTransactionStatus } from '../services/transactionService.js';
 import { resolveMachineRef } from '../utils/resolveMachine.js';
 import {
   buildPaymentUpdatedPayload,
-  notifyCustomEventDual,
   subscribeToRoom,
   unsubscribeSocket,
 } from '../services/paymentEventService.js';
 import { logApplication } from '../services/loggingService.js';
 
 const WS_PATH = '/api/payments/ws';
-const LOCKER_OPEN_TTL_SECONDS = 60 * 60 * 24;
-
-async function claimLockerOpen(transactionId) {
-  const client = await getRedisClient();
-  const result = await client.set(`locker_opened:transaction:${transactionId}`, '1', {
-    NX: true,
-    EX: LOCKER_OPEN_TTL_SECONDS,
-  });
-  return result === 'OK';
-}
-
-async function handleOpenLockerRequest(ws, data) {
-  const transactionId = Number.parseInt(data.transaction_id, 10);
-  if (!Number.isInteger(transactionId) || transactionId < 1) {
-    ws.send(JSON.stringify({ type: 'error', message: 'transaction_id is invalid' }));
-    return;
-  }
-
-  const transaction = await prisma.transaction.findUnique({
-    where: { id: transactionId },
-    select: { id: true, paymentStatus: true, machineId: true, slotNumber: true },
-  });
-
-  if (!transaction) {
-    ws.send(JSON.stringify({ type: 'error', message: 'Transaction not found', transaction_id: transactionId }));
-    return;
-  }
-
-  if (transaction.paymentStatus !== 'SUCCEEDED') {
-    ws.send(
-      JSON.stringify({
-        type: 'locker_open_failed',
-        transaction_id: transactionId,
-        machine_id: transaction.machineId,
-        slot_number: transaction.slotNumber,
-        message: 'Payment has not succeeded',
-      }),
-    );
-    return;
-  }
-
-  const claimed = await claimLockerOpen(transactionId);
-  if (!claimed) {
-    await notifyCustomEventDual(transaction.machineId, transaction.id, {
-      type: 'locker_opened',
-      transaction_id: transaction.id,
-      machine_id: transaction.machineId,
-      slot_number: transaction.slotNumber,
-      duplicate: true,
-      at: new Date().toISOString(),
-    });
-    return;
-  }
-
-  await notifyCustomEventDual(transaction.machineId, transaction.id, {
-    type: 'locker_opening',
-    transaction_id: transaction.id,
-    machine_id: transaction.machineId,
-    slot_number: transaction.slotNumber,
-    at: new Date().toISOString(),
-  });
-
-  try {
-    const mqttResult = await publishOpenDoorByCustomer(transaction.machineId, transaction.slotNumber);
-    await notifyCustomEventDual(transaction.machineId, transaction.id, {
-      type: 'locker_opened',
-      transaction_id: transaction.id,
-      machine_id: transaction.machineId,
-      slot_number: transaction.slotNumber,
-      mqtt: {
-        published: true,
-        topic: mqttResult.topic,
-        payload: mqttResult.payload,
-      },
-      at: new Date().toISOString(),
-    });
-  } catch (err) {
-    await notifyCustomEventDual(transaction.machineId, transaction.id, {
-      type: 'locker_open_failed',
-      transaction_id: transaction.id,
-      machine_id: transaction.machineId,
-      slot_number: transaction.slotNumber,
-      message: err.message,
-      code: err.code ?? 'MQTT_PUBLISH_ERROR',
-      at: new Date().toISOString(),
-    });
-  }
-}
 
 export function attachPaymentWebSocket(httpServer) {
   const wss = new WebSocketServer({ server: httpServer, path: WS_PATH });
@@ -117,11 +25,6 @@ export function attachPaymentWebSocket(httpServer) {
 
       if (data.action === 'ping') {
         ws.send(JSON.stringify({ type: 'pong' }));
-        return;
-      }
-
-      if (data.action === 'open_locker_request' || data.type === 'open_locker_request') {
-        await handleOpenLockerRequest(ws, data);
         return;
       }
 

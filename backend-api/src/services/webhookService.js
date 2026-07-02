@@ -1,5 +1,6 @@
 import { prisma } from '../lib/prisma.js';
 import { logWebhookEvent } from './loggingService.js';
+import { publishOpenDoorByCustomer } from './mqttService.js';
 import { broadcastMachineStatus } from '../routes/machineStream.js'; // หรือ sseAdmin.js แล้วแต่ path
 import {
   buildPaymentUpdatedPayload,
@@ -181,6 +182,35 @@ const updatedSlot = await prisma.slot.findUnique({
       productName: updatedSlot?.product?.name ?? null, 
     });
   }
+  try {
+    const mqttResult = await publishOpenDoorByCustomer(machineId, slotNumber);
+    result.mqtt = {
+      published: true,
+      topic: mqttResult.topic,
+      payload: mqttResult.payload,
+    };
+
+    logWebhookEvent('info', 'webhook.mqtt_command_sent', 'Open door MQTT command published', {
+      transaction_id: result.transaction_id,
+      machine_id: machineId,
+      slot_number: slotNumber,
+      topic: mqttResult.topic,
+    });
+  } catch (err) {
+    result.mqtt = {
+      published: false,
+      error: err.message,
+      code: err.code ?? 'MQTT_PUBLISH_ERROR',
+    };
+
+    logWebhookEvent('error', 'webhook.mqtt_command_failed', 'Payment succeeded but MQTT publish failed', {
+      transaction_id: result.transaction_id,
+      machine_id: machineId,
+      slot_number: slotNumber,
+      error: err.message,
+      code: err.code ?? 'MQTT_PUBLISH_ERROR',
+    });
+  }
 }
 
   notifyPaymentUpdated(
@@ -189,6 +219,7 @@ const updatedSlot = await prisma.slot.findUnique({
       payment_status: 'SUCCEEDED',
       machine_id: machineId,
       slot_number: slotNumber,
+      mqtt: result.mqtt ?? null,
     }),
   );
 

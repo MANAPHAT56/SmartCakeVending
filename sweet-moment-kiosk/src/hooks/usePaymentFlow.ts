@@ -38,22 +38,11 @@ export function usePaymentFlow(machineUuid: string | null) {
   const [rateLimited, setRateLimited] = useState(false);
   const [rateLimitRetryAfter, setRateLimitRetryAfter] = useState(30);
   const requestRef = useRef(0);
-  const openedRequestRef = useRef<number | null>(null);
 
-  const {
-    paymentStatus: rawStatus,
-    connectionError,
-    connectionState,
-    lastMessage,
-    resetPaymentStatus,
-    sendOpenLockerRequest,
-  } = useWs();
-
-  const isRelevantMessage =
-    !checkout?.transaction_id ||
-    isSameTransaction(lastMessage?.transaction_id, checkout.transaction_id);
-
-  const paymentStatus = isRelevantMessage ? rawStatus : null;
+  const { paymentStatus: rawStatus, connectionError, lastMessage } = useWs();
+  const paymentStatus = !checkout?.transaction_id || isSameTransaction(lastMessage?.transaction_id, checkout.transaction_id)
+    ? rawStatus
+    : null;
 
   const cancel = useCallback(() => {
     requestRef.current += 1;
@@ -99,9 +88,10 @@ export function usePaymentFlow(machineUuid: string | null) {
         const retryAfter = (err as { retryAfter?: number })?.retryAfter ?? 30;
         setRateLimitRetryAfter(retryAfter);
         setRateLimited(true);
+        // ไม่ปิด product — ให้ retry ได้หลัง countdown หมด
       } else {
         setProduct(null);
-        console.log("DEBUG ERROR:", err);
+        console.log("DEBUG ERROR:", err); // 👈 ใส่บรรทัดนี้เพื่อดูว่า Error ที่โยนออกมาคืออะไร
         setState("waiting");
         setError(err instanceof Error ? err.message : th.createPaymentFailed);
       }
@@ -194,55 +184,29 @@ export function usePaymentFlow(machineUuid: string | null) {
   }, [product, checkout, start]);
 
   useEffect(() => {
-    if (paymentStatus === "SUCCEEDED" && checkout?.transaction_id) {
-      const transactionId = checkout.transaction_id;
-      setState("dispensing");
-      setError(null);
-      if (openedRequestRef.current !== transactionId) {
-        openedRequestRef.current = transactionId;
-        window.setTimeout(() => {
-          sendOpenLockerRequest(transactionId);
-        }, 1000);
-      }
-      resetPaymentStatus();
-    }
-
-    if (paymentStatus === "LOCKER_OPENED") {
-      setState("complete");
-      setError(null);
-      resetPaymentStatus();
-    }
-
-    if (paymentStatus === "LOCKER_OPEN_FAILED") {
-      setError(lastMessage?.message ?? th.wsError);
-      resetPaymentStatus();
+    if (paymentStatus === "SUCCEEDED") {
+      setState("success");
     }
 
     if (paymentStatus === "FAILED" || paymentStatus === "CANCELLED") {
-      if (!checkout?.transaction_id || isSameTransaction(lastMessage?.transaction_id, checkout.transaction_id)) {
-        setError(th.paymentNotCompleted);
-        cancel();
-        resetPaymentStatus();
-      }
+      setError(th.paymentNotCompleted);
+      cancel();
     }
 
     if (paymentStatus === "KIOSK_SWITCH_CANCELLED") {
-      if (!checkout?.transaction_id || isSameTransaction(lastMessage?.transaction_id, checkout.transaction_id)) {
-        requestRef.current += 1;
-        setProduct(null);
-        setCheckout(null);
-        setState("waiting");
-        setError(null);
-        setStarting(false);
-        setRateLimited(false);
-        setRateLimitRetryAfter(30);
-        resetPaymentStatus();
-      }
+      requestRef.current += 1;
+      setProduct(null);
+      setCheckout(null);
+      setState("waiting");
+      setError(null);
+      setStarting(false);
+      setRateLimited(false);
+      setRateLimitRetryAfter(30);
     }
-  }, [paymentStatus, lastMessage, checkout, cancel, resetPaymentStatus, sendOpenLockerRequest]);
+  }, [paymentStatus, cancel]);
 
   useEffect(() => {
-    if (!checkout?.transaction_id || state !== "waiting" || connectionState !== "unavailable") return;
+    if (!checkout?.transaction_id || state !== "waiting") return;
 
     let stopped = false;
     const transactionId = checkout.transaction_id;
@@ -299,11 +263,11 @@ export function usePaymentFlow(machineUuid: string | null) {
       window.removeEventListener("focus", syncTransactionState);
       document.removeEventListener("visibilitychange", onVisible);
     };
-  }, [checkout?.transaction_id, state, cancel, connectionState]);
+  }, [checkout?.transaction_id, state, cancel]);
 
   useEffect(() => {
-    if (!product || state !== "complete") return;
-    const timer = window.setTimeout(() => cancel(), 2000);
+    if (!product || state !== "success") return;
+    const timer = window.setTimeout(() => cancel(), 10000);
     return () => window.clearTimeout(timer);
   }, [state, product, cancel]);
 
@@ -327,7 +291,6 @@ export function usePaymentFlow(machineUuid: string | null) {
     rateLimited,
     rateLimitRetryAfter,
     connectionError,
-    connectionState,
     start,
     reset,
     clearRateLimit,

@@ -334,14 +334,10 @@ const RegisterForm = memo(({ registerForm, setRegisterForm, showPw, setShowPw, a
 const UserProfile = memo(({ currentUser, onLogout, onNavigate, onNavigateAdmin }) => (
   <>
     <div className="auth-profile-info">
-      {currentUser?.picture ? (
-        <img src={currentUser.picture} alt="Profile" className="auth-profile-avatar" style={{ objectFit: 'cover' }} />
-      ) : (
-        <div className="auth-profile-avatar">
-          {currentUser?.name?.[0]?.toUpperCase() ?? currentUser?.email?.[0]?.toUpperCase() ?? <User size={28} />}
-        </div>
-      )}
-      <div className="auth-profile-email">{currentUser?.name ?? currentUser?.email}</div>
+      <div className="auth-profile-avatar">
+        {currentUser?.email?.[0]?.toUpperCase() ?? <User size={28} />}
+      </div>
+      <div className="auth-profile-email">{currentUser?.email}</div>
       <div className={`auth-role-badge ${currentUser?.role?.toLowerCase() === 'admin' ? 'auth-role-admin' : 'auth-role-user'}`}>
         {currentUser?.role?.toLowerCase() === 'admin' ? <Shield size={10} /> : <User size={10} />}
         {currentUser?.role}

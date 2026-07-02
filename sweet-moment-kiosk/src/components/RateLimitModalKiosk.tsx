@@ -16,10 +16,9 @@ type Props = {
   onClose: () => void;
   /** Seconds to count down before re-enabling the retry button. Default: 30 */
   cooldownSeconds?: number;
-  onRetry: () => void; // <-- เพิ่มบรรทัดนี้
 };
 
-export function RateLimitModalKiosk({ open, onClose, cooldownSeconds = 30, onRetry }: Props) {
+export function RateLimitModalKiosk({ open, onClose, cooldownSeconds = 30 }: Props) {
   const { remaining, progress } = useRateLimitCountdown(open, cooldownSeconds);
 
   const radius = 54;
@@ -132,7 +131,7 @@ export function RateLimitModalKiosk({ open, onClose, cooldownSeconds = 30, onRet
 
               {/* action */}
               <button
-                onClick={onRetry}
+                onClick={onClose}
                 disabled={remaining > 0}
                 className="h-16 w-full rounded-2xl bg-accent text-base font-bold text-white shadow-[var(--shadow-glow)] transition active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40"
               >

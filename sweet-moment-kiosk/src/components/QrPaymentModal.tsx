@@ -4,7 +4,6 @@ import { Check, Home, Loader2, X } from "lucide-react";
 import type { Product } from "@/data/products";
 import type { CheckoutResult } from "@/types/kiosk";
 import { th } from "@/i18n/th";
-import { cancelKioskSwitch } from "@/lib/api/client";
 
 export type PayState = "waiting" | "success" | "dispensing" | "complete";
 
@@ -15,13 +14,10 @@ type Props = {
   starting?: boolean;
   error?: string | null;
   connectionError?: string | null;
-  transactionId?: number | null;
   onClose: () => void;
   onCancel: () => void;
   onRefresh: () => void;
 };
-
-const WAITING_TIMEOUT_SECONDS = 120; // 2 นาที
 
 export function QrPaymentModal({
   product,
@@ -33,12 +29,11 @@ export function QrPaymentModal({
   onClose,
   onCancel,
   onRefresh,
-  transactionId,
 }: Props) {
+  const [seconds, setSeconds] = useState(900);
   const [successSeconds, setSuccessSeconds] = useState(10);
-  const [waitingSeconds, setWaitingSeconds] = useState(WAITING_TIMEOUT_SECONDS);
+  const [closing, setClosing] = useState(false);
 
-  // countdown หลังจ่ายเงินสำเร็จ
   useEffect(() => {
     if (!product || state !== "success") return;
     setSuccessSeconds(10);
@@ -48,100 +43,92 @@ export function QrPaymentModal({
     return () => window.clearInterval(id);
   }, [product, state]);
 
-  const amount = checkout?.amount ?? product?.price ?? 0;
-  const promptPayImage =
-    checkout?.promptpay?.image_url_png ?? checkout?.promptpay?.image_url_svg;
-
-  async function handleClose() {
-    try {
-      if (state === "waiting" && transactionId) {
-        await cancelKioskSwitch(transactionId);
-      }
-    } catch {}
+  function handleClose() {
+    if (closing) return;
+    setClosing(true);
     onClose();
   }
 
-  // 🟢 countdown 2 นาที + auto close เมื่อรอชำระเงินค้างไว้
-  useEffect(() => {
-    if (!product || state !== "waiting") return;
-
-    setWaitingSeconds(WAITING_TIMEOUT_SECONDS);
-
-    const tick = window.setInterval(() => {
-      setWaitingSeconds((s) => Math.max(0, s - 1));
-    }, 1000);
-
-    const autoCloseTimer = window.setTimeout(() => {
-      handleClose();
-    }, WAITING_TIMEOUT_SECONDS * 1000);
-
-    return () => {
-      window.clearInterval(tick);
-      window.clearTimeout(autoCloseTimer);
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [product, state, transactionId]);
-
-  const mm = String(Math.floor(waitingSeconds / 60)).padStart(2, "0");
-  const ss = String(waitingSeconds % 60).padStart(2, "0");
-  const isUrgent = waitingSeconds <= 30;
+  const mm = String(Math.floor(seconds / 60)).padStart(2, "0");
+  const ss = String(seconds % 60).padStart(2, "0");
+  const amount = checkout?.amount ?? product?.price ?? 0;
+  const promptPayImage =
+    checkout?.promptpay?.image_url_png ?? checkout?.promptpay?.image_url_svg;
 
   return (
     <AnimatePresence>
       {product && (
         <motion.div
+          className="fixed inset-0 z-[60] flex items-center justify-center p-8 backdrop-blur-lg"
+          style={{
+            background:
+              "color-mix(in oklab, var(--accent) 35%, transparent)",
+          }}
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-6 backdrop-blur-md"
         >
           <motion.div
-            initial={{ scale: 0.95, opacity: 0 }}
+            initial={{ scale: 0.92, opacity: 0 }}
             animate={{ scale: 1, opacity: 1 }}
             exit={{ scale: 0.95, opacity: 0 }}
-            transition={{ type: "spring", stiffness: 300, damping: 25 }}
-            className="relative grid w-[min(900px,90vw)] grid-cols-1 overflow-hidden rounded-[2rem] bg-background shadow-2xl md:grid-cols-2"
+            transition={{ type: "spring", stiffness: 220, damping: 22 }}
+            className="relative grid h-full max-h-[960px] w-full max-w-[1280px] grid-cols-[1fr_1.2fr] overflow-hidden rounded-[2.5rem] bg-card shadow-[var(--shadow-glow)]"
           >
-            {/* Close button */}
+            {/* ── close button ── */}
             <button
               onClick={handleClose}
-              className="absolute right-4 top-4 z-20 flex h-12 w-12 items-center justify-center rounded-full bg-destructive/10 text-destructive shadow-sm backdrop-blur transition-all hover:bg-destructive/20 hover:scale-105 active:scale-95"
-              aria-label="close"
+              disabled={closing}
+              aria-label={th.closePayment}
+              className="absolute right-6 top-6 z-20 flex h-16 w-16 items-center justify-center rounded-full bg-card text-foreground shadow-[var(--shadow-card)] transition hover:bg-secondary active:scale-95 disabled:opacity-60"
             >
-              <X className="h-6 w-6" />
+              {closing ? (
+                <Loader2 size={28} className="animate-spin text-accent" />
+              ) : (
+                <X size={32} strokeWidth={2.5} />
+              )}
             </button>
 
-            {/* ── Left panel: product info ── */}
-            <div className="flex flex-col items-center justify-center gap-6 bg-secondary/30 p-8 md:border-r border-border/50">
-              <div className="aspect-square w-full max-w-[240px] overflow-hidden rounded-[1.5rem] bg-card shadow-sm border border-border/50">
+            {/* ── closing toast ── */}
+            {closing && (
+              <div className="pointer-events-none absolute inset-0 z-10 flex items-end justify-center pb-10">
+                <div className="rounded-2xl bg-card/90 px-6 py-4 shadow-[var(--shadow-card)] backdrop-blur-sm">
+                  <p className="text-base font-bold text-foreground/70">
+                    กำลังยกเลิก...
+                  </p>
+                </div>
+              </div>
+            )}
+
+            {/* ── left: product ── */}
+            <div className="flex min-h-0 flex-col gap-6 bg-gradient-soft p-10">
+              <div className="min-h-0 overflow-hidden rounded-[2rem] bg-card shadow-[var(--shadow-card)]">
                 <img
                   src={product.imageUrl}
                   alt={product.name}
-                  className="h-full w-full object-cover"
+                  className="aspect-square h-full w-full object-cover"
                 />
               </div>
-
-              <div className="w-full text-center">
-                <div className="text-sm font-semibold uppercase tracking-widest text-muted-foreground">
+              <div className="shrink-0">
+                <p className="text-sm font-bold text-accent">
                   {th.selectedItem}
-                </div>
-                <div className="mt-2 line-clamp-2 text-2xl font-bold text-foreground">
+                </p>
+                <h3 className="mt-2 line-clamp-2 font-display text-3xl text-foreground">
                   {product.name}
-                </div>
-
-                <div className="mt-6 flex flex-col items-center rounded-[1.5rem] bg-card p-4 shadow-sm border border-border/50">
-                  <div className="text-sm font-medium text-muted-foreground">
+                </h3>
+                <div className="mt-4 flex items-baseline justify-between">
+                  <span className="text-base font-medium text-muted-foreground">
                     {th.paymentAmount}
-                  </div>
-                  <div className="mt-1 text-4xl font-extrabold text-primary">
+                  </span>
+                  <span className="text-4xl font-bold text-accent">
                     ฿{amount}
-                  </div>
+                  </span>
                 </div>
               </div>
             </div>
 
-            {/* ── Right panel: QR / success ── */}
-            <div className="flex flex-col items-center justify-center gap-6 p-8">
+            {/* ── right: payment state ── */}
+            <div className="flex min-h-0 flex-col items-center justify-center p-10 text-center">
               <AnimatePresence mode="wait">
                 {state === "waiting" && (
                   <motion.div
@@ -149,86 +136,79 @@ export function QrPaymentModal({
                     initial={{ opacity: 0, y: 10 }}
                     animate={{ opacity: 1, y: 0 }}
                     exit={{ opacity: 0, y: -10 }}
-                    className="flex w-full flex-col items-center gap-4"
+                    className="flex w-full flex-col items-center"
                   >
-                    <div className="text-center">
-                      <h2 className="text-2xl font-bold text-foreground">
-                        {th.scanPromptPay}
-                      </h2>
-                      <p className="mt-1 text-sm text-muted-foreground">
-                        {th.autoUpdateOnPay}
-                      </p>
-                    </div>
+                    <p className="font-display text-3xl text-foreground">
+                      {th.scanPromptPay}
+                    </p>
+                    <p className="mt-2 text-base text-muted-foreground">
+                      {th.autoUpdateOnPay}
+                    </p>
 
-                    {/* QR box */}
-                    <div className="relative mt-2 flex aspect-square w-full max-w-[280px] items-center justify-center rounded-[1.5rem] border-2 border-primary/20 bg-white p-4 shadow-md">
+                    <div className="relative mt-8 rounded-[2rem] bg-card p-5 shadow-[var(--shadow-glow)]">
                       {starting ? (
-                        <Loader2 className="h-12 w-12 animate-spin text-primary" />
+                        <div className="flex h-[380px] w-[380px] items-center justify-center rounded-[1.5rem] bg-secondary">
+                          <Loader2
+                            size={72}
+                            className="animate-spin text-accent"
+                          />
+                        </div>
                       ) : promptPayImage ? (
                         <img
                           src={promptPayImage}
-                          alt="PromptPay QR"
-                          className="h-full w-full object-contain"
+                          alt={th.promptPayQr}
+                          width={380}
+                          height={380}
+                          className="h-[380px] w-[380px] rounded-[1.5rem] bg-white"
                         />
                       ) : (
-                        <span className="text-sm font-medium text-muted-foreground">
+                        <div className="flex h-[380px] w-[380px] items-center justify-center rounded-[1.5rem] bg-secondary p-8 text-base font-bold text-destructive">
                           {th.noPromptPayQr}
-                        </span>
+                        </div>
                       )}
                     </div>
 
-                    {/* ⏱️ countdown 2 นาที */}
-                    <div
-                      className={`mt-4 rounded-full px-4 py-2 text-center text-base font-semibold tabular-nums transition-colors ${
-                        isUrgent
-                          ? "bg-destructive/10 text-destructive animate-pulse"
-                          : "bg-secondary text-secondary-foreground"
-                      }`}
-                    >
-                      กรุณาชำระเงินภายใน {mm}:{ss} นาที
-                    </div>
-
                     {(error || connectionError) && (
-                      <div className="mt-2 text-center text-sm font-semibold text-destructive">
+                      <p className="mt-4 text-base font-semibold text-destructive">
                         {error ?? connectionError}
-                      </div>
+                      </p>
                     )}
                   </motion.div>
                 )}
 
-                {(state === "success" || state === "dispensing" || state === "complete") && (
+                {state === "success" && (
                   <motion.div
-                    key={state}
+                    key="success"
                     initial={{ opacity: 0, scale: 0.9 }}
                     animate={{ opacity: 1, scale: 1 }}
-                    exit={{ opacity: 0, scale: 0.9 }}
-                    transition={{ type: "spring", stiffness: 200, damping: 20 }}
-                    className="flex flex-col items-center gap-5 text-center"
+                    exit={{ opacity: 0 }}
+                    className="flex flex-col items-center"
                   >
-                    <div className="flex h-32 w-32 items-center justify-center rounded-full bg-primary/10">
-                      <Check className="h-16 w-16 text-primary" strokeWidth={3} />
-                    </div>
-                    <div className="mt-4 text-3xl font-bold text-foreground">
-                      {state === "complete"
-                        ? "เปิดช่องสินค้าเรียบร้อยแล้ว"
-                        : th.paymentSuccess}
-                    </div>
-                    <div className="text-lg font-medium text-muted-foreground">
-                      {state === "dispensing"
-                        ? "รอสักครู่ กำลังเปิดช่องสินค้า"
-                        : state === "complete"
-                          ? "กำลังกลับหน้าหลัก"
-                          : th.dispensingReturn(successSeconds)}
-                    </div>
-                    <div className="mt-4">
-                      <ActionButton
-                        onClick={onClose}
-                        icon={<Home className="h-5 w-5" />}
-                        variant="primary"
-                      >
-                        {th.backHome}
-                      </ActionButton>
-                    </div>
+                    <motion.div
+                      initial={{ scale: 0 }}
+                      animate={{ scale: 1 }}
+                      transition={{
+                        type: "spring",
+                        stiffness: 200,
+                        damping: 12,
+                      }}
+                      className="flex h-40 w-40 items-center justify-center rounded-full bg-success text-success-foreground shadow-[var(--shadow-glow)]"
+                    >
+                      <Check size={80} strokeWidth={3} />
+                    </motion.div>
+                    <h3 className="mt-8 font-display text-4xl text-foreground">
+                      {th.paymentSuccess}
+                    </h3>
+                    <p className="mt-3 text-lg font-medium text-muted-foreground">
+                      {th.dispensingReturn(successSeconds)}
+                    </p>
+                    <ActionButton
+                      onClick={onClose}
+                      icon={<Home size={24} />}
+                      variant="primary"
+                    >
+                      {th.backHome}
+                    </ActionButton>
                   </motion.div>
                 )}
               </AnimatePresence>
@@ -257,14 +237,15 @@ function ActionButton({
       : variant === "ghost"
         ? "bg-transparent text-muted-foreground hover:bg-secondary"
         : "bg-card text-foreground shadow-[var(--shadow-soft)]";
+
   return (
-    <button
+    <motion.button
+      whileTap={{ scale: 0.95 }}
       onClick={onClick}
-      className={`inline-flex items-center gap-3 rounded-full px-8 py-4 text-base font-bold transition-transform hover:scale-[1.02] active:scale-95 ${styles}`}
+      className={`mt-6 flex h-16 items-center justify-center gap-3 rounded-2xl px-8 text-base font-bold transition ${styles}`}
     >
       {icon}
       {children}
-    </button>
+    </motion.button>
   );
 }
-

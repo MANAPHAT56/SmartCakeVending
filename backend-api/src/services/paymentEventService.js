@@ -73,11 +73,8 @@ export function buildPaymentUpdatedPayload({
   slot_number,
   mqtt,
 }) {
-  const normalizedStatus = String(payment_status ?? '').toUpperCase();
-  const type = normalizedStatus === 'SUCCEEDED' ? 'payment_success' : 'payment.updated';
-
   return {
-    type,
+    type: 'payment.updated',
     transaction_id,
     payment_status,
     machine_id: machine_id ?? null,
