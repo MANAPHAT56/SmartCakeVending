@@ -1,17 +1,20 @@
-import { ArrowLeft, MapPin,CakeSlice } from "lucide-react";
+import { ArrowLeft, MapPin, CakeSlice, Clock } from "lucide-react";
 import type { MobileMachine } from "@/types/api";
 import type { Page } from "@/lib/navigation";
 import { th } from "@/i18n/th";
+import { useTransactionCountdown } from "@/hooks/useTransactionCountdown";
 
 type Props = {
   machine?: MobileMachine | null;
   page: Page;
   onBack?: () => void;
+  expiresAt?: string | null;
   children: React.ReactNode;
 };
 
-export function MobileShell({ machine, page, onBack, children }: Props) {
+export function MobileShell({ machine, page, onBack, expiresAt, children }: Props) {
   const showBack = page.name !== "catalog";
+  const countdown = useTransactionCountdown(expiresAt);
 
   return (
     <main className="mobile-shell bg-gradient-hero">
@@ -32,7 +35,7 @@ export function MobileShell({ machine, page, onBack, children }: Props) {
             </div>
           )}
 
-          <div className="min-w-0">
+          <div className="min-w-0 flex-1">
             <p className="text-xs font-bold uppercase tracking-wide text-accent">
               {th.brandMobile}
             </p>
@@ -46,6 +49,23 @@ export function MobileShell({ machine, page, onBack, children }: Props) {
               </p>
             )}
           </div>
+
+          {countdown && !countdown.isExpired && (
+            <div
+              className={`flex shrink-0 items-center gap-1.5 rounded-2xl border px-3 py-1.5 transition-colors ${
+                countdown.isCritical
+                  ? "border-destructive/40 bg-destructive/10 text-destructive"
+                  : countdown.isWarning
+                    ? "border-warning/40 bg-warning/10 text-warning"
+                    : "border-secondary bg-secondary/50 text-foreground/60"
+              }`}
+            >
+              <Clock size={12} className="shrink-0" />
+              <span className="font-display text-sm font-bold tabular-nums">
+                {countdown.label}
+              </span>
+            </div>
+          )}
         </header>
 
         {children}

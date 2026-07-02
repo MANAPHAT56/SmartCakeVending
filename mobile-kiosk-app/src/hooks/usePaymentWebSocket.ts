@@ -1,172 +1,211 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef } from "react";
 import { getPaymentWebSocketUrl } from "@/lib/api";
 import { th } from "@/i18n/th";
 
-const TERMINAL_STATUSES = new Set(["SUCCEEDED", "FAILED", "CANCELLED"]);
+const HEARTBEAT_INTERVAL_MS = 30000;
+const REALTIME_UNAVAILABLE_MS = Math.max(
+  5000,
+  Number.parseInt(import.meta.env.VITE_REALTIME_UNAVAILABLE_MS ?? "15000", 10),
+);
 
-function normalizePaymentStatus(status: string | null | undefined) {
-  if (!status) return null;
-  const normalized = status.toUpperCase();
-
-  if (normalized === "SUCCEEDED" || normalized === "SUCCESS" || normalized === "PAID") {
-    return "SUCCEEDED";
-  }
-
-  if (normalized === "FAILED" || normalized === "PAYMENT_FAILED") {
-    return "FAILED";
-  }
-
-  if (normalized === "CANCELED") {
-    return "CANCELLED";
-  }
-
-  return normalized;
+export interface KioskCheckoutPayload {
+  amount: number;
+  slot_number: number;
+  transaction_id: number;
+  promptpay?: { image_url_png?: string; image_url_svg?: string } | null;
 }
-const HEARTBEAT_INTERVAL_MS = 30000; // 30 วินาที (ปรับเปลี่ยนเวลาได้ตามคอนฟิกของหลังบ้าน)
+
+export type PaymentEvent =
+  | { type: "STATUS"; status: string; message?: string }
+  | { type: "KIOSK_CHECKOUT"; payload: KioskCheckoutPayload }
+  | { type: "CONNECTION_ERROR"; message: string }
+  | { type: "CONNECTION_RESTORED" };
+
+function normalizePaymentStatus(status: string | null | undefined): string | null {
+  if (!status) return null;
+  const s = status.toUpperCase();
+  if (s === "SUCCEEDED" || s === "SUCCESS" || s === "PAID") return "SUCCEEDED";
+  if (s === "FAILED" || s === "PAYMENT_FAILED") return "FAILED";
+  if (s === "CANCELED") return "CANCELLED";
+  return s;
+}
+
+const SIMPLE_STATUS_MAP: Record<string, string> = {
+  SESSION_INVALIDATED: "INVALIDATED",
+  CART_UPDATED: "CART_UPDATED",
+  KIOSK_SWITCH_CANCELLED: "KIOSK_SWITCH_CANCELLED",
+  locker_opening: "LOCKER_OPENING",
+  locker_opened: "LOCKER_OPENED",
+  locker_open_failed: "LOCKER_OPEN_FAILED",
+};
 
 export function usePaymentWebSocket(
   machineUuid: string | null | undefined,
   transactionId: number | null | undefined,
-  enabled: boolean
-) {
-  const [paymentStatus, setPaymentStatus] = useState<string | null>(null);
-  const [connectionError, setConnectionError] = useState<string | null>(null);
+  enabled: boolean,
+  onEvent: (event: PaymentEvent) => void,
+): { sendOpenLockerRequest: (requestTransactionId: number) => boolean } {
+  const onEventRef = useRef(onEvent);
   const wsRef = useRef<WebSocket | null>(null);
 
   useEffect(() => {
-    if (!enabled || !machineUuid) {
-      setPaymentStatus(null);
-      setConnectionError(null);
-      return undefined;
-    }
+    onEventRef.current = onEvent;
+  });
+
+  const sendOpenLockerRequest = useCallback((requestTransactionId: number) => {
+    const ws = wsRef.current;
+    if (!ws || ws.readyState !== WebSocket.OPEN) return false;
+    ws.send(
+      JSON.stringify({
+        action: "open_locker_request",
+        type: "open_locker_request",
+        transaction_id: requestTransactionId,
+      }),
+    );
+    return true;
+  }, []);
+
+  useEffect(() => {
+    if (!enabled || !machineUuid) return;
 
     let closed = false;
-    let heartbeatIntervalId: number | undefined; // ตัวแปรสำหรับเก็บคำสั่งวนลูป Heartbeat
-    
-    const ws = new WebSocket(getPaymentWebSocketUrl());
-    wsRef.current = ws;
+    let heartbeatId: number | undefined;
+    let reconnectId: number | undefined;
+    let unavailableId: number | undefined;
+    let reconnectDelay = 1000;
 
-    // ฟังก์ชันสำหรับเคลียร์ Heartbeat
+    const emit = (event: PaymentEvent) => onEventRef.current(event);
+
     const stopHeartbeat = () => {
-      if (heartbeatIntervalId !== undefined) {
-        window.clearInterval(heartbeatIntervalId);
-        heartbeatIntervalId = undefined;
+      if (heartbeatId !== undefined) {
+        window.clearInterval(heartbeatId);
+        heartbeatId = undefined;
       }
     };
 
-    ws.onopen = () => {
+    const scheduleReconnect = () => {
       if (closed) return;
-      setConnectionError(null);
-      
-      // 1. ส่งข้อมูลเพื่อลงทะเบียนเชื่อมต่อตามปกติ
-     ws.send(JSON.stringify({
-  action: "subscribe",
-  machine_uuid: machineUuid,
-  transaction_id: transactionId, // เพิ่มบรรทัดนี้
-}));
-
-      // 2. เริ่มทำงานระบบ Heartbeat ส่ง 'ping' ไปหาเซิร์ฟเวอร์เป็นระยะ
-      stopHeartbeat(); // เคลียร์ของเก่าก่อนเพื่อความปลอดภัย
-      heartbeatIntervalId = window.setInterval(() => {
-        if (ws.readyState === WebSocket.OPEN) {
-          ws.send(JSON.stringify({ action: "ping" }));
-        }
-      }, HEARTBEAT_INTERVAL_MS);
+      if (unavailableId === undefined) {
+        unavailableId = window.setTimeout(() => {
+          emit({ type: "CONNECTION_ERROR", message: "ขออภัย ตู้ไม่พร้อมให้บริการ" });
+        }, REALTIME_UNAVAILABLE_MS);
+      }
+      reconnectId = window.setTimeout(() => {
+        reconnectDelay = Math.min(reconnectDelay * 1.5, 10000);
+        connect();
+      }, reconnectDelay);
     };
 
-    ws.onmessage = (event) => {
+    const connect = () => {
       if (closed) return;
 
-      let message: {
-        type?: string;
-        transaction_id?: number;
-        payment_status?: string;
-        message?: string;
+      const ws = new WebSocket(getPaymentWebSocketUrl());
+      wsRef.current = ws;
+
+      ws.onopen = () => {
+        if (closed) return;
+        reconnectDelay = 1000;
+        if (unavailableId !== undefined) {
+          window.clearTimeout(unavailableId);
+          unavailableId = undefined;
+        }
+        emit({ type: "CONNECTION_RESTORED" });
+        ws.send(
+          JSON.stringify({
+            action: "subscribe",
+            machine_uuid: machineUuid,
+            transaction_id: transactionId,
+          }),
+        );
+        stopHeartbeat();
+        heartbeatId = window.setInterval(() => {
+          if (ws.readyState === WebSocket.OPEN) {
+            ws.send(JSON.stringify({ action: "ping" }));
+          }
+        }, HEARTBEAT_INTERVAL_MS);
       };
 
-      try {
-        message = JSON.parse(event.data);
-      } catch {
-        return;
-      }
+      ws.onmessage = (event) => {
+        if (closed) return;
 
-      // ดักข้อความที่เป็นผลลัพธ์ของ Heartbeat (ถ้าเซิร์ฟเวอร์ยิง "pong" กลับมา) 
-      // เพื่อไม่ให้โค้ดส่วนล่างทำงานโดยไม่จำเป็น
-      if (message.type === "pong") {
-        return;
-      }
-
-      if (message.type === "error") {
-        setConnectionError(message.message ?? th.wsError);
-        return;
-      }
-
-      const isTargetTransaction =
-        !transactionId || Number(message.transaction_id) === Number(transactionId);
-
-      if (!isTargetTransaction) {
-        return;
-      }
-
-      if (message.type === "SESSION_INVALIDATED" && isTargetTransaction) {
-        setPaymentStatus("INVALIDATED");
-        setConnectionError(null);
-        return;
-      }
-
-      if (message.type === "CART_UPDATED" && isTargetTransaction) {
-        setPaymentStatus("CART_UPDATED");
-        setConnectionError(null);
-        return;
-      }
-
-      // if (message.type === "KIOSK_SWITCH_CANCELLED" && isTargetTransaction) {
-      //   setPaymentStatus("CANCELLED");
-      //   setConnectionError(null);
-      //   return;
-      // }
-
-      if (
-        (message.type === "payment.updated" ||
-          message.type === "MOBILE_PAYMENT_SUCCESS" ||
-          message.type === "CHECKOUT_TRANSFERRED_TO_KIOSK") &&
-        isTargetTransaction
-      ) {
-        const status = normalizePaymentStatus(
-          message.type === "CHECKOUT_TRANSFERRED_TO_KIOSK"
-            ? "SWITCH_TO_KIOSK"
-            : message.payment_status ?? "SUCCEEDED",
-        );
-        setPaymentStatus(status);
-        setConnectionError(null);
-
-        if (status && TERMINAL_STATUSES.has(status)) {
-          ws.close();
+        let msg: Record<string, unknown>;
+        try {
+          msg = JSON.parse(event.data as string);
+        } catch {
+          return;
         }
-      }
+
+        if (msg.type === "pong") return;
+
+        if (msg.type === "error") {
+          emit({ type: "CONNECTION_ERROR", message: (msg.message as string) ?? th.wsError });
+          return;
+        }
+
+        const isTarget = !transactionId || Number(msg.transaction_id) === Number(transactionId);
+        if (!isTarget) return;
+
+        if (msg.type === "KIOSK_CHECKOUT") {
+          emit({
+            type: "KIOSK_CHECKOUT",
+            payload: {
+              amount: (msg.amount as number) ?? 0,
+              slot_number: (msg.slot_number as number) ?? 0,
+              transaction_id: (msg.transaction_id as number) ?? 0,
+              promptpay: (msg.promptpay as KioskCheckoutPayload["promptpay"]) ?? null,
+            },
+          });
+          return;
+        }
+
+        const mapped = msg.type ? SIMPLE_STATUS_MAP[msg.type as string] : null;
+        if (mapped) {
+          emit({ type: "STATUS", status: mapped, message: msg.message as string | undefined });
+          return;
+        }
+
+        if (
+          msg.type === "payment.updated" ||
+          msg.type === "payment_success" ||
+          msg.type === "MOBILE_PAYMENT_SUCCESS" ||
+          msg.type === "CHECKOUT_TRANSFERRED_TO_KIOSK"
+        ) {
+          const rawStatus =
+            msg.type === "CHECKOUT_TRANSFERRED_TO_KIOSK"
+              ? "SWITCH_TO_KIOSK"
+              : ((msg.payment_status as string) ?? "SUCCEEDED");
+          const status = normalizePaymentStatus(rawStatus);
+          if (status) emit({ type: "STATUS", status });
+        }
+      };
+
+      ws.onerror = () => {
+        if (!closed) emit({ type: "CONNECTION_ERROR", message: th.wsConnectFailed });
+      };
+
+      ws.onclose = () => {
+        stopHeartbeat();
+        if (wsRef.current === ws) wsRef.current = null;
+        scheduleReconnect();
+      };
     };
 
-    ws.onerror = () => {
-      if (!closed) {
-        setConnectionError(th.wsConnectFailed);
-      }
-    };
+    connect();
 
-    ws.onclose = () => {
-      wsRef.current = null;
-      stopHeartbeat(); // หยุดระบบ Heartbeat ทันทีเมื่อ WebSocket ถูกสั่งปิด
-    };
-
-    // คืนค่าฟังก์ชัน Cleanup เมื่อ Component ถูก Unmount หรือค่า Dependency เปลี่ยนแแปลง
     return () => {
       closed = true;
-      stopHeartbeat(); // หยุดทำงานระบบวนลูปหน่วงเวลาทันทีป้องกัน Memory Leak
-      if (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING) {
-        ws.close();
+      stopHeartbeat();
+      if (reconnectId !== undefined) window.clearTimeout(reconnectId);
+      if (unavailableId !== undefined) window.clearTimeout(unavailableId);
+      if (
+        wsRef.current?.readyState === WebSocket.OPEN ||
+        wsRef.current?.readyState === WebSocket.CONNECTING
+      ) {
+        wsRef.current.close();
       }
       wsRef.current = null;
     };
-  }, [transactionId, machineUuid, enabled]); // เพิ่ม machineUuid เข้าใน dependency array เพื่อความถูกต้องของกฎ React Hooks
+  }, [transactionId, machineUuid, enabled]);
 
-  return { paymentStatus, connectionError };
+  return { sendOpenLockerRequest };
 }

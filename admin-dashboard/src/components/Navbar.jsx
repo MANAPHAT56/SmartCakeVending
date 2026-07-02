@@ -157,13 +157,22 @@ export default function Navbar() {
               />
             ))}
             {user && (
-              <button
-                onClick={logout}
-                className="cb-btn cb-btn-ghost ml-2 !py-1.5 text-sm"
-                aria-label="ออกจากระบบ"
-              >
-                <LogOut className="h-4 w-4" /> ออก
-              </button>
+              <div className="flex items-center gap-2 ml-4 border-l border-cb-secondary/60 pl-4">
+                {user.picture ? (
+                  <img src={user.picture} alt="Profile" className="h-8 w-8 rounded-full object-cover shadow-[var(--shadow-cb-sm)]" />
+                ) : (
+                  <div className="flex h-8 w-8 items-center justify-center rounded-full bg-cb-primary-deep text-white text-xs font-bold shadow-[var(--shadow-cb-sm)]">
+                    {(user.name || user.email || 'A')[0].toUpperCase()}
+                  </div>
+                )}
+                <button
+                  onClick={logout}
+                  className="cb-btn cb-btn-ghost !py-1.5 text-sm"
+                  aria-label="ออกจากระบบ"
+                >
+                  <LogOut className="h-4 w-4" /> ออก
+                </button>
+              </div>
             )}
           </nav>
 
@@ -192,8 +201,14 @@ export default function Navbar() {
             >
               <div className="space-y-1 px-4 py-3">
                 {user && (
-                  <div className="mb-2 flex items-center gap-2 rounded-2xl bg-white p-3 shadow-[var(--shadow-cb-sm)]">
-                    <Sparkles className="h-4 w-4 text-cb-primary-deep" />
+                  <div className="mb-2 flex items-center gap-3 rounded-2xl bg-white p-3 shadow-[var(--shadow-cb-sm)]">
+                    {user.picture ? (
+                      <img src={user.picture} alt="Profile" className="h-10 w-10 rounded-full object-cover shadow-sm" />
+                    ) : (
+                      <div className="flex h-10 w-10 items-center justify-center rounded-full bg-cb-primary-deep text-white text-lg font-bold shadow-sm">
+                        {(user.name || user.email || 'A')[0].toUpperCase()}
+                      </div>
+                    )}
                     <div className="min-w-0 flex-1 text-sm">
                       <p className="truncate font-bold text-cb-ink">{user.name ?? user.email ?? 'Admin'}</p>
                       <p className="truncate text-xs text-cb-ink-faint">ยินดีต้อนรับกลับมา</p>

@@ -10,11 +10,9 @@ const rootElement = document.getElementById('root')!
 if (!rootElement.innerHTML) {
   const root = createRoot(rootElement)
   root.render(
-    <StrictMode>
-      {/* 3. นำ QueryClientProvider มาครอบ RouterProvider ไว้อีกชั้นหนึ่ง */}
       <QueryClientProvider client={queryClient}>
         <RouterProvider router={router} />
       </QueryClientProvider>
-    </StrictMode>,
+    
   )
 }
