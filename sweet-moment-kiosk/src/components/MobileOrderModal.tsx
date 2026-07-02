@@ -6,7 +6,6 @@ import type { CheckoutResult } from "@/types/kiosk";
 import { createMobileSession, cancelSessionKioskSwitch } from "@/lib/api/client";
 import { useWs } from "./WsContext";
 import { th } from "@/i18n/th";
-import type { PaymentWsEvent } from "@/hooks/usePaymentWebSocket";
 
 type Props = {
   open: boolean;
@@ -46,15 +45,16 @@ export function MobileOrderModal({
   const [checkout, setCheckout] = useState<CheckoutResult | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [connectionError, setConnectionError] = useState<string | null>(null);
-  const [paymentStatus, setPaymentStatus] = useState<string | null>(null);
   const [timeLeft, setTimeLeft] = useState<number | null>(null); 
   
   const handledStatusRef = useRef<string | null>(null);
   const hasRequestedRef = useRef<boolean>(false);
   const transactionId = checkout?.transaction_id;
 
-  const { addPaymentEventListener } = useWs();
+  const { paymentStatus: rawStatus, connectionError, lastMessage } = useWs();
+  const paymentStatus = !transactionId || isSameTransaction(lastMessage?.transaction_id, transactionId)
+    ? rawStatus
+    : null;
 
   // ฟังก์ชันปิดหน้าต่างและยกเลิกคิว
   async function handleClose() {
@@ -119,8 +119,6 @@ export function MobileOrderModal({
     if (!open) {
       setCheckout(null);
       setError(null);
-      setConnectionError(null);
-      setPaymentStatus(null);
       handledStatusRef.current = null;
       hasRequestedRef.current = false;
       return;
@@ -159,52 +157,33 @@ export function MobileOrderModal({
 
   // ลอจิกจัดการ WebSocket Events
   useEffect(() => {
-    if (!open || !product || !checkout) return;
+    if (!open || !product || !checkout || !paymentStatus) return;
+    if (handledStatusRef.current === paymentStatus) return;
 
-    const handlePaymentEvent = (event: PaymentWsEvent) => {
-      if (event.type === "CONNECTION_ERROR") {
-        setConnectionError(event.message);
-        return;
+    if (paymentStatus === "SWITCH_TO_KIOSK") {
+      handledStatusRef.current = paymentStatus;
+      let finalProduct = product;
+      if (lastMessage?.slot_number) {
+        const updatedProduct = products.find(
+          (p) => Number(p.slotNumber) === Number(lastMessage.slot_number)
+        );
+        if (updatedProduct) finalProduct = updatedProduct;
       }
+      onPayAtKiosk(finalProduct, checkout);
+      return;
+    }
 
-      if (event.type === "CONNECTION_RESTORED") {
-        setConnectionError(null);
-        return;
-      }
+    if (paymentStatus === "SUCCEEDED") {
+      handledStatusRef.current = paymentStatus;
+      onMobilePaid(product, checkout);
+      return;
+    }
 
-      if (event.type !== "STATUS") return;
-      if (transactionId && !isSameTransaction(event.payload.transaction_id, transactionId)) return;
-
-      setPaymentStatus(event.status);
-      const statusKey = `${event.status}:${event.payload.transaction_id ?? ""}:${event.payload.version ?? ""}`;
-      if (handledStatusRef.current === statusKey) return;
-
-      if (event.status === "SWITCH_TO_KIOSK") {
-        handledStatusRef.current = statusKey;
-        let finalProduct = product;
-        if (event.payload.slot_number) {
-          const updatedProduct = products.find(
-            (p) => Number(p.slotNumber) === Number(event.payload.slot_number)
-          );
-          if (updatedProduct) finalProduct = updatedProduct;
-        }
-        onPayAtKiosk(finalProduct, checkout);
-        return;
-      }
-
-      if (event.status === "SUCCEEDED") {
-        handledStatusRef.current = statusKey;
-        onMobilePaid(product, checkout);
-        return;
-      }
-
-      if (event.status === "CANCELLED") {
-        handledStatusRef.current = statusKey;
-      }
-    };
-
-    return addPaymentEventListener(handlePaymentEvent);
-  }, [addPaymentEventListener, checkout, onMobilePaid, onPayAtKiosk, open, product, products, transactionId]);
+    if (paymentStatus === "CANCELLED") {
+      handledStatusRef.current = paymentStatus;
+      return;
+    }
+  }, [checkout, onMobilePaid, onPayAtKiosk, open, paymentStatus, product, lastMessage, products]);
 
   const mobileUrl = checkout?.qr_url ?? "";
   const qrUrl = mobileUrl

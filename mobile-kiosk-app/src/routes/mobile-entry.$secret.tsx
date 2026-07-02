@@ -137,13 +137,11 @@ function MobileEntryPage() {
       if (event.type === "CONNECTION_RESTORED") {
         setRealtimeUnavailable(false);
         setPaymentPollingEnabled(false);
-        void slots.reload();
         return;
       }
 
       if (event.type === "KIOSK_CHECKOUT") {
         if (view !== "paying" && view !== "checkout") return;
-        void slots.reload();
         setPaymentPollingEnabled(false);
         setError(null);
         setCheckoutResult(null);
@@ -153,13 +151,7 @@ function MobileEntryPage() {
 
       const { status } = event;
 
-      if (status === "CART_UPDATED") {
-        void slots.reload();
-        return;
-      }
-
       if (status === "SUCCEEDED") {
-        void slots.reload();
         setPaymentPollingEnabled(false);
         setView((prev) => (prev !== "dispensing" && prev !== "complete" ? "dispensing" : prev));
         if (transactionId && openedRequestRef.current !== transactionId) {
@@ -172,7 +164,6 @@ function MobileEntryPage() {
       }
 
       if (status === "LOCKER_OPENED") {
-        void slots.reload();
         setPaymentPollingEnabled(false);
         setView("complete");
         return;
@@ -219,7 +210,7 @@ function MobileEntryPage() {
         return;
       }
     },
-    [paymentPollingEnabled, slots, transactionId, view],
+    [view, paymentPollingEnabled],
   );
 
   const paymentWs = usePaymentWebSocket(
@@ -266,16 +257,6 @@ function MobileEntryPage() {
   useEffect(() => {
     void load();
   }, [load]);
-
-  useEffect(() => {
-    if (!selectedSlot || !slots.data?.slots.length) return;
-    const freshSlot = slots.data.slots.find(
-      (slot) => Number(slot.slot_number) === Number(selectedSlot.slot_number),
-    );
-    if (freshSlot && freshSlot !== selectedSlot) {
-      setSelectedSlot(freshSlot);
-    }
-  }, [selectedSlot, slots.data]);
 
   // ─── session expiry timer ────────────────────────────────────────────────
 
@@ -495,8 +476,7 @@ function MobileEntryPage() {
     );
   }
 
-  const displayedSlots = slots.data?.slots ?? session.slots ?? [];
-  const activeSlots = displayedSlots.filter((slot) => slot.product != null);
+  const activeSlots = (session.slots ?? []).filter((slot) => slot.product != null);
   const selectedProduct = selectedSlot?.product;
   const isOriginalSlot =
     Number(selectedSlot?.slot_number) === Number(session.transaction?.slot_number);

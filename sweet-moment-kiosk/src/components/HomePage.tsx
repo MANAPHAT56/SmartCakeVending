@@ -17,7 +17,6 @@ import { kioskLogin } from "@/lib/api/client";
 import type { CheckoutResult } from "@/types/kiosk";
 import { th } from "@/i18n/th";
 import { WsProvider, useWs } from "./WsContext";
-import type { PaymentWsEvent } from "@/hooks/usePaymentWebSocket";
 
 const envMachineUuid = import.meta.env.VITE_MACHINE_UUID?.trim() || null;
 
@@ -98,7 +97,8 @@ function HomePageInner({ machineUuid, activeMachineUuid, authError }: InnerProps
 
   const slots = useMachineSlots(activeMachineUuid);
   const pay = usePaymentFlow(activeMachineUuid);
-  const { addPaymentEventListener } = useWs();
+  const globalWs = useWs();
+  const { resetPaymentStatus } = globalWs;
 
   const products = useMemo<Product[]>(() => {
     if (!slots.data?.slots.length) return fallbackProducts;
@@ -110,108 +110,110 @@ function HomePageInner({ machineUuid, activeMachineUuid, authError }: InnerProps
     (slots.data.machine.status !== "ACTIVE" || !slots.data.machine.is_online);
 
   useEffect(() => {
-    const toCheckout = (
-      msg: Record<string, unknown>,
-      product: Product,
-      paymentStatus: CheckoutResult["payment_status"],
-    ): CheckoutResult => ({
-      transaction_id: Number(msg.transaction_id),
-      amount: Number(msg.amount ?? product.price),
-      session_id: typeof msg.session_id === "string" ? msg.session_id : undefined,
-      currency: "THB",
-      payment_status: paymentStatus,
-      promptpay: (msg.promptpay as CheckoutResult["promptpay"]) ?? null,
-      payment_intent_id: (msg.payment_intent_id as string | undefined) ?? undefined,
-      product: {
-        id: product.id,
-        name: product.name,
-        price: product.price,
-        image_url: product.imageUrl,
-      },
-    });
+    if (!globalWs.lastMessage) return;
+    const msg = globalWs.lastMessage;
+    if (handledWsMessageRef.current === msg) return;
 
-    const messageKey = (event: PaymentWsEvent) => {
-      const payload = event.type === "CONNECTION_ERROR" || event.type === "CONNECTION_RESTORED"
-        ? {}
-        : event.payload;
-      return [
-        event.type,
-        event.type === "STATUS" ? event.status : "",
-        payload.transaction_id ?? "",
-        payload.version ?? "",
-      ].join(":");
-    };
+    if (msg.type === "SHOW_KIOSK_QR") {
+      if (msg.slot_number && msg.transaction_id) {
+        const product = products.find((p) => Number(p.slotNumber) === Number(msg.slot_number));
+        if (product) {
+          handledWsMessageRef.current = msg;
+          const fakeCheckout: CheckoutResult = {
+            transaction_id: msg.transaction_id,
+            amount: msg.amount || product.price,
+            session_id: msg.session_id ?? null,
+            currency: "THB",
+            payment_status: "pending",
+            promptpay: null,
+            payment_intent_id: undefined,
+            product: {
+              id: product.id,
+              name: product.name,
+              price: product.price,
+              image_url: product.imageUrl,
+            },
+          };
+          setMobileOpen(false);
+          pay.startFromCheckout(product, fakeCheckout);
+          resetPaymentStatus();
+        }
+      }
+    } else if (globalWs.paymentStatus === "SWITCH_TO_KIOSK") {
+      if (msg.slot_number && msg.transaction_id) {
+        const product = products.find((p) => Number(p.slotNumber) === Number(msg.slot_number));
+        if (product) {
+          handledWsMessageRef.current = msg;
+          const fakeCheckout: CheckoutResult = {
+            transaction_id: msg.transaction_id,
+            amount: msg.amount || product.price,
+            session_id: msg.session_id,
+            currency: "THB",
+            payment_status: "pending",
+            promptpay: msg.promptpay || null,
+            payment_intent_id: msg.payment_intent_id || undefined,
+            product: {
+              id: product.id,
+              name: product.name,
+              price: product.price,
+              image_url: product.imageUrl,
+            },
+          };
+          setMobileOpen(false);
+          pay.startFromCheckout(product, fakeCheckout);
+          resetPaymentStatus();
+        }
+      }
+    } else if (globalWs.paymentStatus === "SUCCEEDED" && globalWs.lastMessage) {
+      if (handledWsMessageRef.current === globalWs.lastMessage) return;
+      if (pay.state !== "success" && pay.state !== "complete") {
+        handledWsMessageRef.current = globalWs.lastMessage;
 
-    return addPaymentEventListener((event) => {
-      if (event.type === "CONNECTION_ERROR" || event.type === "CONNECTION_RESTORED") return;
-
-      const key = messageKey(event);
-      if (handledWsMessageRef.current === key) return;
-
-      const msg = event.payload;
-      if (
-        event.type === "KIOSK_CHECKOUT" ||
-        (event.type === "STATUS" && event.status === "SWITCH_TO_KIOSK")
-      ) {
-        if (msg.slot_number && msg.transaction_id) {
+        if (!pay.product && msg.slot_number) {
           const product = products.find((p) => Number(p.slotNumber) === Number(msg.slot_number));
           if (product) {
-            handledWsMessageRef.current = key;
-            setMobileOpen(false);
-            void pay.startFromCheckout(product, toCheckout(msg, product, "pending"));
-          }
-        }
-        return;
-      }
-
-      if (event.type !== "STATUS") return;
-
-      if (
-        event.status === "SUCCEEDED" ||
-        event.status === "LOCKER_OPENED" ||
-        event.status === "CART_UPDATED"
-      ) {
-        void slots.reload();
-      }
-
-      if (event.status === "SUCCEEDED") {
-        if (Number(msg.transaction_id) === pay.checkout?.transaction_id) {
-          handledWsMessageRef.current = key;
-          return;
-        }
-
-        if (pay.state !== "success" && pay.state !== "complete") {
-          handledWsMessageRef.current = key;
-
-          if (!pay.product && msg.slot_number) {
-            const product = products.find((p) => Number(p.slotNumber) === Number(msg.slot_number));
-            if (product) {
-              pay.showSuccess(product, toCheckout(msg, product, "succeeded"));
-            } else {
-              pay.simulatePaid();
-            }
+            const fakeCheckout: CheckoutResult = {
+              transaction_id: msg.transaction_id,
+              amount: msg.amount || product.price,
+              session_id: msg.session_id,
+              currency: "THB",
+              payment_status: "succeeded",
+              promptpay: msg.promptpay || null,
+              payment_intent_id: msg.payment_intent_id || undefined,
+              product: {
+                id: product.id,
+                name: product.name,
+                price: product.price,
+                image_url: product.imageUrl,
+              },
+            };
+            pay.showSuccess(product, fakeCheckout);
           } else {
             pay.simulatePaid();
           }
-
-          setMobileOpen(false);
+        } else {
+          pay.simulatePaid();
         }
-        return;
-      }
 
-      if (event.status === "CANCELLED" && Number(msg.transaction_id) === pay.checkout?.transaction_id) {
-        if (pay.product && pay.state === "waiting") {
-          handledWsMessageRef.current = key;
-          pay.cancel();
-        }
-        return;
+        setMobileOpen(false);
+        resetPaymentStatus();
       }
-
-      if (event.status === "KIOSK_SWITCH_CANCELLED" && pay.product && pay.state === "waiting") {
-        handledWsMessageRef.current = key;
+    } else if (
+      globalWs.paymentStatus === "CANCELLED" &&
+      msg.transaction_id === pay.checkout?.transaction_id
+    ) {
+      if (pay.product && pay.state === "waiting") {
+        handledWsMessageRef.current = globalWs.lastMessage;
+        pay.cancel();
+        resetPaymentStatus();
       }
-    });
-  }, [addPaymentEventListener, pay, products, slots]);
+    } else if (globalWs.paymentStatus === "KIOSK_SWITCH_CANCELLED" && globalWs.lastMessage) {
+      if (pay.product && pay.state === "waiting") {
+        handledWsMessageRef.current = globalWs.lastMessage;
+        resetPaymentStatus();
+      }
+    }
+  }, [globalWs.paymentStatus, globalWs.lastMessage, products, pay, resetPaymentStatus]);
 
   const mobileProduct = products.find((p) => p.available) ?? null;
 

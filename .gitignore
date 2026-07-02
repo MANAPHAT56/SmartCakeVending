@@ -139,6 +139,3 @@ dist
 .env.development
 notest/secrets.h
 notest/arduimo-test2.ino
-test-esp/package-lock.json
-/test-esp
-what
