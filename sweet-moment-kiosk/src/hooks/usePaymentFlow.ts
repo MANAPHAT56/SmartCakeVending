@@ -10,6 +10,7 @@ import {
 import type { CheckoutResult } from "@/types/kiosk";
 import { th } from "@/i18n/th";
 import { useWs } from "@/components/WsContext";
+import type { PaymentWsEvent } from "@/hooks/usePaymentWebSocket";
 
 const PAYMENT_STATUS_POLL_MS = Math.max(
   1000,
@@ -35,25 +36,14 @@ export function usePaymentFlow(machineUuid: string | null) {
   const [checkout, setCheckout] = useState<CheckoutResult | null>(null);
   const [starting, setStarting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [connectionError, setConnectionError] = useState<string | null>(null);
+  const [realtimeUnavailable, setRealtimeUnavailable] = useState(false);
   const [rateLimited, setRateLimited] = useState(false);
   const [rateLimitRetryAfter, setRateLimitRetryAfter] = useState(30);
   const requestRef = useRef(0);
   const openedRequestRef = useRef<number | null>(null);
 
-  const {
-    paymentStatus: rawStatus,
-    connectionError,
-    connectionState,
-    lastMessage,
-    resetPaymentStatus,
-    sendOpenLockerRequest,
-  } = useWs();
-
-  const isRelevantMessage =
-    !checkout?.transaction_id ||
-    isSameTransaction(lastMessage?.transaction_id, checkout.transaction_id);
-
-  const paymentStatus = isRelevantMessage ? rawStatus : null;
+  const { addPaymentEventListener, sendOpenLockerRequest } = useWs();
 
   const cancel = useCallback(() => {
     requestRef.current += 1;
@@ -193,56 +183,82 @@ export function usePaymentFlow(machineUuid: string | null) {
     }
   }, [product, checkout, start]);
 
-  useEffect(() => {
-    if (paymentStatus === "SUCCEEDED" && checkout?.transaction_id) {
-      const transactionId = checkout.transaction_id;
-      setState("dispensing");
-      setError(null);
-      if (openedRequestRef.current !== transactionId) {
-        openedRequestRef.current = transactionId;
-        window.setTimeout(() => {
-          sendOpenLockerRequest(transactionId);
-        }, 1000);
+  const handlePaymentEvent = useCallback(
+    (event: PaymentWsEvent) => {
+      if (event.type === "CONNECTION_ERROR") {
+        setConnectionError(event.message);
+        setRealtimeUnavailable(true);
+        return;
       }
-      resetPaymentStatus();
-    }
 
-    if (paymentStatus === "LOCKER_OPENED") {
-      setState("complete");
-      setError(null);
-      resetPaymentStatus();
-    }
+      if (event.type === "CONNECTION_RESTORED") {
+        setConnectionError(null);
+        setRealtimeUnavailable(false);
+        return;
+      }
 
-    if (paymentStatus === "LOCKER_OPEN_FAILED") {
-      setError(lastMessage?.message ?? th.wsError);
-      resetPaymentStatus();
-    }
+      if (event.type !== "STATUS") return;
 
-    if (paymentStatus === "FAILED" || paymentStatus === "CANCELLED") {
-      if (!checkout?.transaction_id || isSameTransaction(lastMessage?.transaction_id, checkout.transaction_id)) {
+      const isRelevant =
+        !checkout?.transaction_id ||
+        isSameTransaction(event.payload.transaction_id, checkout.transaction_id);
+
+      if (!isRelevant) return;
+
+      if (event.status === "SUCCEEDED" && checkout?.transaction_id) {
+        const transactionId = checkout.transaction_id;
+        setState("dispensing");
+        setError(null);
+        setConnectionError(null);
+        if (openedRequestRef.current !== transactionId) {
+          openedRequestRef.current = transactionId;
+          window.setTimeout(() => {
+            sendOpenLockerRequest(transactionId);
+          }, 1000);
+        }
+        return;
+      }
+
+      if (event.status === "LOCKER_OPENED") {
+        setState("complete");
+        setError(null);
+        setConnectionError(null);
+        return;
+      }
+
+      if (event.status === "LOCKER_OPEN_FAILED") {
+        setError(event.message ?? th.wsError);
+        return;
+      }
+
+      if (event.status === "FAILED" || event.status === "CANCELLED") {
         setError(th.paymentNotCompleted);
         cancel();
-        resetPaymentStatus();
+        return;
       }
-    }
 
-    if (paymentStatus === "KIOSK_SWITCH_CANCELLED") {
-      if (!checkout?.transaction_id || isSameTransaction(lastMessage?.transaction_id, checkout.transaction_id)) {
+      if (event.status === "KIOSK_SWITCH_CANCELLED") {
         requestRef.current += 1;
         setProduct(null);
         setCheckout(null);
         setState("waiting");
         setError(null);
+        setConnectionError(null);
         setStarting(false);
         setRateLimited(false);
         setRateLimitRetryAfter(30);
-        resetPaymentStatus();
       }
-    }
-  }, [paymentStatus, lastMessage, checkout, cancel, resetPaymentStatus, sendOpenLockerRequest]);
+    },
+    [cancel, checkout?.transaction_id, sendOpenLockerRequest],
+  );
+
+  useEffect(
+    () => addPaymentEventListener(handlePaymentEvent),
+    [addPaymentEventListener, handlePaymentEvent],
+  );
 
   useEffect(() => {
-    if (!checkout?.transaction_id || state !== "waiting" || connectionState !== "unavailable") return;
+    if (!checkout?.transaction_id || state !== "waiting" || !realtimeUnavailable) return;
 
     let stopped = false;
     const transactionId = checkout.transaction_id;
@@ -299,7 +315,7 @@ export function usePaymentFlow(machineUuid: string | null) {
       window.removeEventListener("focus", syncTransactionState);
       document.removeEventListener("visibilitychange", onVisible);
     };
-  }, [checkout?.transaction_id, state, cancel, connectionState]);
+  }, [checkout?.transaction_id, state, cancel, realtimeUnavailable]);
 
   useEffect(() => {
     if (!product || state !== "complete") return;
@@ -327,7 +343,6 @@ export function usePaymentFlow(machineUuid: string | null) {
     rateLimited,
     rateLimitRetryAfter,
     connectionError,
-    connectionState,
     start,
     reset,
     clearRateLimit,
