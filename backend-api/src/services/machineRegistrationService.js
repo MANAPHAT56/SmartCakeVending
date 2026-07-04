@@ -15,6 +15,8 @@ function generateCodeValue() {
   return `${chars.slice(0, 4).join('')}-${chars.slice(4).join('')}`;
 }
 
+// Worker `expireRegistrationCodesWorker.js` sync สถานะ EXPIRED ลง DB ทุก 5 นาทีอยู่แล้ว
+// ฟังก์ชันนี้เก็บไว้เป็น safety net เผื่อโค้ดหมดอายุไปแล้วแต่ worker รอบล่าสุดยังมาไม่ถึง
 function isExpired(code) {
   return code.status === 'ACTIVE' && code.expiresAt.getTime() <= Date.now();
 }
@@ -54,15 +56,18 @@ function formatRequest(request) {
 }
 
 // registrationService.js
-// registrationService.js
+//
+// หมายเหตุ: filter ตรง ๆ กับ column `status` ได้แล้ว เพราะ
+// `expireRegistrationCodesWorker.js` (รันทุก 5 นาที ผ่าน node-cron) จะคอย
+// อัปเดต ACTIVE ที่หมดอายุให้กลายเป็น EXPIRED ใน DB ให้เองอยู่แล้ว
+// ไม่ต้องคำนวณสดตอน query อีกต่อไป
 export async function listRegistrationCodes({ status, page = 1, limit = 20 } = {}) {
   const skip = (page - 1) * limit;
 
-  // ✅ สร้าง where object แยก แล้วใช้ร่วมกันทั้ง findMany และ count
   const where =
     status && status !== 'ALL' && typeof status === 'string'
-      ? { status }          // { status: "ACTIVE" }  ← string ล้วน
-      : {};                 // {}  ← ไม่กรอง
+      ? { status }
+      : {};
 
   const [rows, total] = await Promise.all([
     prisma.machineRegistrationCode.findMany({
@@ -80,7 +85,6 @@ export async function listRegistrationCodes({ status, page = 1, limit = 20 } = {
     meta: { total, page, limit, totalPages: Math.ceil(total / limit) },
   };
 }
-
 
 export async function createRegistrationCode(userId) {
   const expiresAt = new Date(Date.now() + CODE_TTL_HOURS * 60 * 60 * 1000);
