@@ -696,7 +696,7 @@ export default function TransactionsPage() {
               </button>
               
               {mobileMenuOpen && (
-                <div className="absolute right-0 top-full mt-2 w-48 bg-white rounded-xl shadow-lg border border-cb-secondary/30 py-1 z-20">
+                <div className="absolute left-0 top-full mt-2 w-48 bg-white rounded-xl shadow-[0_8px_24px_-8px_rgba(255,92,147,0.22)] border border-cb-secondary/60 py-1 z-20 origin-top-left animate-in fade-in zoom-in-95 duration-150">
                   <button
                     onClick={handleViewReport}
                     disabled={isViewingReport}
