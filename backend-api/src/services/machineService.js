@@ -27,6 +27,21 @@ export async function getMachineById(machineId) {
   };
 }
 
+export async function getMachinesForHeartbeatSeed() {
+  return prisma.machine.findMany({
+    where: {
+      connectionStatus: {
+        not: 'OFFLINE'
+      }
+    },
+    select: {
+      id: true,
+      lastSeenAt: true,
+      connectionStatus: true,
+    }
+  });
+}
+
 export async function updateMachineConnectionStatus(
   machineId,
   connectionStatus,

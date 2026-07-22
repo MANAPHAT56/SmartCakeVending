@@ -12,6 +12,7 @@ import {
 } from '../services/notificationService.js';
 import {
   updateMachineConnectionStatus,
+  getMachinesForHeartbeatSeed,
 } from '../services/machineService.js';
 import { storeLatestTelemetry } from './telemetryService.js';
 import {
@@ -97,13 +98,35 @@ async function setConnectionStatus(machineId, connectionStatus) {
 }
 
 function updateHeartbeat(machineId) {
-  machineHeartbeatCache.set(machineId, Date.now());
+  machineHeartbeatCache.set(String(machineId), Date.now());
+}
+
+async function seedHeartbeatCache() {
+  try {
+    const machines = await getMachinesForHeartbeatSeed();
+    const now = Date.now();
+    for (const m of machines) {
+      const idStr = String(m.id);
+      if (!machineHeartbeatCache.has(idStr)) {
+        // If lastSeenAt exists, use it. Otherwise use a timestamp that triggers STALE or OFFLINE immediately
+        const lastSeen = m.lastSeenAt ? m.lastSeenAt.getTime() : (now - HEARTBEAT_TIMEOUT_MS);
+        machineHeartbeatCache.set(idStr, lastSeen);
+        machineConnectionCache.set(idStr, m.connectionStatus);
+      }
+    }
+    logMqttInfo('mqtt.heartbeat_seeded', `Seeded heartbeat cache with ${machines.length} machines`);
+  } catch (err) {
+    logMqttError('mqtt.seed_failed', 'Failed to seed heartbeat cache', { message: err.message });
+  }
 }
 
 function startHeartbeatChecker() {
   if (heartbeatChecker) {
     return;
   }
+
+  // Seed the cache on startup so machines that were previously ONLINE/STALE are checked
+  seedHeartbeatCache();
 
   heartbeatChecker = setInterval(async () => {
     const now = Date.now();
