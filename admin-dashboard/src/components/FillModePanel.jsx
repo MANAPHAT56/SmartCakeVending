@@ -1,6 +1,7 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useState, useEffect, useCallback } from 'react';
 import { CheckCircle2, DoorOpen, Loader2, X } from 'lucide-react';
-import { openSlotApi, openSlotsApi } from '../api/adminApi';
+import { openSlotApi, openSlotsApi, fetchMachineSlots } from '../api/adminApi';
+import { useMachineStream } from '../hooks/useMachineStream';
 
 const SLOT_COUNT = 12;
 
@@ -11,6 +12,41 @@ export default function FillModePanel({ machineUuid }) {
   const [selectMode, setSelectMode] = useState(false);
   const [selectedSlots, setSelectedSlots] = useState(() => new Set());
   const [confirmAllOpen, setConfirmAllOpen] = useState(false);
+
+  const [data, setData] = useState(null);
+  const [loadingSlots, setLoadingSlots] = useState(true);
+
+  const loadSlots = useCallback(async () => {
+    try {
+      setLoadingSlots(true);
+      const result = await fetchMachineSlots(machineUuid);
+      setData(result);
+    } catch (err) {
+      console.error('Failed to load slots:', err);
+    } finally {
+      setLoadingSlots(false);
+    }
+  }, [machineUuid]);
+
+  useEffect(() => {
+    loadSlots();
+  }, [loadSlots]);
+
+  useMachineStream(machineUuid, (event) => {
+    if (event.type === 'stock_update') {
+      setData((prev) => {
+        if (!prev) return prev;
+        return {
+          ...prev,
+          slots: prev.slots.map((s) =>
+            s.slot_number === event.slotNumber
+              ? { ...s, stock_quantity: event.stock }
+              : s
+          ),
+        };
+      });
+    }
+  });
 
   const selectedList = useMemo(
     () => Array.from(selectedSlots).sort((a, b) => a - b),
@@ -23,6 +59,7 @@ export default function FillModePanel({ machineUuid }) {
   };
 
   const toggleSlot = (slotNumber) => {
+    if (!selectMode) return;
     setSelectedSlots((current) => {
       const next = new Set(current);
       if (next.has(slotNumber)) next.delete(slotNumber);
@@ -76,8 +113,10 @@ export default function FillModePanel({ machineUuid }) {
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <h3 className="text-base font-semibold text-cb-ink">เปิดช่องจ่ายสินค้า</h3>
-            {selectMode && (
+            {selectMode ? (
               <p className="mt-1 text-sm text-cb-ink-soft">จิ้มช่องที่ต้องการเปิด (เลือกได้หลายช่อง)</p>
+            ) : (
+              <p className="mt-1 text-sm text-cb-ink-soft">ดูสถานะสินค้าและกดเลือกเปิดช่อง</p>
             )}
           </div>
           <div className="flex flex-wrap gap-2">
@@ -105,46 +144,81 @@ export default function FillModePanel({ machineUuid }) {
           </div>
         </div>
 
-        {selectMode && (
-          <>
-            <div className="mt-4 grid grid-cols-4 gap-2 sm:grid-cols-6">
+        <div className="mt-6">
+          {loadingSlots ? (
+            <p className="text-sm text-cb-ink-soft">กำลังโหลดข้อมูลช่อง...</p>
+          ) : (
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
               {Array.from({ length: SLOT_COUNT }, (_, i) => i + 1).map((slotNumber) => {
                 const selected = selectedSlots.has(slotNumber);
+                const slot = data?.slots?.find((s) => s.slot_number === slotNumber);
+                const isRegistered = Boolean(slot?.product);
+                const stock = slot?.stock_quantity ?? 0;
+                const outOfStock = isRegistered && stock <= 0;
+                
                 return (
                   <button
                     key={slotNumber}
                     type="button"
                     onClick={() => toggleSlot(slotNumber)}
-                    disabled={busy}
-                    className={`rounded-lg border py-4 text-sm font-bold transition disabled:opacity-50 ${
+                    disabled={busy || !selectMode}
+                    className={`relative flex flex-col items-start justify-between rounded-lg border p-3 text-left transition disabled:opacity-80 ${
                       selected
                         ? 'border-indigo-500 bg-indigo-600 text-white ring-2 ring-indigo-200'
-                        : 'border-cb-secondary/70 bg-white text-cb-ink hover:border-indigo-300 hover:bg-indigo-50'
+                        : selectMode
+                        ? 'border-cb-secondary/70 bg-white text-cb-ink hover:border-indigo-300 hover:bg-indigo-50 cursor-pointer'
+                        : 'border-cb-secondary/70 bg-white text-cb-ink cursor-default'
                     }`}
                   >
-                    {slotNumber}
+                    <div className="flex w-full items-center justify-between">
+                      <span className="text-sm font-bold">ช่อง {slotNumber}</span>
+                      {outOfStock && (
+                        <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${
+                          selected ? 'bg-red-500 text-white' : 'bg-red-100 text-red-700'
+                        }`}>
+                          ของหมด
+                        </span>
+                      )}
+                    </div>
+                    
+                    <div className="mt-2 w-full">
+                      {isRegistered ? (
+                        <>
+                          <div className={`text-xs truncate font-medium ${selected ? 'text-indigo-100' : 'text-cb-ink'}`}>
+                            {slot.product.name}
+                          </div>
+                          <div className={`text-xs mt-0.5 ${selected ? 'text-indigo-200' : 'text-cb-ink-soft'}`}>
+                            คงเหลือ {stock} ชิ้น
+                          </div>
+                        </>
+                      ) : (
+                        <div className={`text-xs italic ${selected ? 'text-indigo-200' : 'text-cb-ink-faint'}`}>
+                          ยังไม่ลงทะเบียน
+                        </div>
+                      )}
+                    </div>
                   </button>
                 );
               })}
             </div>
+          )}
+        </div>
 
-            {selectedList.length > 0 && (
-              <div className="mt-4 flex flex-col gap-3 rounded-lg border border-indigo-100 bg-indigo-50 p-3 sm:flex-row sm:items-center sm:justify-between">
-                <p className="text-sm font-medium text-indigo-800">
-                  เลือกแล้ว: ช่อง {selectedList.join(', ')}
-                </p>
-                <button
-                  type="button"
-                  onClick={() => openSlots(selectedList)}
-                  disabled={busy}
-                  className="inline-flex items-center justify-center gap-2 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-indigo-700 disabled:opacity-50"
-                >
-                  {busy ? <Loader2 size={16} className="animate-spin" /> : <CheckCircle2 size={16} />}
-                  ยืนยันเปิด {selectedList.length} ช่อง
-                </button>
-              </div>
-            )}
-          </>
+        {selectMode && selectedList.length > 0 && (
+          <div className="mt-6 flex flex-col gap-3 rounded-lg border border-indigo-100 bg-indigo-50 p-3 sm:flex-row sm:items-center sm:justify-between">
+            <p className="text-sm font-medium text-indigo-800">
+              เลือกแล้ว: ช่อง {selectedList.join(', ')}
+            </p>
+            <button
+              type="button"
+              onClick={() => openSlots(selectedList)}
+              disabled={busy}
+              className="inline-flex items-center justify-center gap-2 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-indigo-700 disabled:opacity-50"
+            >
+              {busy ? <Loader2 size={16} className="animate-spin" /> : <CheckCircle2 size={16} />}
+              ยืนยันเปิด {selectedList.length} ช่อง
+            </button>
+          </div>
         )}
       </div>
 

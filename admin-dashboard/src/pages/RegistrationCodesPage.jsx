@@ -54,16 +54,33 @@ function Pagination({ page, totalPages, totalItems, perPage, onChange }) {
   );
 }
 
-const STATUS_LABEL = {
-  ACTIVE: 'ใช้งานได้',
-  USED: 'ใช้งานแล้ว',
-  EXPIRED: 'หมดอายุ',
+// ── Status meta — theme matches AdminLogs ACTION_META (badge + accent + border) ──
+const STATUS_META = {
+  ACTIVE: {
+    label: 'ใช้งานได้',
+    badge: 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200',
+    dot: 'bg-emerald-500',
+    cardBorder: 'border-l-emerald-400',
+  },
+  USED: {
+    label: 'ใช้งานแล้ว',
+    badge: 'bg-slate-100 text-slate-600 ring-1 ring-slate-200',
+    dot: 'bg-slate-400',
+    cardBorder: 'border-l-slate-300',
+  },
+  EXPIRED: {
+    label: 'หมดอายุ',
+    badge: 'bg-red-50 text-red-600 ring-1 ring-red-200',
+    dot: 'bg-red-500',
+    cardBorder: 'border-l-red-400',
+  },
 };
 
-const STATUS_TONE = {
-  ACTIVE: 'bg-emerald-50 text-emerald-700 ring-emerald-200',
-  USED: 'bg-slate-50 text-slate-700 ring-slate-200',
-  EXPIRED: 'bg-red-50 text-red-700 ring-red-200',
+const DEFAULT_STATUS_META = {
+  label: 'ไม่ทราบสถานะ',
+  badge: 'bg-slate-100 text-slate-500 ring-1 ring-slate-200',
+  dot: 'bg-slate-400',
+  cardBorder: 'border-l-slate-300',
 };
 
 const PAGE_LIMIT = 20;
@@ -71,6 +88,106 @@ const PAGE_LIMIT = 20;
 function formatDate(value) {
   if (!value) return '-';
   return new Intl.DateTimeFormat('th-TH', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value));
+}
+
+function formatDateShort(value) {
+  if (!value) return '-';
+  return new Intl.DateTimeFormat('th-TH', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }).format(new Date(value));
+}
+
+// ── Status Badge ───────────────────────────────────────────────
+function StatusBadge({ status }) {
+  const meta = STATUS_META[status] ?? DEFAULT_STATUS_META;
+  return (
+    <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-semibold ${meta.badge}`}>
+      <span className={`h-1.5 w-1.5 rounded-full shrink-0 ${meta.dot}`} />
+      {meta.label}
+    </span>
+  );
+}
+
+// ── Mobile Code Card — same theme as AdminLogs LogCard ────────
+function CodeCard({ code }) {
+  const meta = STATUS_META[code.status] ?? DEFAULT_STATUS_META;
+
+  return (
+    <article
+      className={`
+        relative rounded-2xl border border-cb-secondary/50 bg-white
+        border-l-4 ${meta.cardBorder}
+        shadow-[0_1px_4px_rgba(0,0,0,0.06),0_4px_16px_rgba(0,0,0,0.04)]
+        active:scale-[0.99] transition-transform duration-100
+        overflow-hidden
+      `}
+      aria-label={`โค้ด ${code.code}`}
+    >
+      {/* Top: code + badge */}
+      <div className="px-4 pt-4 pb-3 flex items-center justify-between gap-2">
+        <span className="font-mono text-base font-black text-cb-ink truncate">{code.code}</span>
+        <StatusBadge status={code.status} />
+      </div>
+
+      {/* Divider */}
+      <div className="mx-4 border-t border-cb-secondary/30" />
+
+      {/* Bottom: dates */}
+      <div className="px-4 py-3 space-y-1.5">
+        <div className="flex justify-between text-xs">
+          <span className="text-cb-ink-faint">สร้างเมื่อ</span>
+          <span className="font-mono text-cb-ink-soft tabular-nums">{formatDateShort(code.created_at)}</span>
+        </div>
+        <div className="flex justify-between text-xs">
+          <span className="text-cb-ink-faint">หมดอายุ</span>
+          <span className="font-mono text-cb-ink-soft tabular-nums">{formatDateShort(code.expires_at)}</span>
+        </div>
+      </div>
+    </article>
+  );
+}
+
+// ── Skeletons — same theme as AdminLogs SkeletonCard/SkeletonRow ──
+function SkeletonCard() {
+  return (
+    <div className="rounded-2xl border border-cb-secondary/40 border-l-4 border-l-cb-secondary/30 bg-white overflow-hidden">
+      <div className="px-4 pt-4 pb-3 flex items-center justify-between gap-2">
+        <div className="h-4 w-28 bg-cb-secondary/50 animate-pulse rounded-lg" />
+        <div className="h-5 w-20 bg-cb-secondary/40 animate-pulse rounded-full" />
+      </div>
+      <div className="mx-4 border-t border-cb-secondary/30" />
+      <div className="px-4 py-3 space-y-2">
+        <div className="h-3 w-32 bg-cb-secondary/30 animate-pulse rounded" />
+        <div className="h-3 w-32 bg-cb-secondary/30 animate-pulse rounded" />
+      </div>
+    </div>
+  );
+}
+
+function SkeletonRow() {
+  const widths = [110, 90, 100, 100];
+  return (
+    <tr className="border-b border-cb-secondary/30">
+      {widths.map((w, i) => (
+        <td key={i} className="px-4 py-4">
+          <div className="h-4 animate-pulse rounded-lg bg-cb-secondary/40" style={{ width: w }} />
+        </td>
+      ))}
+    </tr>
+  );
+}
+
+// ── Empty State ────────────────────────────────────────────────
+function EmptyState() {
+  return (
+    <div className="flex flex-col items-center justify-center py-16 gap-3" role="status">
+      <div className="h-16 w-16 rounded-2xl bg-cb-bg-soft flex items-center justify-center">
+        <svg className="h-8 w-8 text-cb-ink-faint" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5}
+            d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
+        </svg>
+      </div>
+      <p className="text-sm font-medium text-cb-ink-soft">ยังไม่มีโค้ด</p>
+    </div>
+  );
 }
 
 export default function RegistrationCodesPage() {
@@ -138,20 +255,20 @@ export default function RegistrationCodesPage() {
       </header>
 
       <main className="mx-auto max-w-7xl space-y-5 p-4 pb-20 sm:p-6 sm:pb-6">
-        {/* Status filter pills */}
-        <div className="flex flex-wrap gap-2">
+        {/* Status filter pills — scrollable row on mobile, wraps on desktop */}
+        <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 scrollbar-hide sm:mx-0 sm:flex-wrap sm:px-0">
           {['ALL', 'ACTIVE', 'USED', 'EXPIRED'].map((value) => (
             <button
               key={value}
               type="button"
               onClick={() => setStatus(value)}
-              className={`rounded-full px-4 py-2 text-sm font-bold ${
+              className={`shrink-0 whitespace-nowrap rounded-full px-4 py-2 text-sm font-bold ${
                 status === value
                   ? 'bg-cb-primary-deep text-white'
                   : 'bg-white text-cb-ink ring-1 ring-cb-secondary'
               }`}
             >
-              {value === 'ALL' ? 'ทั้งหมด' : STATUS_LABEL[value]}
+              {value === 'ALL' ? 'ทั้งหมด' : STATUS_META[value].label}
             </button>
           ))}
         </div>
@@ -162,14 +279,52 @@ export default function RegistrationCodesPage() {
           </div>
         )}
 
-        <section className="overflow-hidden rounded-3xl bg-white shadow-sm ring-1 ring-cb-secondary/70">
-          {loading ? (
-            <div className="flex items-center justify-center gap-2 p-10 text-cb-ink-soft">
-              <Loader2 className="animate-spin" /> กำลังโหลด
+        {/* ── Loading ── */}
+        {loading && (
+          <>
+            {/* Mobile skeleton cards */}
+            <div className="space-y-3 sm:hidden" aria-label="กำลังโหลด">
+              {[...Array(5)].map((_, i) => <SkeletonCard key={i} />)}
             </div>
-          ) : codes.length === 0 ? (
-            <div className="p-10 text-center text-sm font-semibold text-cb-ink-soft">ยังไม่มีโค้ด</div>
-          ) : (
+
+            {/* Desktop skeleton table */}
+            <div className="hidden overflow-hidden rounded-3xl bg-white shadow-sm ring-1 ring-cb-secondary/70 sm:block">
+              <table className="min-w-full text-sm">
+                <thead className="bg-cb-bg-soft text-left text-xs uppercase tracking-wide text-cb-ink-soft">
+                  <tr>
+                    <th className="px-4 py-3">Code</th>
+                    <th className="px-4 py-3">Status</th>
+                    <th className="px-4 py-3">Expire At</th>
+                    <th className="px-4 py-3">Created At</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {[...Array(6)].map((_, i) => <SkeletonRow key={i} />)}
+                </tbody>
+              </table>
+            </div>
+          </>
+        )}
+
+        {/* ── Empty ── */}
+        {!loading && !error && codes.length === 0 && (
+          <div className="overflow-hidden rounded-3xl bg-white shadow-sm ring-1 ring-cb-secondary/70">
+            <EmptyState />
+          </div>
+        )}
+
+        {/* ── Mobile: cards ── */}
+        {!loading && !error && codes.length > 0 && (
+          <section className="space-y-3 sm:hidden" aria-label="รายการโค้ด">
+            {codes.map((code) => (
+              <CodeCard key={code.id} code={code} />
+            ))}
+          </section>
+        )}
+
+        {/* ── Desktop: table ── */}
+        {!loading && !error && codes.length > 0 && (
+          <section className="hidden overflow-hidden rounded-3xl bg-white shadow-sm ring-1 ring-cb-secondary/70 sm:block">
             <div className="overflow-x-auto">
               <table className="min-w-full text-sm">
                 <thead className="bg-cb-bg-soft text-left text-xs uppercase tracking-wide text-cb-ink-soft">
@@ -185,13 +340,7 @@ export default function RegistrationCodesPage() {
                     <tr key={code.id}>
                       <td className="px-4 py-4 font-mono text-base font-black text-cb-ink">{code.code}</td>
                       <td className="px-4 py-4">
-                        <span
-                          className={`rounded-full px-3 py-1 text-xs font-bold ring-1 ${
-                            STATUS_TONE[code.status] ?? STATUS_TONE.ACTIVE
-                          }`}
-                        >
-                          {STATUS_LABEL[code.status] ?? code.status}
-                        </span>
+                        <StatusBadge status={code.status} />
                       </td>
                       <td className="px-4 py-4 text-cb-ink-soft">{formatDate(code.expires_at)}</td>
                       <td className="px-4 py-4 text-cb-ink-soft">{formatDate(code.created_at)}</td>
@@ -200,8 +349,8 @@ export default function RegistrationCodesPage() {
                 </tbody>
               </table>
             </div>
-          )}
-        </section>
+          </section>
+        )}
 
         <Pagination
           page={page}

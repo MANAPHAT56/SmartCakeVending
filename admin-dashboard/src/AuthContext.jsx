@@ -28,15 +28,36 @@ export const AuthProvider = ({ children }) => {
   }, [navigate]);
 
   useEffect(() => {
-    fetch(`${API_BASE}/api/auth/verify`, { credentials: 'include' })
-      .then(res => {
+    const verifyUser = async () => {
+      try {
+        let res = await fetch(`${API_BASE}/api/auth/verify`, { credentials: 'include' });
+        
+        // If access token is expired or missing, try to refresh
+        if (res.status === 401) {
+          const refreshRes = await fetch(`${API_BASE}/api/auth/refresh`, {
+            method: 'POST',
+            credentials: 'include',
+          });
+          
+          if (refreshRes.ok) {
+            // Retry verify after successful refresh
+            res = await fetch(`${API_BASE}/api/auth/verify`, { credentials: 'include' });
+          }
+        }
+        
         if (res.status === 401) throw new Error('NOT_LOGGED_IN');
         if (!res.ok)            throw new Error('VERIFY_FAILED');
-        return res.json();
-      })
-      .then(data => setUser(data.user))
-      .catch(() => setUser(null))
-      .finally(() => setLoading(false));
+        
+        const data = await res.json();
+        setUser(data.user);
+      } catch (err) {
+        setUser(null);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    verifyUser();
   }, []);
 
   useEffect(() => { registerLogoutCallback(logout); }, [logout]);

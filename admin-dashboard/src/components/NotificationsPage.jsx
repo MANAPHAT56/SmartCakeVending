@@ -442,7 +442,7 @@ function Pagination({ page, totalPages, totalItems, perPage, onChange }) {
   });
 
   return (
-    <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between mt-8 pb-20">
+    <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between mt-8">
       <p className="text-sm text-cb-ink-soft">
         {totalItems != null ? (
           <>
@@ -850,7 +850,7 @@ export default function NotificationsPage() {
           maxWidth: 980,
           margin: '0 auto',
           padding: '1.5rem',
-          paddingBottom: 'calc(3.5rem + env(safe-area-inset-bottom, 0px))',
+          paddingBottom: 'calc(6rem + env(safe-area-inset-bottom, 0px))',
         }}
       >
         {/* Metrics */}
@@ -1082,26 +1082,55 @@ export default function NotificationsPage() {
 
                 textAlign: 'center',
 
-                padding: '4rem 1rem',
+                padding: '3.5rem 1.5rem',
+
+                marginBottom:
+                  'calc(2rem + env(safe-area-inset-bottom, 0px))',
               }}
             >
-              <i
-                className="ti ti-bell-off"
+              <div
                 style={{
-                  fontSize: 36,
-                  marginBottom: 10,
-                  display: 'block',
+                  width: 64,
+                  height: 64,
+                  borderRadius: '50%',
+
+                  background:
+                    'var(--color-background-secondary)',
+
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+
+                  margin: '0 auto 16px',
                 }}
-              />
+              >
+                <i
+                  className="ti ti-bell-off"
+                  style={{
+                    fontSize: 28,
+                    color: 'var(--color-text-tertiary)',
+                  }}
+                />
+              </div>
 
               <div
                 style={{
                   fontSize: 14,
-                  color:
-                    'var(--color-text-secondary)',
+                  fontWeight: 500,
+                  color: 'var(--color-text-primary)',
                 }}
               >
                 ไม่พบการแจ้งเตือน
+              </div>
+
+              <div
+                style={{
+                  fontSize: 13,
+                  color: 'var(--color-text-tertiary)',
+                  marginTop: 4,
+                }}
+              >
+                ลองปรับตัวกรองหรือคำค้นหาดูอีกครั้ง
               </div>
             </div>
           )}

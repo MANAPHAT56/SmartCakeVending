@@ -383,3 +383,29 @@ model MachineRegistrationRequest {
   @@index([createdAt])
   @@map("machine_registration_requests")
 }
+
+model StripePayout {
+  id               Int      @id @default(autoincrement())
+  stripePayoutId   String   @unique @map("stripe_payout_id") @db.VarChar(255)
+  amount           Decimal  @db.Decimal(12, 2)
+  currency         String   @db.VarChar(10)
+  arrivalDate      DateTime @map("arrival_date") @db.Date
+  status           String   @db.VarChar(50)
+  method           String   @db.VarChar(50)
+  createdAtStripe  DateTime @map("created_at_stripe")
+  syncedAt         DateTime @default(now()) @map("synced_at")
+
+  @@index([arrivalDate])
+  @@index([status])
+  @@map("stripe_payouts")
+}
+
+model ReportMeta {
+  id          Int      @id @default(autoincrement())
+  reportType  String   @map("report_type") @db.VarChar(100)
+  driveFileId String   @map("drive_file_id") @db.VarChar(100)
+  generatedAt DateTime @default(now()) @map("generated_at")
+
+  @@index([reportType])
+  @@map("reports_meta")
+}

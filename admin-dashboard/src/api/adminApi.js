@@ -303,6 +303,26 @@ export function getTransactions(page = 1, limit = 15, filters = {}) {
   return apiFetch(`/api/transactions?${params.toString()}`);
 }
 
+export function downloadStripePayoutReport() {
+  const token = document.cookie
+    .split('; ')
+    .find((row) => row.startsWith('authToken='))
+    ?.split('=')[1];
+
+  const url = `${API_BASE}/api/admin/reports/stripe-payouts/download`;
+  return fetch(url, {
+    method: 'GET',
+    headers: {
+      Authorization: `Bearer ${token}` // Or rely on cookie if backend is configured for it
+    },
+    credentials: 'include'
+  });
+}
+
+export function fetchStripePayoutsReport() {
+  return apiFetch('/api/admin/reports/stripe-payouts/view');
+}
+
 // ─────────────────────────────────────────────
 // 5. Notifications
 // ─────────────────────────────────────────────

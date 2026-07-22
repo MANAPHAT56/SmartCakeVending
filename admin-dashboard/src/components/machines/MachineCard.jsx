@@ -1,4 +1,5 @@
-import { Edit, Eye, RotateCcw, Trash2 } from 'lucide-react';
+import { useState } from 'react';
+import { Copy, Check, Edit, Eye, RotateCcw, Trash2 } from 'lucide-react';
 
 function formatMoney(value) {
   return new Intl.NumberFormat('th-TH', {
@@ -37,14 +38,42 @@ const REG_BADGE = {
 };
 
 export default function MachineCard({ machine, liveStatus, onView, onEdit, onDelete, onRestore }) {
+  const [copied, setCopied] = useState(false);
+
   const telemetry = machine.telemetry ?? {};
   const connectionStatus = liveStatus?.connectionStatus ?? machine.connectionStatus ?? machine.connection_status ?? 'OFFLINE';
   const serviceStatus    = machine.serviceStatus    ?? machine.service_status    ?? 'UNKNOWN';
   const regStatus        = machine.registrationStatus ?? machine.registration_status;
   const reg              = REG_BADGE[regStatus] ?? { label: regStatus ?? 'Unknown', cls: 'bg-zinc-100 text-zinc-400 ring-zinc-200', dot: 'bg-zinc-300' };
+  const machineUuid      = machine.machineUuid ?? machine.machine_uuid;
 
   const connectionTone = connectionStatus === 'ONLINE' ? 'green' : connectionStatus === 'STALE' ? 'yellow' : 'red';
   const serviceTone    = serviceStatus    === 'ACTIVE' ? 'green' : serviceStatus    === 'MAINTENANCE' ? 'yellow' : 'slate';
+
+  const handleCopyUuid = async (e) => {
+    e.stopPropagation();
+    if (!machineUuid) return;
+    try {
+      await navigator.clipboard.writeText(machineUuid);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch (err) {
+      try {
+        const textarea = document.createElement('textarea');
+        textarea.value = machineUuid;
+        textarea.style.position = 'fixed';
+        textarea.style.opacity = '0';
+        document.body.appendChild(textarea);
+        textarea.select();
+        document.execCommand('copy');
+        document.body.removeChild(textarea);
+        setCopied(true);
+        setTimeout(() => setCopied(false), 2000);
+      } catch (fallbackErr) {
+        // ignore silently, button just won't confirm
+      }
+    }
+  };
 
   return (
     <article className="rounded-lg border border-cb-secondary/70 bg-white p-4 shadow-sm">
@@ -54,7 +83,30 @@ export default function MachineCard({ machine, liveStatus, onView, onEdit, onDel
           <h2 className="truncate text-base font-bold text-cb-ink">{machine.name}</h2>
           <p className="mt-1 text-sm text-cb-ink-soft">{machine.location || '-'}</p>
         </div>
-        {(machine.isDeleted ?? machine.is_deleted) && <StatusPill value="DELETED" tone="red" />}
+
+        {/* มุมขวาบน: ปุ่มคัดลอก UUID + DELETED badge (ถ้ามี) */}
+        <div className="flex shrink-0 flex-col items-end gap-1.5">
+          <button
+            type="button"
+            onClick={handleCopyUuid}
+            disabled={!machineUuid}
+            title={machineUuid ? `คัดลอก UUID: ${machineUuid}` : 'ไม่มี UUID'}
+            className="inline-flex items-center gap-1 rounded-md border border-cb-secondary/70 px-2 py-1 text-xs font-medium text-cb-ink-soft hover:bg-cb-bg-soft transition disabled:opacity-40 disabled:cursor-not-allowed"
+          >
+            {copied ? (
+              <>
+                <Check size={12} />
+                <span>คัดลอกแล้ว</span>
+              </>
+            ) : (
+              <>
+                <Copy size={12} />
+                <span>คัดลอกไอดี</span>
+              </>
+            )}
+          </button>
+          {(machine.isDeleted ?? machine.is_deleted) && <StatusPill value="DELETED" tone="red" />}
+        </div>
       </div>
 
       {/* Status pills */}

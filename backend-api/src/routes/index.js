@@ -4,6 +4,7 @@ import machineRoutes from './machineRoutes.js';
 import checkoutRoutes from './checkoutRoutes.js';
 import transactionRoutes from './transactionRoutes.js';
 import adminRoutes from './adminRoutes.js';
+import adminReportRoutes from './adminReportRoutes.js';
 import sseRouter from './machineStream.js';
 import notificationRoutes from './notificationRoutes.js';
 // นำเข้า Middleware ดักสิทธิ์สำหรับป้องกันฝั่ง Admin
@@ -34,7 +35,7 @@ router.use('/analytics', analyticsRoutes);
 // ดักสิทธิ์เฉพาะแอดมินเหมือนเดิม
 router.use('/admin', authenticateToken, requireAdmin, adminRegistrationRoutes);
 router.use('/admin', authenticateToken, requireAdmin, adminRoutes);
-
+router.use('/admin/reports', authenticateToken, requireAdmin, adminReportRoutes);
 router.get('/health', (req, res) => {
   res.json({ success: true, data: { status: 'ok' } });
 });

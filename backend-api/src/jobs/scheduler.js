@@ -1,6 +1,7 @@
 import cron from 'node-cron';
 import { expireTransactions } from '../workers/expireTransactionsWorker.js';
 import { expireRegistrationCodes } from '../workers/expireRegistrationCodesWorker.js';
+import { syncStripePayouts, exportPayoutsToExcel } from '../workers/stripePayoutWorker.js';
 import { logger } from '../lib/logger.js';
 
 export function startScheduler() {
@@ -37,4 +38,26 @@ export function startScheduler() {
       );
     }
   });
-}
+
+  logger.info(
+    'scheduler.start',
+    'Stripe payouts sync scheduler started',
+  );
+
+  // Sync Stripe Payouts every day at 00:00 Asia/Bangkok
+  cron.schedule('0 0 * * *', async () => {
+    try {
+      const success = await syncStripePayouts();
+      if (success) {
+        await exportPayoutsToExcel();
+      }
+    } catch (err) {
+      logger.error(
+        'scheduler.stripe_payouts_sync_failed',
+        err.message,
+      );
+    }
+  }, {
+    timezone: "Asia/Bangkok"
+  });
+}

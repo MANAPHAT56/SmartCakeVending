@@ -4,7 +4,7 @@
 
 import { useEffect, useState, useCallback, useMemo } from 'react';
 import Navbar from '../components/Navbar';
-import { getTransactions } from '../api/adminApi';
+import { getTransactions, downloadStripePayoutReport, fetchStripePayoutsReport } from '../api/adminApi';
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
@@ -516,19 +516,66 @@ export default function TransactionsPage() {
   const [transactions, setTransactions] = useState([]);
   const [pagination, setPagination]     = useState(null);
   const [summary, setSummary]           = useState(null);
+  const [salesSummary, setSalesSummary] = useState(null); // ยอดขาย: นับเฉพาะรายการที่สำเร็จ
   const [loading, setLoading]           = useState(true);
   const [error, setError]               = useState(null);
   const [page, setPage]                 = useState(1);
   const [limit]                         = useState(15);
   const [filters, setFilters]           = useState(DEFAULT_FILTERS);
   const [showFilters, setShowFilters]   = useState(false);
+  const [isDownloadingExcel, setIsDownloadingExcel] = useState(false);
+  const [isViewingReport, setIsViewingReport] = useState(false);
+  const [reportData, setReportData] = useState([]);
+  const [showReportModal, setShowReportModal] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  async function handleDownloadExcel() {
+    try {
+      setIsDownloadingExcel(true);
+      const res = await downloadStripePayoutReport();
+      if (res.ok) {
+        const blob = await res.blob();
+        const url = window.URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'stripe_payouts_report.xlsx';
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        window.URL.revokeObjectURL(url);
+      } else {
+        alert('ยังไม่มีรายงาน หรือเกิดข้อผิดพลาดในการดาวน์โหลด');
+      }
+    } catch (err) {
+      alert('เกิดข้อผิดพลาดในการดาวน์โหลด กรุณาลองใหม่');
+    } finally {
+      setIsDownloadingExcel(false);
+      setMobileMenuOpen(false);
+    }
+  }
+
+  async function handleViewReport() {
+    try {
+      setIsViewingReport(true);
+      const res = await fetchStripePayoutsReport();
+      if (res && res.data) {
+        setReportData(res.data);
+        setShowReportModal(true);
+      }
+    } catch (err) {
+      alert('เกิดข้อผิดพลาดในการดึงข้อมูลรายงาน');
+    } finally {
+      setIsViewingReport(false);
+      setMobileMenuOpen(false);
+    }
+  }
 
   // Scroll to top on page change
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }, [page]);
 
-  const totalAmount    = summary?.total_amount ?? 0;
+  const totalAmount    = salesSummary?.total_amount ?? 0;
   const completedCount = summary?.completed_count ?? 0;
   const pendingCount   = summary?.pending_count ?? 0;
 
@@ -547,6 +594,21 @@ export default function TransactionsPage() {
       .catch((err) => setError(err.message))
       .finally(() => setLoading(false));
   }, [page, limit, filtersKey]);
+
+  // ยอดขายต้องนับเฉพาะ transaction ที่ "สำเร็จ" (SUCCEEDED) เท่านั้น
+  // ไม่ว่าผู้ใช้จะเลือกกรองสถานะอื่นอยู่หรือไม่ก็ตาม ยอดนี้จะยึดตามตัวกรองอื่นๆ (ตู้/วันที่/ราคา/ช่อง)
+  // แต่บังคับสถานะเป็น SUCCEEDED เสมอ แล้วดึงยอดรวมจาก summary ของผลลัพธ์นั้น
+  const revenueFiltersKey = useMemo(() => {
+    const { paymentStatus, ...rest } = filters;
+    return JSON.stringify(rest);
+  }, [filters]);
+
+  useEffect(() => {
+    const baseFilters = JSON.parse(revenueFiltersKey);
+    getTransactions(1, 1, { ...baseFilters, paymentStatus: 'SUCCEEDED' })
+      .then((result) => setSalesSummary(result.summary ?? null))
+      .catch(() => setSalesSummary(null));
+  }, [revenueFiltersKey]);
 
   function handleFilterChange(key, value) {
     setFilters((prev) => ({ ...prev, [key]: value }));
@@ -576,30 +638,115 @@ export default function TransactionsPage() {
             </p>
           </div>
 
-          <button
-            type="button"
-            onClick={() => setShowFilters((v) => !v)}
-            aria-expanded={showFilters}
-            aria-controls="filter-panel"
-            className={`relative inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition-all duration-150 touch-manipulation active:scale-[0.97]
-              ${showFilters
-                ? 'cb-btn cb-btn-primary shadow-sm'
-                : 'bg-cb-bg-soft text-cb-ink-soft hover:bg-cb-secondary border border-cb-secondary/60'}`}
-          >
-            <svg className="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden>
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
-                d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2a1 1 0 01-.293.707L13 13.414V19a1 1 0 01-.553.894l-4 2A1 1 0 017 21v-7.586L3.293 6.707A1 1 0 013 6V4z" />
-            </svg>
-            ตัวกรอง
-            {activeFilterCount > 0 && (
-              <span className={`absolute -top-1.5 -right-1.5 h-5 w-5 flex items-center justify-center rounded-full text-[10px] font-bold
-                ${showFilters ? 'bg-white text-cb-primary-deep' : 'cb-btn cb-btn-primary'}`}
-                aria-label={`${activeFilterCount} ตัวกรองที่ใช้งาน`}
+          <div className="flex items-center gap-2 mt-3 sm:mt-0 relative">
+            {/* Desktop Actions */}
+            <div className="hidden sm:flex items-center gap-2">
+              <button
+                type="button"
+                onClick={handleViewReport}
+                disabled={isViewingReport}
+                className="relative inline-flex items-center gap-2 rounded-xl bg-indigo-50 px-4 py-2.5 text-sm font-semibold text-indigo-700 hover:bg-indigo-100 border border-indigo-200 transition-all duration-150 touch-manipulation active:scale-[0.97] disabled:opacity-50 disabled:cursor-not-allowed"
+                title="ดูรายงาน Payouts"
               >
-                {activeFilterCount}
-              </span>
-            )}
-          </button>
+                {isViewingReport ? (
+                  <svg className="w-4 h-4 shrink-0 animate-spin" viewBox="0 0 24 24" fill="none" stroke="currentColor">
+                    <circle className="opacity-25" cx="12" cy="12" r="10" strokeWidth="4"></circle>
+                    <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                  </svg>
+                ) : (
+                  <svg className="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+                  </svg>
+                )}
+                <span>ดูรายงาน</span>
+              </button>
+              <button
+                type="button"
+                onClick={handleDownloadExcel}
+                disabled={isDownloadingExcel}
+                className="relative inline-flex items-center gap-2 rounded-xl bg-white px-3 py-2.5 text-sm font-semibold text-cb-ink-soft hover:bg-cb-bg-soft hover:text-cb-ink border border-cb-secondary/60 transition-all duration-150 touch-manipulation active:scale-[0.97] disabled:opacity-50 disabled:cursor-not-allowed"
+                title="ดาวน์โหลด .xlsx"
+              >
+                {isDownloadingExcel ? (
+                  <svg className="w-4 h-4 shrink-0 animate-spin" viewBox="0 0 24 24" fill="none" stroke="currentColor">
+                    <circle className="opacity-25" cx="12" cy="12" r="10" strokeWidth="4"></circle>
+                    <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                  </svg>
+                ) : (
+                  <svg className="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+                  </svg>
+                )}
+                <span>ดาวน์โหลด .xlsx</span>
+              </button>
+            </div>
+
+            {/* Mobile Actions Dropdown */}
+            <div className="sm:hidden relative">
+              <button
+                type="button"
+                onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+                className="relative inline-flex items-center gap-1.5 rounded-xl bg-indigo-50 px-3 py-2.5 text-sm font-semibold text-indigo-700 hover:bg-indigo-100 border border-indigo-200 transition-all duration-150"
+              >
+                รายงาน
+                <svg className={`w-4 h-4 shrink-0 transition-transform ${mobileMenuOpen ? 'rotate-180' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+                </svg>
+              </button>
+              
+              {mobileMenuOpen && (
+                <div className="absolute right-0 top-full mt-2 w-48 bg-white rounded-xl shadow-lg border border-cb-secondary/30 py-1 z-20">
+                  <button
+                    onClick={handleViewReport}
+                    disabled={isViewingReport}
+                    className="w-full text-left px-4 py-2.5 text-sm text-cb-ink hover:bg-cb-bg-soft flex items-center gap-2 disabled:opacity-50"
+                  >
+                    <svg className="w-4 h-4 text-indigo-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+                    </svg>
+                    ดูรายงาน
+                  </button>
+                  <button
+                    onClick={handleDownloadExcel}
+                    disabled={isDownloadingExcel}
+                    className="w-full text-left px-4 py-2.5 text-sm text-cb-ink hover:bg-cb-bg-soft flex items-center gap-2 disabled:opacity-50 border-t border-cb-secondary/30"
+                  >
+                    <svg className="w-4 h-4 text-emerald-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+                    </svg>
+                    ดาวน์โหลด .xlsx
+                  </button>
+                </div>
+              )}
+            </div>
+            <button
+              type="button"
+              onClick={() => setShowFilters((v) => !v)}
+              aria-expanded={showFilters}
+              aria-controls="filter-panel"
+              className={`relative inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition-all duration-150 touch-manipulation active:scale-[0.97]
+                ${showFilters
+                  ? 'cb-btn cb-btn-primary shadow-sm'
+                  : 'bg-cb-bg-soft text-cb-ink-soft hover:bg-cb-secondary border border-cb-secondary/60'}`}
+            >
+              <svg className="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden>
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
+                  d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2a1 1 0 01-.293.707L13 13.414V19a1 1 0 01-.553.894l-4 2A1 1 0 017 21v-7.586L3.293 6.707A1 1 0 013 6V4z" />
+              </svg>
+              <span className="hidden sm:inline">ตัวกรอง</span>
+              <span className="sm:hidden">กรอง</span>
+              {activeFilterCount > 0 && (
+                <span className={`absolute -top-1.5 -right-1.5 h-5 w-5 flex items-center justify-center rounded-full text-[10px] font-bold
+                  ${showFilters ? 'bg-white text-cb-primary-deep' : 'cb-btn cb-btn-primary'}`}
+                  aria-label={`${activeFilterCount} ตัวกรองที่ใช้งาน`}
+                >
+                  {activeFilterCount}
+                </span>
+              )}
+            </button>
+          </div>
         </div>
       </header>
 
@@ -620,7 +767,15 @@ export default function TransactionsPage() {
         </section>
       )}
 
-      <main className="mx-auto max-w-6xl p-4 sm:p-6 space-y-4" id="main-content">
+      {/*
+        pb-28 (มือถือ) / sm:pb-8 (จอใหญ่): เผื่อพื้นที่ด้านล่างให้พ้น bottom tab bar ที่ fixed อยู่บนมือถือ
+        เดิมพื้นที่เผื่อนี้ผูกอยู่กับ Pagination เท่านั้น พอมีรายการน้อย (ไม่มีการแบ่งหน้า) การ์ดตัวสุดท้าย
+        จะโดน bottom bar บังและเลื่อนดูไม่ได้ — ย้ายมาผูกกับ main แทนเพื่อให้เผื่อพื้นที่เสมอ
+      */}
+      <main
+        className="mx-auto max-w-6xl p-4 pb-28 sm:p-6 sm:pb-8 space-y-4"
+        id="main-content"
+      >
 
         {/* ── Summary Cards ── */}
         {!loading && !error && pagination && (
@@ -659,9 +814,9 @@ export default function TransactionsPage() {
                 }
               />
               <SummaryCard
-                label="ยอดรวม"
+                label="ยอดขาย"
                 value={formatCurrency(totalAmount)}
-                sub="รวมทุกหน้าที่ตรงตัวกรอง"
+                sub="เฉพาะรายการสำเร็จ • ทุกหน้าที่ตรงตัวกรอง"
                 accentClass="border-indigo-200"
                 icon={
                   <svg className="h-5 w-5 text-indigo-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -768,11 +923,111 @@ export default function TransactionsPage() {
 
         {/* ── Pagination ── */}
         {!loading && !error && pagination && pagination.total_pages > 1 && (
-          <nav aria-label="การแบ่งหน้า" className="pb-24 sm:pb-8">
+          <nav aria-label="การแบ่งหน้า">
             <Pagination pagination={pagination} onPageChange={setPage} />
           </nav>
         )}
+
+        {showReportModal && (
+          <ReportModal data={reportData} onClose={() => setShowReportModal(false)} />
+        )}
       </main>
+    </div>
+  );
+}
+
+// ── Report Modal ─────────────────────────────────────────────────────────────
+
+function ReportModal({ data, onClose }) {
+  const totalAmount = data.reduce((sum, p) => p.status === 'paid' ? sum + Number(p.amount) : sum, 0);
+  
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-cb-ink/40 backdrop-blur-sm sm:p-6">
+      <div className="bg-white rounded-2xl shadow-xl w-full max-w-5xl max-h-[90vh] flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-200">
+        
+        {/* Header */}
+        <div className="px-6 py-4 border-b border-cb-secondary/40 flex items-center justify-between bg-cb-bg-soft">
+          <div>
+            <h2 className="text-lg font-bold text-cb-ink">รายงาน Stripe Payouts</h2>
+            <p className="text-xs text-cb-ink-soft mt-0.5">ข้อมูลทั้งหมดที่ดึงจากระบบ</p>
+          </div>
+          <button
+            onClick={onClose}
+            className="p-2 text-cb-ink-faint hover:text-cb-ink hover:bg-cb-secondary/50 rounded-lg transition-colors"
+          >
+            <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+            </svg>
+          </button>
+        </div>
+
+        {/* Content */}
+        <div className="flex-1 overflow-auto p-6 bg-white">
+          <div className="border border-cb-secondary/60 rounded-xl overflow-hidden shadow-[0_1px_4px_rgba(0,0,0,0.04)]">
+            <table className="w-full text-left text-sm whitespace-nowrap">
+              <thead>
+                <tr className="bg-gradient-to-r from-cb-bg-soft to-white border-b border-cb-secondary/40">
+                  <th className="px-4 py-3 font-semibold text-cb-ink-soft">Payout ID</th>
+                  <th className="px-4 py-3 font-semibold text-cb-ink-soft">วันที่ (Arrival)</th>
+                  <th className="px-4 py-3 font-semibold text-cb-ink-soft text-right">ยอดเงิน</th>
+                  <th className="px-4 py-3 font-semibold text-cb-ink-soft">สกุลเงิน</th>
+                  <th className="px-4 py-3 font-semibold text-cb-ink-soft text-center">สถานะ</th>
+                  <th className="px-4 py-3 font-semibold text-cb-ink-soft">ช่องทาง (Method)</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-cb-secondary/30">
+                {data.length === 0 ? (
+                  <tr>
+                    <td colSpan={6} className="px-4 py-8 text-center text-cb-ink-faint">
+                      ไม่มีข้อมูล
+                    </td>
+                  </tr>
+                ) : (
+                  data.map((p, i) => (
+                    <tr key={i} className="hover:bg-cb-bg-soft/50 transition-colors">
+                      <td className="px-4 py-3 font-mono text-xs text-indigo-600">
+                        <a href={`https://dashboard.stripe.com/payouts/${p.stripePayoutId}`} target="_blank" rel="noreferrer" className="hover:underline">
+                          {p.stripePayoutId}
+                        </a>
+                      </td>
+                      <td className="px-4 py-3 text-cb-ink tabular-nums">
+                        {new Date(p.arrivalDate).toLocaleDateString('th-TH')}
+                      </td>
+                      <td className="px-4 py-3 text-right font-medium text-cb-ink tabular-nums">
+                        {Number(p.amount).toLocaleString('th-TH', { minimumFractionDigits: 2 })}
+                      </td>
+                      <td className="px-4 py-3 text-cb-ink-soft uppercase text-xs">
+                        {p.currency}
+                      </td>
+                      <td className="px-4 py-3 text-center">
+                        <span className={`inline-flex items-center px-2 py-0.5 rounded text-[11px] font-bold tracking-wide uppercase ${
+                          p.status === 'paid' ? 'bg-emerald-100 text-emerald-800' :
+                          p.status === 'pending' ? 'bg-amber-100 text-amber-800' :
+                          p.status === 'canceled' ? 'bg-slate-100 text-slate-800' :
+                          'bg-red-100 text-red-800'
+                        }`}>
+                          {p.status}
+                        </span>
+                      </td>
+                      <td className="px-4 py-3 text-cb-ink-soft capitalize text-xs">
+                        {p.method}
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        {/* Footer */}
+        <div className="px-6 py-4 border-t border-cb-secondary/40 bg-cb-bg-soft flex items-center justify-between">
+          <span className="text-sm font-medium text-cb-ink-soft">รวมยอดที่จ่ายแล้ว (Paid)</span>
+          <span className="text-xl font-bold text-emerald-600 tracking-tight">
+            ฿{totalAmount.toLocaleString('th-TH', { minimumFractionDigits: 2 })}
+          </span>
+        </div>
+      </div>
     </div>
   );
 }

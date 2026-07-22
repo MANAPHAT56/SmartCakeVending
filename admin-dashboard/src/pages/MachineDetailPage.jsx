@@ -85,6 +85,10 @@ export default function MachineDetailPage() {
       .catch(() => setLogs([]));
   }, [activeTab, machineUuid]);
 
+  useEffect(() => {
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, [activeTab]);
+
   useMachineStream(machineUuid, (event) => {
     if (event.type !== 'machine_status' && event.type !== 'connection_status' && event.type !== 'telemetry_update') return;
     setMachine((prev) => {

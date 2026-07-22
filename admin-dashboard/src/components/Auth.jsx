@@ -1,135 +1,246 @@
-// Auth.jsx — Dark Cinema Theme · CineStream Design System · Cookie Auth
+// Auth.jsx — Refined Editorial · Boutique Patisserie · Cookie Auth
 import React, { useState, useEffect, memo, useRef, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../AuthContext';
-import { Loader, Eye, EyeOff, Mail, Lock, User, Shield, ChevronRight, LogOut, Cake, LayoutDashboard } from 'lucide-react';
+import { Loader, Eye, EyeOff, Mail, Lock, Shield, User, LogOut, LayoutDashboard, ArrowRight } from 'lucide-react';
 import { apiFetch } from '../api/adminApi';
 import { useNotif } from '../NotifContext';
-import { GoogleOAuthProvider, GoogleLogin } from '@react-oauth/google'; // ✅ นำเข้า Google Auth
+import { GoogleOAuthProvider, GoogleLogin } from '@react-oauth/google';
+import logoImg from '../assets/logo-v1.png';
 
 const GOOGLE_CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID || '';
 
 /* ─── Styles ──────────────────────────────────────────────── */
 const styles = `
-  @import url('https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;1,9..40,300&display=swap');
+  @import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500&family=Instrument+Sans:wght@400;500;600;700&display=swap');
 
   :root {
-    --bg:      #FFF7FA;
-    --surface: #FFFFFF;
-    --card:    #FFFFFF;
-    --border:  rgba(255, 184, 206, 0.55);
-    --accent:  #FF5C93;
-    --accent2: #FFB8CE;
-    --gold:    #FFB562;
-    --text:    #5A4A4A;
-    --muted:   #8C7676;
-    --success: #6BCB77;
+    --creme:       #fdf6f8;
+    --paper:       #fcf2f5;
+    --blush:       #e0698a;
+    --blush-soft:  rgba(224,105,138,.14);
+    --blush-ring:  rgba(224,105,138,.38);
+    --cocoa:       #5a3742;
+    --cocoa-muted: #9c7383;
+    --hairline:    rgba(90,55,66,.13);
+    --success:     #6f9a6a;
+    --danger:      #b56262;
   }
 
   * { box-sizing: border-box; margin: 0; padding: 0; }
 
-  .auth-root {
+  .ed-root {
     min-height: 100vh;
-    background: var(--bg);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-family: 'DM Sans', sans-serif;
+    background: var(--paper);
+    color: var(--cocoa);
+    font-family: 'Instrument Sans', sans-serif;
     -webkit-font-smoothing: antialiased;
-    padding: 20px;
-    position: relative;
-    overflow: hidden;
+    display: flex; align-items: center; justify-content: center;
+    padding: 24px;
+    position: relative; overflow: hidden;
   }
+  .ed-root::before,
+  .ed-root::after {
+    content: ''; position: absolute; border-radius: 50%;
+    filter: blur(90px); pointer-events: none; z-index: 0;
+  }
+  .ed-root::before { width: 480px; height: 480px; background: var(--blush); opacity: .14; top: -160px; left: -160px; }
+  .ed-root::after  { width: 380px; height: 380px; background: #f3a8c4; opacity: .22; bottom: -140px; right: -140px; }
 
-  .auth-orb { position: absolute; border-radius: 50%; filter: blur(80px); pointer-events: none; opacity: .18; }
-  .auth-orb-1 { width: 420px; height: 420px; background: var(--accent); top: -120px; left: -120px; }
-  .auth-orb-2 { width: 320px; height: 320px; background: #FFB562; bottom: -80px; right: -80px; }
-  .auth-orb-3 { width: 200px; height: 200px; background: var(--accent2); top: 50%; left: 50%; transform: translate(-50%, -50%); opacity: .08; }
-
-  /* แถบลายจุดไอซิ่งแทนแถบฟิล์ม */
-  .auth-filmstrip { position: absolute; top: 0; left: 0; right: 0; height: 6px; background: repeating-linear-gradient(90deg, var(--accent) 0px, var(--accent) 10px, var(--accent2) 10px, var(--accent2) 20px, transparent 20px, transparent 26px); opacity: .5; }
-
-  .auth-card {
-    background: var(--card); border: 1px solid var(--border); border-radius: 28px;
-    width: 100%; max-width: 440px; overflow: hidden;
-    box-shadow: 0 32px 80px rgba(255, 92, 147, 0.18), 0 0 0 1px rgba(255, 247, 250, 0.55);
+  .ed-card {
     position: relative; z-index: 1;
-    animation: cardIn .4s cubic-bezier(.16,1,.3,1) both;
+    width: 100%; max-width: 440px;
+    background: var(--creme);
+    border: 0.5px solid var(--hairline);
+    border-radius: 32px;
+    padding: 40px 40px 32px;
+    box-shadow: 0 20px 50px -12px rgba(90,55,66,.1), 0 0 0 1px rgba(0,0,0,.02);
+    overflow: hidden;
+    animation: cardIn .5s cubic-bezier(.16,1,.3,1) both;
   }
-  @keyframes cardIn { from { opacity: 0; transform: translateY(24px) scale(.97); } to { opacity: 1; transform: none; } }
+  .ed-card::before {
+    content: ''; position: absolute; top: -24px; right: -24px;
+    width: 96px; height: 96px; background: var(--blush-soft);
+    transform: rotate(45deg); pointer-events: none;
+  }
+  @keyframes cardIn { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: none; } }
+  @media (max-width: 480px) { .ed-card { padding: 28px 22px 24px; border-radius: 24px; } }
 
-  .auth-header { padding: 36px 36px 28px; border-bottom: 1px solid var(--border); position: relative; overflow: hidden; text-align: center; }
-  .auth-header::before { content: ''; position: absolute; inset: 0; background: radial-gradient(ellipse at 50% 0%, rgba(232,112,154,.12) 0%, transparent 70%); }
+  .ed-header { text-align: center; margin-bottom: 32px; position: relative; }
+  .ed-mark {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 92px; height: 92px;
+    margin-bottom: 14px;
+  }
+  .ed-mark img {
+    width: 100%; height: 100%; object-fit: contain;
+    border-radius: 22px;
+    filter: drop-shadow(0 6px 14px rgba(224,105,138,.35));
+  }
+  .ed-title {
+    font-family: 'Cormorant Garamond', serif;
+    font-weight: 500; font-size: 36px; line-height: 1.1;
+    letter-spacing: -.01em; color: var(--cocoa);
+    margin-bottom: 8px;
+  }
+  .ed-subtitle {
+    font-size: 13px; color: var(--cocoa-muted); line-height: 1.55;
+    max-width: 34ch; margin: 0 auto;
+  }
 
-  .auth-logo { display: inline-flex; align-items: center; justify-content: center; gap: 10px; margin-bottom: 20px; position: relative; }
-  .auth-logo-icon { width: 52px; height: 52px; border-radius: 16px; background: linear-gradient(135deg, var(--accent), var(--accent2)); display: flex; align-items: center; justify-content: center; box-shadow: 0 8px 24px rgba(232,112,154,.4); }
-  .auth-logo-text { font-family: 'Bebas Neue', sans-serif; font-size: 28px; letter-spacing: 3px; background: linear-gradient(135deg, var(--accent), var(--accent2)); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; }
+  .ed-tabs { display: flex; border-bottom: 1px solid var(--hairline); margin-bottom: 28px; }
+  .ed-tab {
+    flex: 1; padding: 12px 0; font-size: 13px; font-weight: 500;
+    letter-spacing: .02em; background: none; border: none; cursor: pointer;
+    color: var(--cocoa-muted); position: relative;
+    font-family: 'Instrument Sans', sans-serif;
+    transition: color .2s;
+  }
+  .ed-tab::after {
+    content: ''; position: absolute; bottom: -1px; left: 0; right: 0;
+    height: 2px; background: var(--blush); transform: scaleX(0);
+    transform-origin: center; transition: transform .25s ease;
+  }
+  .ed-tab.active { color: var(--cocoa); }
+  .ed-tab.active::after { transform: scaleX(1); }
 
-  .auth-title { font-family: 'Bebas Neue', sans-serif; font-size: 32px; letter-spacing: 2px; color: var(--text); margin-bottom: 6px; position: relative; }
-  .auth-subtitle { font-size: 13px; color: var(--muted); position: relative; }
+  .ed-alert {
+    display: flex; align-items: flex-start; gap: 8px;
+    padding: 10px 12px; border-radius: 10px;
+    font-size: 12.5px; margin-bottom: 18px;
+    animation: alertIn .2s ease both;
+  }
+  @keyframes alertIn { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
+  .ed-alert-error   { background: rgba(181,98,98,.08); border: 1px solid rgba(181,98,98,.2); color: var(--danger); }
+  .ed-alert-success { background: rgba(111,154,106,.1); border: 1px solid rgba(111,154,106,.22); color: var(--success); }
+  .ed-alert-dot { width: 5px; height: 5px; border-radius: 50%; margin-top: 6px; flex-shrink: 0; background: currentColor; }
 
-  .auth-tabs { display: flex; background: var(--surface); border-bottom: 1px solid var(--border); }
-  .auth-tab { flex: 1; padding: 14px; font-size: 13px; font-weight: 600; letter-spacing: .3px; color: var(--muted); background: transparent; border: none; cursor: pointer; transition: color .2s; position: relative; font-family: 'DM Sans', sans-serif; }
-  .auth-tab::after { content: ''; position: absolute; bottom: 0; left: 20%; right: 20%; height: 2px; border-radius: 2px; background: linear-gradient(90deg, var(--accent), var(--accent2)); transform: scaleX(0); transition: transform .25s; }
-  .auth-tab.active { color: var(--text); }
-  .auth-tab.active::after { transform: scaleX(1); }
+  .ed-field { margin-bottom: 18px; }
+  .ed-label-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; padding: 0 4px; }
+  .ed-label {
+    font-size: 10.5px; font-weight: 600; letter-spacing: .18em;
+    text-transform: uppercase; color: var(--cocoa-muted);
+  }
+  .ed-forgot {
+    font-size: 10.5px; color: var(--blush); font-weight: 600;
+    background: none; border: none; cursor: pointer;
+    font-family: inherit; padding: 0;
+  }
+  .ed-forgot:hover { text-decoration: underline; }
 
-  .auth-body { padding: 28px 32px 32px; }
-  @media (max-width: 480px) { .auth-body { padding: 24px 20px 28px; } .auth-header { padding: 28px 20px 24px; } }
+  .ed-input-wrap { position: relative; }
+  .ed-input-icon {
+    position: absolute; left: 14px; top: 50%; transform: translateY(-50%);
+    width: 16px; height: 16px; color: var(--cocoa-muted); opacity: .6;
+    pointer-events: none; transition: color .2s, opacity .2s;
+  }
+  .ed-input-wrap:focus-within .ed-input-icon { color: var(--blush); opacity: 1; }
+  .ed-input {
+    width: 100%; padding: 12px 14px 12px 40px;
+    background: var(--paper);
+    border: 1px solid var(--hairline);
+    border-radius: 12px;
+    color: var(--cocoa); font-size: 14px;
+    font-family: 'Instrument Sans', sans-serif;
+    outline: none; transition: border-color .2s, box-shadow .2s;
+  }
+  .ed-input::placeholder { color: var(--cocoa-muted); opacity: .5; }
+  .ed-input:focus, .ed-input.focused {
+    border-color: var(--blush);
+    box-shadow: 0 0 0 3px var(--blush-soft);
+  }
+  .ed-input:disabled { opacity: .5; cursor: not-allowed; }
+  .ed-pw-toggle {
+    position: absolute; right: 12px; top: 50%; transform: translateY(-50%);
+    background: none; border: none; padding: 4px; cursor: pointer;
+    color: var(--cocoa-muted); display: flex; align-items: center;
+    border-radius: 6px; transition: color .2s;
+  }
+  .ed-pw-toggle:hover { color: var(--cocoa); }
 
-  .auth-alert { display: flex; align-items: flex-start; gap: 10px; padding: 12px 14px; border-radius: 12px; font-size: 13px; margin-bottom: 20px; animation: alertIn .2s ease both; }
-  @keyframes alertIn { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: none; } }
-  .auth-alert-error   { background: rgba(232,112,154,.1);  border: 1px solid rgba(232,112,154,.25); color: #FF6B6B; }
-  .auth-alert-success { background: rgba(46,204,113,.1); border: 1px solid rgba(46,204,113,.25); color: #3FA850; }
-  .auth-alert-dot { width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0; margin-top: 5px; }
-  .auth-alert-error .auth-alert-dot { background: var(--accent); }
-  .auth-alert-success .auth-alert-dot { background: var(--success); }
+  .ed-submit {
+    width: 100%; padding: 13px 16px;
+    background: var(--blush); color: var(--creme);
+    font-size: 14px; font-weight: 500; letter-spacing: .01em;
+    font-family: 'Instrument Sans', sans-serif;
+    border: none; border-radius: 12px; cursor: pointer;
+    display: flex; align-items: center; justify-content: center; gap: 8px;
+    margin-top: 8px;
+    box-shadow: 0 4px 14px rgba(224,105,138,.28);
+    transition: background .3s, transform .15s, box-shadow .3s;
+  }
+  .ed-submit:hover:not(:disabled) { background: #cf5378; box-shadow: 0 6px 20px rgba(224,105,138,.38); }
+  .ed-submit:active:not(:disabled) { transform: translateY(1px); }
+  .ed-submit:disabled { opacity: .5; cursor: not-allowed; }
 
-  .auth-field { margin-bottom: 18px; }
-  .auth-label { display: flex; align-items: center; gap: 6px; font-size: 11px; font-weight: 600; letter-spacing: .7px; text-transform: uppercase; color: var(--muted); margin-bottom: 8px; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .ed-spin { animation: spin 1s linear infinite; }
 
-  .auth-input-wrap { position: relative; }
-  .auth-input-icon { position: absolute; left: 13px; top: 50%; transform: translateY(-50%); color: var(--muted); pointer-events: none; width: 16px; height: 16px; transition: color .2s; }
-  .auth-input-wrap:focus-within .auth-input-icon { color: var(--accent); }
+  .ed-divider { display: flex; align-items: center; gap: 14px; margin: 22px 0 16px; }
+  .ed-divider::before, .ed-divider::after { content: ''; flex: 1; height: 1px; background: var(--hairline); }
+  .ed-divider span {
+    font-size: 10px; font-weight: 600; letter-spacing: .22em;
+    text-transform: uppercase; color: var(--cocoa-muted); opacity: .7;
+  }
 
-  .auth-input { width: 100%; padding: 12px 14px 12px 40px; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; color: var(--text); font-family: 'DM Sans', sans-serif; font-size: 14px; outline: none; transition: border-color .2s, box-shadow .2s; }
-  .auth-input::placeholder { color: var(--muted); }
-  .auth-input:focus, .auth-input.focused { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(232,112,154,.12); }
-  .auth-input:disabled { opacity: .5; cursor: not-allowed; }
+  .ed-google-wrap { display: flex; justify-content: center; }
+  .ed-google-wrap > div { width: 100%; display: flex; justify-content: center; }
 
-  .auth-pw-toggle { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); background: none; border: none; color: var(--muted); cursor: pointer; padding: 4px; border-radius: 6px; transition: color .2s; display: flex; align-items: center; }
-  .auth-pw-toggle:hover { color: var(--text); }
+  .ed-switch { text-align: center; font-size: 13px; color: var(--cocoa-muted); margin-top: 22px; }
+  .ed-link {
+    color: var(--blush); font-weight: 600; background: none; border: none;
+    cursor: pointer; font-family: inherit; font-size: 13px;
+    padding: 2px 4px; border-radius: 4px;
+  }
+  .ed-link:hover { text-decoration: underline; }
 
-  .auth-submit { width: 100%; padding: 14px; border-radius: 14px; background: linear-gradient(135deg, var(--accent), var(--accent2)); color: #fff; font-family: 'DM Sans', sans-serif; font-size: 15px; font-weight: 700; border: none; cursor: pointer; margin-top: 8px; display: flex; align-items: center; justify-content: center; gap: 8px; transition: opacity .2s, transform .2s, box-shadow .2s; box-shadow: 0 6px 24px rgba(232,112,154,.35); letter-spacing: .3px; }
-  .auth-submit:hover:not(:disabled) { transform: translateY(-2px); box-shadow: 0 10px 32px rgba(232,112,154,.5); }
-  .auth-submit:active:not(:disabled) { transform: translateY(0); }
-  .auth-submit:disabled { opacity: .45; cursor: not-allowed; }
+  .ed-footer { margin-top: 26px; text-align: center; }
+  .ed-footer p {
+    font-size: 10px; letter-spacing: .22em; text-transform: uppercase;
+    color: var(--cocoa-muted); opacity: .55; font-weight: 500;
+  }
 
-  @keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+  /* ── Profile ── */
+  .ed-profile { text-align: center; padding-top: 4px; }
+  .ed-avatar {
+    width: 72px; height: 72px; border-radius: 50%;
+    background: var(--blush-soft); border: 1px solid var(--blush-ring);
+    display: flex; align-items: center; justify-content: center;
+    margin: 0 auto 18px; font-family: 'Cormorant Garamond', serif;
+    font-size: 30px; color: var(--blush); overflow: hidden;
+  }
+  .ed-avatar img { width: 100%; height: 100%; object-fit: cover; }
+  .ed-name { font-family: 'Cormorant Garamond', serif; font-size: 24px; color: var(--cocoa); margin-bottom: 4px; }
+  .ed-email { font-size: 13px; color: var(--cocoa-muted); margin-bottom: 14px; word-break: break-all; }
+  .ed-badge {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 4px 12px; border-radius: 999px;
+    font-size: 10px; font-weight: 700; letter-spacing: .16em;
+    text-transform: uppercase;
+  }
+  .ed-badge-admin { background: var(--blush-soft); color: var(--blush); border: 1px solid var(--blush-ring); }
+  .ed-badge-user  { background: rgba(156,115,131,.12); color: var(--cocoa-muted); border: 1px solid var(--hairline); }
 
-  .auth-divider { display: flex; align-items: center; gap: 12px; margin: 22px 0 18px; color: var(--muted); font-size: 11px; letter-spacing: .5px; text-transform: uppercase; }
-  .auth-divider::before, .auth-divider::after { content: ''; flex: 1; height: 1px; background: var(--border); }
+  .ed-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 26px; }
+  .ed-btn-primary, .ed-btn-ghost {
+    padding: 11px 14px; border-radius: 10px; font-size: 13px; font-weight: 500;
+    font-family: 'Instrument Sans', sans-serif; cursor: pointer;
+    display: flex; align-items: center; justify-content: center; gap: 6px;
+    transition: background .2s, color .2s, border-color .2s;
+  }
+  .ed-btn-primary { background: var(--blush); color: var(--creme); border: 1px solid var(--blush); }
+  .ed-btn-primary:hover { background: #cf5378; }
+  .ed-btn-ghost { background: var(--paper); color: var(--cocoa-muted); border: 1px solid var(--hairline); }
+  .ed-btn-ghost:hover { color: var(--cocoa); border-color: var(--blush); }
 
-  .auth-google-wrap { display: flex; justify-content: center; margin-bottom: 18px; }
-
-  .auth-switch { text-align: center; font-size: 13px; color: var(--muted); }
-  .auth-link { color: var(--accent); font-weight: 600; background: none; border: none; cursor: pointer; font-family: 'DM Sans', sans-serif; font-size: 13px; padding: 2px 6px; border-radius: 4px; transition: opacity .2s; text-decoration: none; }
-  .auth-link:hover { opacity: .8; }
-
-  .auth-profile-avatar { width: 72px; height: 72px; border-radius: 50%; background: linear-gradient(135deg, var(--accent), var(--accent2)); display: flex; align-items: center; justify-content: center; margin: 0 auto 16px; font-size: 28px; box-shadow: 0 8px 24px rgba(232,112,154,.4); }
-  .auth-profile-email { font-size: 17px; font-weight: 600; color: var(--text); margin-bottom: 12px; word-break: break-all; }
-  .auth-role-badge { display: inline-flex; align-items: center; gap: 5px; padding: 4px 14px; border-radius: 20px; font-size: 11px; font-weight: 700; letter-spacing: .8px; text-transform: uppercase; margin-bottom: 8px; }
-  .auth-role-admin { background: rgba(232,112,154,.15); color: var(--accent); border: 1px solid rgba(232,112,154,.3); }
-  .auth-role-user  { background: rgba(176,111,196,.15); color: #C8A4F0; border: 1px solid rgba(176,111,196,.3); }
-  .auth-uid { font-size: 11px; color: var(--muted); font-family: 'Courier New', monospace; background: var(--surface); padding: 4px 10px; border-radius: 6px; border: 1px solid var(--border); }
-  .auth-profile-info { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 20px; display: flex; flex-direction: column; align-items: center; gap: 8px; margin-bottom: 20px; }
-
-  .auth-outline-btn { width: 100%; padding: 12px; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; color: var(--text); font-family: 'DM Sans', sans-serif; font-size: 14px; font-weight: 500; cursor: pointer; transition: border-color .2s; display: flex; align-items: center; justify-content: center; gap: 8px; margin-bottom: 10px; }
-  .auth-outline-btn:hover { border-color: var(--accent); color: var(--accent); }
-
-  .auth-nav-links { display: flex; gap: 8px; margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--border); flex-wrap: wrap; }
-  .auth-nav-btn { flex: 1; min-width: 120px; display: flex; align-items: center; justify-content: center; gap: 6px; padding: 10px 14px; border-radius: 10px; background: rgba(255, 247, 250, 0.55); border: 1px solid var(--border); color: var(--muted); font-size: 13px; font-weight: 500; cursor: pointer; transition: all .2s; font-family: 'DM Sans', sans-serif; white-space: nowrap; }
-  .auth-nav-btn:hover { border-color: var(--accent); color: var(--accent); background: rgba(232,112,154,.06); }
+  .ed-return {
+    margin-top: 10px; width: 100%;
+    padding: 10px; background: transparent;
+    border: 1px dashed var(--hairline); border-radius: 10px;
+    color: var(--cocoa-muted); font-size: 12.5px; font-family: inherit;
+    cursor: pointer; transition: color .2s, border-color .2s;
+  }
+  .ed-return:hover { color: var(--blush); border-color: var(--blush-ring); }
 `;
 
 /* ─── Sub-components ──────────────────────────────────────── */
@@ -137,16 +248,19 @@ const styles = `
 const AlertBox = memo(({ alert }) => {
   if (!alert) return null;
   return (
-    <div className={`auth-alert auth-alert-${alert.type}`}>
-      <div className="auth-alert-dot" />
+    <div className={`ed-alert ${alert.type === 'success' ? 'ed-alert-success' : 'ed-alert-error'}`}>
+      <span className="ed-alert-dot" />
       <span>{alert.message}</span>
     </div>
   );
 });
 
-const LoginForm = memo(({ loginForm, setLoginForm, showPw, setShowPw, alerts, loading, currentlyFocusedField, setFocused, onLogin, onSwitchToRegister, onGoogleLogin }) => {
-  const emailRef   = useRef(null);
-  const pwRef      = useRef(null);
+const LoginForm = memo(({
+  loginForm, setLoginForm, showPw, setShowPw, alerts, loading,
+  currentlyFocusedField, setFocused, onLogin, onSwitchToRegister, onGoogleSuccess,
+}) => {
+  const emailRef = useRef(null);
+  const pwRef    = useRef(null);
   const hasFocused = useRef(false);
 
   useEffect(() => {
@@ -154,93 +268,88 @@ const LoginForm = memo(({ loginForm, setLoginForm, showPw, setShowPw, alerts, lo
     const ref = currentlyFocusedField === 'email' ? emailRef : pwRef;
     if (ref.current) {
       ref.current.focus();
-      const l = ref.current.value.length;
-      ref.current.setSelectionRange(l, l);
+      // setSelectionRange isn't supported on type="email"/"password" in some
+      // browsers (Safari throws InvalidStateError) — guard it defensively.
+      try {
+        const l = ref.current.value.length;
+        ref.current.setSelectionRange(l, l);
+      } catch (err) {
+        // no-op: cursor position isn't critical, just focus is enough
+      }
     }
     hasFocused.current = true;
   }, []);
 
   const handleKeyDown = useCallback((e) => {
-    if (e.key === 'Enter') {
-      e.preventDefault();
-      if (currentlyFocusedField === 'email') setFocused('password');
-      else onLogin();
-    } else if (e.key === 'Tab') {
-      e.preventDefault();
-      setFocused(f => f === 'email' ? 'password' : 'email');
-    }
+    if (e.key === 'Enter') { e.preventDefault(); currentlyFocusedField === 'email' ? setFocused('password') : onLogin(); }
+    else if (e.key === 'Tab') { e.preventDefault(); setFocused(f => f === 'email' ? 'password' : 'email'); }
   }, [currentlyFocusedField, setFocused, onLogin]);
 
   return (
     <>
       <AlertBox alert={alerts.login} />
-      <div className="auth-field">
-        <label className="auth-label"><Mail size={12} />Email</label>
-        <div className="auth-input-wrap">
-          <Mail className="auth-input-icon" />
+
+      <div className="ed-field">
+        <div className="ed-label-row"><label className="ed-label">Email Address</label></div>
+        <div className="ed-input-wrap">
+          <Mail className="ed-input-icon" />
           <input
-            ref={emailRef}
-            type="text"
-            value={loginForm.email}
-            onChange={e => setLoginForm(p => ({ ...p, email: e.target.value }))}
-            onKeyDown={handleKeyDown}
-            onFocus={() => setFocused('email')}
-            className={`auth-input ${currentlyFocusedField === 'email' ? 'focused' : ''}`}
-            placeholder="you@example.com"
-            autoComplete="email"
+            ref={emailRef} type="email" value={loginForm.email}
+            onChange={(e) => setLoginForm(p => ({ ...p, email: e.target.value }))}
+            onKeyDown={handleKeyDown} onFocus={() => setFocused('email')}
+            className={`ed-input ${currentlyFocusedField === 'email' ? 'focused' : ''}`}
+            placeholder="name@patisserie.com" autoComplete="email" disabled={loading.login}
           />
         </div>
       </div>
-      <div className="auth-field">
-        <label className="auth-label"><Lock size={12} />Password</label>
-        <div className="auth-input-wrap">
-          <Lock className="auth-input-icon" />
+
+      <div className="ed-field">
+        <div className="ed-label-row">
+          <label className="ed-label">Password</label>
+          {/* <button type="button" className="ed-forgot">ลืมรหัสผ่าน?</button> */}
+        </div>
+        <div className="ed-input-wrap">
+          <Lock className="ed-input-icon" />
           <input
-            ref={pwRef}
-            type={showPw.login ? 'text' : 'password'}
-            value={loginForm.password}
-            onChange={e => setLoginForm(p => ({ ...p, password: e.target.value }))}
-            onKeyDown={handleKeyDown}
-            onFocus={() => setFocused('password')}
-            className={`auth-input ${currentlyFocusedField === 'password' ? 'focused' : ''}`}
-            placeholder="••••••••"
-            autoComplete="current-password"
-            style={{ paddingRight: 42 }}
+            ref={pwRef} type={showPw.login ? 'text' : 'password'} value={loginForm.password}
+            onChange={(e) => setLoginForm(p => ({ ...p, password: e.target.value }))}
+            onKeyDown={handleKeyDown} onFocus={() => setFocused('password')}
+            className={`ed-input ${currentlyFocusedField === 'password' ? 'focused' : ''}`}
+            placeholder="••••••••" autoComplete="current-password"
+            disabled={loading.login} style={{ paddingRight: 42 }}
           />
-          <button className="auth-pw-toggle" type="button" onClick={() => setShowPw(p => ({ ...p, login: !p.login }))}>
+          <button type="button" className="ed-pw-toggle" onClick={() => setShowPw(p => ({ ...p, login: !p.login }))} aria-label="toggle password">
             {showPw.login ? <EyeOff size={16} /> : <Eye size={16} />}
           </button>
         </div>
       </div>
-      <button className="auth-submit" onClick={onLogin} disabled={loading.login || loading.google}>
-        {loading.login
-          ? <Loader size={17} style={{ animation: 'spin 1s linear infinite' }} />
-          : <><Cake size={16} />เข้าสู่ระบบ</>}
+
+      <button className="ed-submit" onClick={onLogin} disabled={loading.login}>
+        {loading.login ? <Loader className="ed-spin" size={16} /> : <>เข้าสู่ระบบ <ArrowRight size={15} /></>}
       </button>
-      
-      <div className="auth-divider">หรือ</div>
-      
-      {/* ✅ Google Login Button */}
-      <div className="auth-google-wrap" style={{ width: '100%', overflow: 'hidden' }}>
+
+      <div className="ed-divider"><span>หรือดำเนินการด้วย</span></div>
+
+      <div className="ed-google-wrap">
         <GoogleLogin
-          onSuccess={onGoogleLogin}
+          onSuccess={onGoogleSuccess}
           onError={() => console.log('Google Login Failed')}
-          theme="filled_black" // เข้ากับธีม Dark
-          shape="pill"
-          ux_mode="popup"
-          use_fedcm_for_prompt={true}
+          theme="outline" shape="pill" ux_mode="popup" use_fedcm_for_prompt={true}
         />
       </div>
 
-      <div className="auth-switch">
+      <p className="ed-switch">
         ยังไม่มีบัญชี?{' '}
-        <button className="auth-link" onClick={onSwitchToRegister}>สมัครสมาชิก →</button>
-      </div>
+        <button className="ed-link" onClick={onSwitchToRegister}>สมัครสมาชิก →</button>
+      </p>
     </>
   );
 });
 
-const RegisterForm = memo(({ registerForm, setRegisterForm, showPw, setShowPw, alerts, loading, currentlyFocusedField, setFocused, onRegister, onSwitchToLogin, onGoogleLogin }) => {
+const RegisterForm = memo(({
+  registerForm, setRegisterForm, showPw, setShowPw, alerts, loading,
+  currentlyFocusedField, setFocused, onRegister, onSwitchToLogin, onGoogleSuccess,
+}) => {
   const emailRef = useRef(null);
   const pwRef    = useRef(null);
 
@@ -251,111 +360,99 @@ const RegisterForm = memo(({ registerForm, setRegisterForm, showPw, setShowPw, a
   }, []);
 
   const handleKeyDown = useCallback((e) => {
-    if (e.key === 'Enter') {
-      e.preventDefault();
-      if (currentlyFocusedField === 'email') setFocused('password');
-      else onRegister();
-    } else if (e.key === 'Tab') {
-      e.preventDefault();
-      setFocused(f => f === 'email' ? 'password' : 'email');
-    }
+    if (e.key === 'Enter') { e.preventDefault(); currentlyFocusedField === 'email' ? setFocused('password') : onRegister(); }
+    else if (e.key === 'Tab') { e.preventDefault(); setFocused(f => f === 'email' ? 'password' : 'email'); }
   }, [currentlyFocusedField, setFocused, onRegister]);
 
   return (
     <>
       <AlertBox alert={alerts.register} />
-      <div className="auth-field">
-        <label className="auth-label"><Mail size={12} />Email</label>
-        <div className="auth-input-wrap">
-          <Mail className="auth-input-icon" />
+
+      <div className="ed-field">
+        <div className="ed-label-row"><label className="ed-label">Email Address</label></div>
+        <div className="ed-input-wrap">
+          <Mail className="ed-input-icon" />
           <input
-            ref={emailRef}
-            type="text"
-            value={registerForm.email}
-            onChange={e => setRegisterForm(p => ({ ...p, email: e.target.value }))}
-            onKeyDown={handleKeyDown}
-            onFocus={() => setFocused('email')}
-            className={`auth-input ${currentlyFocusedField === 'email' ? 'focused' : ''}`}
-            placeholder="you@example.com"
-            autoComplete="email"
+            ref={emailRef} type="email" value={registerForm.email}
+            onChange={(e) => setRegisterForm(p => ({ ...p, email: e.target.value }))}
+            onKeyDown={handleKeyDown} onFocus={() => setFocused('email')}
+            className={`ed-input ${currentlyFocusedField === 'email' ? 'focused' : ''}`}
+            placeholder="name@patisserie.com" autoComplete="email" disabled={loading.register}
           />
         </div>
       </div>
-      <div className="auth-field">
-        <label className="auth-label"><Lock size={12} />Password</label>
-        <div className="auth-input-wrap">
-          <Lock className="auth-input-icon" />
+
+      <div className="ed-field">
+        <div className="ed-label-row"><label className="ed-label">Password</label></div>
+        <div className="ed-input-wrap">
+          <Lock className="ed-input-icon" />
           <input
-            ref={pwRef}
-            type={showPw.register ? 'text' : 'password'}
-            value={registerForm.password}
-            onChange={e => setRegisterForm(p => ({ ...p, password: e.target.value }))}
-            onKeyDown={handleKeyDown}
-            onFocus={() => setFocused('password')}
-            className={`auth-input ${currentlyFocusedField === 'password' ? 'focused' : ''}`}
-            placeholder="••••••••"
-            autoComplete="new-password"
-            style={{ paddingRight: 42 }}
+            ref={pwRef} type={showPw.register ? 'text' : 'password'} value={registerForm.password}
+            onChange={(e) => setRegisterForm(p => ({ ...p, password: e.target.value }))}
+            onKeyDown={handleKeyDown} onFocus={() => setFocused('password')}
+            className={`ed-input ${currentlyFocusedField === 'password' ? 'focused' : ''}`}
+            placeholder="••••••••" autoComplete="new-password"
+            disabled={loading.register} style={{ paddingRight: 42 }}
           />
-          <button className="auth-pw-toggle" type="button" onClick={() => setShowPw(p => ({ ...p, register: !p.register }))}>
+          <button type="button" className="ed-pw-toggle" onClick={() => setShowPw(p => ({ ...p, register: !p.register }))} aria-label="toggle password">
             {showPw.register ? <EyeOff size={16} /> : <Eye size={16} />}
           </button>
         </div>
       </div>
-      <button className="auth-submit" onClick={onRegister} disabled={loading.register || loading.google}>
-        {loading.register
-          ? <Loader size={17} style={{ animation: 'spin 1s linear infinite' }} />
-          : <><User size={16} />สมัครสมาชิก</>}
-      </button>
-      
-      <div className="auth-divider">หรือ</div>
 
-      {/* ✅ Google Login Button (ใช้สำหรับสมัครง่ายๆ) */}
-      <div className="auth-google-wrap" style={{ width: '100%', overflow: 'hidden' }}>
+      <button className="ed-submit" onClick={onRegister} disabled={loading.register}>
+        {loading.register ? <Loader className="ed-spin" size={16} /> : <>สมัครสมาชิก <ArrowRight size={15} /></>}
+      </button>
+
+      <div className="ed-divider"><span>หรือดำเนินการด้วย</span></div>
+
+      <div className="ed-google-wrap">
         <GoogleLogin
-          onSuccess={onGoogleLogin}
+          onSuccess={onGoogleSuccess}
           onError={() => console.log('Google Login Failed')}
-          theme="filled_black"
-          shape="pill"
-          text="signup_with"
-          ux_mode="popup"
-          use_fedcm_for_prompt={true}
+          theme="outline" shape="pill" text="signup_with" ux_mode="popup" use_fedcm_for_prompt={true}
         />
       </div>
 
-      <div className="auth-switch">
+      <p className="ed-switch">
         มีบัญชีแล้ว?{' '}
-        <button className="auth-link" onClick={onSwitchToLogin}>เข้าสู่ระบบ →</button>
-      </div>
+        <button className="ed-link" onClick={onSwitchToLogin}>เข้าสู่ระบบ →</button>
+      </p>
     </>
   );
 });
 
-const UserProfile = memo(({ currentUser, onLogout, onNavigate, onNavigateAdmin }) => (
-  <>
-    <div className="auth-profile-info">
-      <div className="auth-profile-avatar">
-        {currentUser?.email?.[0]?.toUpperCase() ?? <User size={28} />}
+const UserProfile = memo(({ currentUser, onLogout, onNavigate, onNavigateAdmin }) => {
+  const isAdmin = currentUser?.role?.toLowerCase() === 'admin';
+  const initial = currentUser?.name?.[0]?.toUpperCase() ?? currentUser?.email?.[0]?.toUpperCase() ?? 'B';
+
+  return (
+    <div className="ed-profile">
+      <div className="ed-avatar">
+        {currentUser?.picture
+          ? <img src={currentUser.picture} alt="avatar" />
+          : <span>{initial}</span>}
       </div>
-      <div className="auth-profile-email">{currentUser?.email}</div>
-      <div className={`auth-role-badge ${currentUser?.role?.toLowerCase() === 'admin' ? 'auth-role-admin' : 'auth-role-user'}`}>
-        {currentUser?.role?.toLowerCase() === 'admin' ? <Shield size={10} /> : <User size={10} />}
-        {currentUser?.role}
+      <h2 className="ed-name">{currentUser?.name ?? currentUser?.email}</h2>
+      <p className="ed-email">{currentUser?.email}</p>
+      <span className={`ed-badge ${isAdmin ? 'ed-badge-admin' : 'ed-badge-user'}`}>
+        {isAdmin ? <Shield size={11} /> : <User size={11} />}
+        {currentUser?.role ?? 'MEMBER'}
+      </span>
+
+      <div className="ed-actions">
+        <button className="ed-btn-primary" onClick={onNavigateAdmin}>
+          <LayoutDashboard size={14} /> หน้าจัดการ
+        </button>
+        <button className="ed-btn-ghost" onClick={onLogout}>
+          <LogOut size={14} /> ออกจากระบบ
+        </button>
       </div>
+
+     
     </div>
-
-    <button className="auth-submit" onClick={onLogout}>
-      <LogOut size={16} />ออกจากระบบ
-    </button>
-
-    <div className="auth-nav-links">
-      <button className="auth-nav-btn" onClick={onNavigate}>
-        <Cake size={14} />หน้าจัดการ<ChevronRight size={13} />
-      </button>
-
-    </div>
-  </>
-));
+  );
+});
 
 /* ─── Main Component ──────────────────────────────────────── */
 export default function AuthSystem() {
@@ -375,96 +472,61 @@ export default function AuthSystem() {
   const showAlert = useCallback((type, message, alertType = 'error') => {
     setAlerts(prev => ({ ...prev, [type]: { message, type: alertType } }));
   }, []);
-
-  const clearAlerts = useCallback(() => {
-    setAlerts({ login: null, register: null });
-  }, []);
+  const clearAlerts = useCallback(() => setAlerts({ login: null, register: null }), []);
 
   const handleLogout = useCallback(async () => {
-    addNotification({
-      title: 'ออกจากระบบสำเร็จ',
-      message: 'แล้วเจอกันใหม่นะ!',
-      type: 'info',
-    });
+    addNotification({ title: 'ออกจากระบบสำเร็จ', message: 'แล้วเจอกันใหม่นะ!', type: 'info' });
     stopWatching();
     await logout();
     setCurrentUser(null);
     setCurrentView('login');
-    
     setLoginForm({ email: '', password: '' });
     setRegisterForm({ email: '', password: '' });
-  }, [logout, addNotification]);
+  }, [logout, addNotification, stopWatching]);
 
   const getCurrentUser = useCallback(async () => {
     try {
       const r = await apiFetch('/api/auth/verify');
-      setCurrentUser(r.user);
-      setAuthUser(r.user);
-      setCurrentView('profile');
-    } catch {
-      setCurrentView('login');
-    }
+      setCurrentUser(r.user); setAuthUser(r.user); setCurrentView('profile');
+    } catch { setCurrentView('login'); }
   }, [setAuthUser]);
 
   useEffect(() => { getCurrentUser(); }, [getCurrentUser]);
 
-  // ✅ ฟังก์ชันรับมือการล็อกอินผ่าน Google
   const handleGoogleSuccess = useCallback(async (credentialResponse) => {
-    setLoading(p => ({ ...p, google: true }));
-    clearAlerts();
+    setLoading(p => ({ ...p, google: true })); clearAlerts();
     try {
-      // ส่ง token ไปให้ Backend เช็คความถูกต้องและสร้าง Session
       const data = await apiFetch('/api/auth/google', {
-        method: 'POST',
-        body: JSON.stringify({ token: credentialResponse.credential }),
+        method: 'POST', body: JSON.stringify({ token: credentialResponse.credential }),
       });
-      setCurrentUser(data.user);
-      setAuthUser(data.user);
+      setCurrentUser(data.user); setAuthUser(data.user);
       showAlert(currentView, 'เข้าสู่ระบบด้วย Google สำเร็จ!', 'success');
       setTimeout(() => setCurrentView('profile'), 900);
     } catch (e) {
       showAlert(currentView, e.message || 'ไม่สามารถเข้าสู่ระบบด้วย Google ได้');
-    } finally {
-      setLoading(p => ({ ...p, google: false }));
-    }
+    } finally { setLoading(p => ({ ...p, google: false })); }
   }, [currentView, clearAlerts, setAuthUser, showAlert]);
 
   const handleLogin = useCallback(async () => {
-    setLoading(p => ({ ...p, login: true }));
-    clearAlerts();
+    setLoading(p => ({ ...p, login: true })); clearAlerts();
     try {
-      const data = await apiFetch('/api/auth/login', {
-        method: 'POST',
-        body: JSON.stringify(loginForm),
-      });
-      setCurrentUser(data.user);
-      setAuthUser(data.user);
+      const data = await apiFetch('/api/auth/login', { method: 'POST', body: JSON.stringify(loginForm) });
+      setCurrentUser(data.user); setAuthUser(data.user);
       showAlert('login', 'เข้าสู่ระบบสำเร็จ!', 'success');
       setTimeout(() => setCurrentView('profile'), 900);
-    } catch (e) {
-      showAlert('login', e.message);
-    } finally {
-      setLoading(p => ({ ...p, login: false }));
-    }
+    } catch (e) { showAlert('login', e.message); }
+    finally { setLoading(p => ({ ...p, login: false })); }
   }, [loginForm, clearAlerts, setAuthUser, showAlert]);
 
   const handleRegister = useCallback(async () => {
-    setLoading(p => ({ ...p, register: true }));
-    clearAlerts();
+    setLoading(p => ({ ...p, register: true })); clearAlerts();
     try {
-      const r = await apiFetch('/api/auth/register', {
-        method: 'POST',
-        body: JSON.stringify(registerForm),
-      });
-      setCurrentUser(r.user);
-      setAuthUser(r.user);
+      const r = await apiFetch('/api/auth/register', { method: 'POST', body: JSON.stringify(registerForm) });
+      setCurrentUser(r.user); setAuthUser(r.user);
       showAlert('register', 'สมัครสมาชิกสำเร็จ!', 'success');
       setTimeout(() => setCurrentView('profile'), 900);
-    } catch (e) {
-      showAlert('register', e.message);
-    } finally {
-      setLoading(p => ({ ...p, register: false }));
-    }
+    } catch (e) { showAlert('register', e.message); }
+    finally { setLoading(p => ({ ...p, register: false })); }
   }, [registerForm, clearAlerts, setAuthUser, showAlert]);
 
   const switchToRegister = useCallback(() => { setCurrentView('register'); setFocused('email'); clearAlerts(); }, [clearAlerts]);
@@ -472,90 +534,69 @@ export default function AuthSystem() {
 
   const isProfile = currentView === 'profile';
 
-  return (
-    <GoogleOAuthProvider clientId={GOOGLE_CLIENT_ID}>
+  const Card = (
+    <div className="ed-root">
       <style>{styles}</style>
-      <style>{`@keyframes spin{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}`}</style>
 
-      <div className="auth-root">
-        <div className="auth-orb auth-orb-1" />
-        <div className="auth-orb auth-orb-2" />
-        <div className="auth-orb auth-orb-3" />
-
-        <div className="auth-card">
-          <div className="auth-filmstrip" />
-
-          <div className="auth-header">
-            <div className="auth-logo">
-              <span className="auth-logo-text" style={{ fontSize: '1.5rem' }}>บ้านกล่องเค้ก-Management</span>
-            </div>
-            <div className="auth-title">
-              {isProfile ? 'ยินดีต้อนรับ' : currentView === 'login' ? 'เข้าสู่ระบบ' : 'สมัครสมาชิก'}
-            </div>
-            <div className="auth-subtitle">
-              {isProfile
-                ? 'คุณเข้าสู่ระบบเรียบร้อยแล้ว'
-                : currentView === 'login'
-                  ? 'จัดการระบบตู้เค้กได้จากทุกที่ทุกเวลา'
-                  : 'สร้างบัญชีเพื่อเข้าถึงคอนเทนต์ทั้งหมด'}
-            </div>
+      <div className="ed-card">
+        <header className="ed-header">
+          <div className="ed-mark">
+            <img src={logoImg} alt="บ้านกล่องเค้ก" />
           </div>
+          <h1 className="ed-title">บ้านกล่องเค้ก</h1>
+          <p className="ed-subtitle">
+            {isProfile
+              ? 'ยินดีต้อนรับกลับมา คุณเข้าสู่ระบบเรียบร้อยแล้ว'
+              : currentView === 'login'
+                ? 'ยินดีต้อนรับกลับมาสู่ระบบจัดการบ้านกล่องเค้ก จัดการรายการขนมหวานของคุณได้ที่นี่'
+                : 'สร้างบัญชีเพื่อเริ่มต้นจัดการตู้เค้กของคุณ'}
+          </p>
+        </header>
 
-          {!isProfile && (
-            <div className="auth-tabs">
-              <button
-                className={`auth-tab ${currentView === 'login' ? 'active' : ''}`}
-                onClick={switchToLogin}
-              >เข้าสู่ระบบ</button>
-              <button
-                className={`auth-tab ${currentView === 'register' ? 'active' : ''}`}
-                onClick={switchToRegister}
-              >สมัครสมาชิก</button>
-            </div>
-          )}
-
-          <div className="auth-body">
-            {currentView === 'login' && (
-              <LoginForm
-                loginForm={loginForm}
-                setLoginForm={setLoginForm}
-                showPw={showPw}
-                setShowPw={setShowPw}
-                alerts={alerts}
-                loading={loading}
-                currentlyFocusedField={currentlyFocusedField}
-                setFocused={setFocused}
-                onLogin={handleLogin}
-                onSwitchToRegister={switchToRegister}
-                onGoogleLogin={handleGoogleSuccess}
-              />
-            )}
-            {currentView === 'register' && (
-              <RegisterForm
-                registerForm={registerForm}
-                setRegisterForm={setRegisterForm}
-                showPw={showPw}
-                setShowPw={setShowPw}
-                alerts={alerts}
-                loading={loading}
-                currentlyFocusedField={currentlyFocusedField}
-                setFocused={setFocused}
-                onRegister={handleRegister}
-                onSwitchToLogin={switchToLogin}
-                onGoogleLogin={handleGoogleSuccess}
-              />
-            )}
-            {currentView === 'profile' && (
-              <UserProfile
-                currentUser={currentUser}
-                onLogout={handleLogout}
-                onNavigate={() => navigate('/')}
-                onNavigateAdmin={() => navigate('/admin')}
-              />
-            )}
+        {!isProfile && (
+          <div className="ed-tabs">
+            <button className={`ed-tab ${currentView === 'login' ? 'active' : ''}`}    onClick={switchToLogin}>เข้าสู่ระบบ</button>
+            <button className={`ed-tab ${currentView === 'register' ? 'active' : ''}`} onClick={switchToRegister}>สมัครสมาชิก</button>
           </div>
-        </div>
+        )}
+
+        {currentView === 'login' && (
+          <LoginForm
+            loginForm={loginForm} setLoginForm={setLoginForm}
+            showPw={showPw} setShowPw={setShowPw}
+            alerts={alerts} loading={loading}
+            currentlyFocusedField={currentlyFocusedField} setFocused={setFocused}
+            onLogin={handleLogin} onSwitchToRegister={switchToRegister}
+            onGoogleSuccess={handleGoogleSuccess}
+          />
+        )}
+        {currentView === 'register' && (
+          <RegisterForm
+            registerForm={registerForm} setRegisterForm={setRegisterForm}
+            showPw={showPw} setShowPw={setShowPw}
+            alerts={alerts} loading={loading}
+            currentlyFocusedField={currentlyFocusedField} setFocused={setFocused}
+            onRegister={handleRegister} onSwitchToLogin={switchToLogin}
+            onGoogleSuccess={handleGoogleSuccess}
+          />
+        )}
+        {currentView === 'profile' && (
+          <UserProfile
+            currentUser={currentUser}
+            onLogout={handleLogout}
+            onNavigate={() => navigate('/')}
+            onNavigateAdmin={() => navigate('/admin')}
+          />
+        )}
+
+        <footer className="ed-footer">
+          <p>© 2024 Baan Klong Cake · Boutique Patisserie</p>
+        </footer>
       </div>
-    </GoogleOAuthProvider>
+    </div>
   );
-};
+
+  return GOOGLE_CLIENT_ID
+    ? <GoogleOAuthProvider clientId={GOOGLE_CLIENT_ID}>{Card}</GoogleOAuthProvider>
+    : Card;
+}
