@@ -10,6 +10,7 @@ import { createError } from '../utils/errors.js';
 import { handleOutOfStock } from './notificationService.js';
 import { applyProductAnalyticsOnSuccess } from './productAnalyticsService.js';
 import { invalidateMobileSessionForTransaction } from './mobileSessionService.js';
+import { sendPayoutNotificationEmail } from './emailService.js';
 
 export async function handlePaymentIntentSucceeded(paymentIntent) {
   const paymentIntentId = paymentIntent.id;
@@ -228,6 +229,81 @@ const updatedSlot = await prisma.slot.findUnique({
   return result;
 }
 
+export async function upsertPayoutFromWebhook(payoutObj, eventType) {
+  const stripePayoutId = payoutObj.id;
+  const amount = payoutObj.amount / 100;
+  const currency = payoutObj.currency;
+  const arrivalDate = new Date(payoutObj.arrival_date * 1000);
+  const status = payoutObj.status;
+  const method = payoutObj.method;
+  const createdAtStripe = new Date(payoutObj.created * 1000);
+  const failureMessage = payoutObj.failure_message;
+
+  try {
+    const existing = await prisma.stripePayout.findUnique({
+      where: { stripePayoutId }
+    });
+
+    const isNew = !existing;
+    const isStatusChanged = existing && existing.status !== status;
+
+    await prisma.stripePayout.upsert({
+      where: { stripePayoutId },
+      update: {
+        amount,
+        currency,
+        arrivalDate,
+        status,
+        method,
+        syncedAt: new Date()
+      },
+      create: {
+        stripePayoutId,
+        amount,
+        currency,
+        arrivalDate,
+        status,
+        method,
+        createdAtStripe
+      }
+    });
+
+    logWebhookEvent('info', 'webhook.payout_upserted', 'Payout upserted from webhook', {
+      stripe_payout_id: stripePayoutId,
+      status,
+      event_type: eventType
+    });
+
+    // Send email notifications
+    if (eventType === 'payout.paid' || eventType === 'payout.failed') {
+      if (isNew || isStatusChanged) {
+        await sendPayoutNotificationEmail(eventType, {
+          payoutId: stripePayoutId,
+          amount,
+          currency,
+          arrivalDate,
+          status,
+          method,
+          failureMessage
+        });
+      } else {
+        logWebhookEvent('info', 'webhook.payout_email_skipped', 'Skipped email because status has not changed', {
+          stripe_payout_id: stripePayoutId,
+          status
+        });
+      }
+    }
+
+    return { handled: true, type: eventType, stripe_payout_id: stripePayoutId };
+  } catch (err) {
+    logWebhookEvent('error', 'webhook.payout_upsert_failed', 'Failed to upsert payout', {
+      stripe_payout_id: stripePayoutId,
+      error: err.message
+    });
+    throw err;
+  }
+}
+
 export async function processStripeEvent(event) {
   const obj = event.data?.object;
   if (obj?.metadata?.owner && obj.metadata.owner !== 'bankloncake') {
@@ -279,6 +355,14 @@ export async function processStripeEvent(event) {
         transaction_id: transactionIdRaw ?? null,
       });
       return { handled: true, type: event.type };
+    }
+
+    case 'payout.created':
+    case 'payout.updated':
+    case 'payout.paid':
+    case 'payout.failed':
+    case 'payout.canceled': {
+      return upsertPayoutFromWebhook(obj, event.type);
     }
 
     default:

@@ -33,55 +33,61 @@ function getGoogleDriveAuth() {
   return google.drive({ version: 'v3', auth });
 }
 
-export async function syncStripePayouts() {
-  logger.info('stripePayoutWorker.syncStripePayouts.start', 'Starting Stripe Payouts sync');
+export async function reconcileStripePayouts() {
+  logger.info('stripePayoutWorker.reconcileStripePayouts.start', 'Starting Stripe Payouts reconciliation');
   try {
     const stripe = getStripe();
     
-    // Find last synced timestamp
-    const lastSync = await prisma.stripePayout.findFirst({
-      orderBy: { createdAtStripe: 'desc' },
-    });
-    
-    let createdQuery = undefined;
-    if (lastSync) {
-      const threeDaysAgo = new Date(lastSync.createdAtStripe.getTime() - (3 * 24 * 60 * 60 * 1000));
-      createdQuery = { gte: Math.floor(threeDaysAgo.getTime() / 1000) };
-    }
+    // Fetch payouts from the last 30 days
+    const thirtyDaysAgo = new Date();
+    thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
+    const createdQuery = { gte: Math.floor(thirtyDaysAgo.getTime() / 1000) };
 
     let hasMore = true;
     let startingAfter = undefined;
+    let totalChecked = 0;
     let totalUpserted = 0;
 
     while (hasMore) {
       const payouts = await stripe.payouts.list({
         limit: 100,
         starting_after: startingAfter,
-        ...(createdQuery && { created: createdQuery })
+        created: createdQuery
       });
 
       for (const payout of payouts.data) {
-        await prisma.stripePayout.upsert({
-          where: { stripePayoutId: payout.id },
-          update: {
-            amount: payout.amount / 100,
-            currency: payout.currency,
-            arrivalDate: new Date(payout.arrival_date * 1000),
-            status: payout.status,
-            method: payout.method,
-            syncedAt: new Date()
-          },
-          create: {
-            stripePayoutId: payout.id,
-            amount: payout.amount / 100,
-            currency: payout.currency,
-            arrivalDate: new Date(payout.arrival_date * 1000),
-            status: payout.status,
-            method: payout.method,
-            createdAtStripe: new Date(payout.created * 1000)
-          }
+        totalChecked++;
+        const dbPayout = await prisma.stripePayout.findUnique({
+          where: { stripePayoutId: payout.id }
         });
-        totalUpserted++;
+
+        const isMissing = !dbPayout;
+        const statusMismatch = dbPayout && dbPayout.status !== payout.status;
+
+        if (isMissing || statusMismatch) {
+          await prisma.stripePayout.upsert({
+            where: { stripePayoutId: payout.id },
+            update: {
+              amount: payout.amount / 100,
+              currency: payout.currency,
+              arrivalDate: new Date(payout.arrival_date * 1000),
+              status: payout.status,
+              method: payout.method,
+              syncedAt: new Date()
+            },
+            create: {
+              stripePayoutId: payout.id,
+              amount: payout.amount / 100,
+              currency: payout.currency,
+              arrivalDate: new Date(payout.arrival_date * 1000),
+              status: payout.status,
+              method: payout.method,
+              createdAtStripe: new Date(payout.created * 1000)
+            }
+          });
+          totalUpserted++;
+          logger.info('stripePayoutWorker.reconcileStripePayouts.upserted', `Reconciled payout ${payout.id}`, { isMissing, statusMismatch });
+        }
       }
 
       hasMore = payouts.has_more;
@@ -90,10 +96,10 @@ export async function syncStripePayouts() {
       }
     }
 
-    logger.info('stripePayoutWorker.syncStripePayouts.success', `Successfully synced ${totalUpserted} payouts`);
+    logger.info('stripePayoutWorker.reconcileStripePayouts.success', `Successfully reconciled. Checked: ${totalChecked}, Upserted: ${totalUpserted}`);
     return true;
   } catch (error) {
-    logger.error('stripePayoutWorker.syncStripePayouts.failed', error.message, { stack: error.stack });
+    logger.error('stripePayoutWorker.reconcileStripePayouts.failed', error.message, { stack: error.stack });
     return false;
   }
 }
