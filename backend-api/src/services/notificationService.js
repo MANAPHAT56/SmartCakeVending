@@ -199,10 +199,10 @@ export async function upsertSlotNotification({ machineId, type, slotNumber, prod
 
   const machine = await prisma.machine.findUnique({
     where: { id: parsedMachineId },
-    select: { status: true },
+    select: { status: true, isDeleted: true },
   });
 
-  if (!machine || machine.status === 'INACTIVE' || machine.status === 'MAINTENANCE') {
+  if (!machine || machine.isDeleted || machine.status === 'INACTIVE' || machine.status === 'MAINTENANCE') {
     return null;
   }
 
@@ -270,10 +270,10 @@ export async function handleMachineError({ machineId, errorMessage }) {
 
   const machine = await prisma.machine.findUnique({
     where: { id: parsedMachineId },
-    select: { status: true, name: true },
+    select: { status: true, name: true, isDeleted: true },
   });
 
-  if (!machine || machine.status === 'INACTIVE' || machine.status === 'MAINTENANCE') {
+  if (!machine || machine.isDeleted || machine.status === 'INACTIVE' || machine.status === 'MAINTENANCE') {
     return null;
   }
 
