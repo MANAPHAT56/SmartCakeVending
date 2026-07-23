@@ -197,6 +197,15 @@ export async function upsertSlotNotification({ machineId, type, slotNumber, prod
   const parsedSlotNumber = toSlotNumber(slotNumber);
   if (!parsedSlotNumber) return null;
 
+  const machine = await prisma.machine.findUnique({
+    where: { id: parsedMachineId },
+    select: { status: true },
+  });
+
+  if (!machine || machine.status === 'INACTIVE' || machine.status === 'MAINTENANCE') {
+    return null;
+  }
+
   try {
     const result = await prisma.$transaction(async (tx) => {
       const existing = await findActiveNotification(parsedMachineId, type, tx);
@@ -258,7 +267,17 @@ export async function handleOutOfStock({ machineId, slotNumber, productId, produ
 
 export async function handleMachineError({ machineId, errorMessage }) {
   const parsedMachineId = Number(machineId);
-  const machineName = await getMachineName(parsedMachineId);
+
+  const machine = await prisma.machine.findUnique({
+    where: { id: parsedMachineId },
+    select: { status: true, name: true },
+  });
+
+  if (!machine || machine.status === 'INACTIVE' || machine.status === 'MAINTENANCE') {
+    return null;
+  }
+
+  const machineName = machine.name;
   const existing = await findActiveNotification(parsedMachineId, 'ERROR');
 
   if (existing) {
