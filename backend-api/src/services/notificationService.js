@@ -16,6 +16,7 @@ function toSlotNumber(slotNumber) {
 
 function buildTitle(type, machineName) {
   if (type === 'OUT_OF_STOCK') return `สินค้าหมด - ${machineName}`;
+  if (type === 'OFFLINE') return `ตู้ขาดการติดต่อ - ${machineName}`;
   return `เครื่องขัดข้อง - ${machineName}`;
 }
 
@@ -420,6 +421,30 @@ export async function resolveMachineError(machineId) {
     notificationId: updated.id,
     machineId: parsedMachineId,
     notifType: 'ERROR',
+  });
+  return updated;
+}
+
+export async function resolveOfflineNotification(machineId) {
+  const parsedMachineId = Number(machineId);
+  const notification = await findActiveNotification(parsedMachineId, 'OFFLINE');
+  if (!notification) return null;
+
+  const updated = await prisma.notification.update({
+    where: { id: notification.id },
+    data: {
+      resolvedAt: new Date(),
+      activeDedupKey: null,
+    },
+    include: notificationInclude(),
+  });
+
+  await broadcastNotification(updated, { eventKind: 'notification.resolved', shouldAlert: false });
+  await broadcastAdminEvent({
+    type: 'notification.resolved',
+    notificationId: updated.id,
+    machineId: parsedMachineId,
+    notifType: 'OFFLINE',
   });
   return updated;
 }

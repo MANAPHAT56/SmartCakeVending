@@ -747,6 +747,12 @@ export default function NotificationsPage() {
         n.type === 'ERROR' &&
         !n.resolvedAt,
     ).length,
+
+    offline: notifications.filter(
+      (n) =>
+        n.type === 'OFFLINE' &&
+        !n.resolvedAt,
+    ).length,
   };
 
   // ─────────────────────────────────────────────────────────
@@ -905,6 +911,13 @@ export default function NotificationsPage() {
             icon="ti-alert-triangle"
             valueColor="var(--color-text-info)"
           />
+
+          <MetricCard
+            label="ตู้ขาดการติดต่อ"
+            value={metrics.offline}
+            icon="ti-wifi-off"
+            valueColor="#C92A2A"
+          />
         </div>
 
         {/* Filters */}
@@ -969,6 +982,10 @@ export default function NotificationsPage() {
 
             <option value="ERROR">
               ข้อผิดพลาด
+            </option>
+
+            <option value="OFFLINE">
+              ตู้ขาดการติดต่อ
             </option>
           </select>
 

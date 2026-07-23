@@ -11,6 +11,7 @@ import {
   handleOutOfStock,
   resolveMachineError,
   handleMachineOffline,
+  resolveOfflineNotification,
 } from '../services/notificationService.js';
 import {
   updateMachineConnectionStatus,
@@ -346,6 +347,7 @@ function attachClientListeners(mqttClient) {
 
       } else if (operationalState === 'IDLE') {
         await resolveMachineError(Number(machineId));
+        await resolveOfflineNotification(Number(machineId));
       }
     } catch (err) {
       logMqttError(
