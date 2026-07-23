@@ -529,6 +529,8 @@ export default function TransactionsPage() {
   const [showReportModal, setShowReportModal] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
+  const [infoModal, setInfoModal] = useState({ isOpen: false, title: '', message: '' });
+
   async function handleDownloadExcel() {
     try {
       setIsDownloadingExcel(true);
@@ -543,11 +545,25 @@ export default function TransactionsPage() {
         a.click();
         a.remove();
         window.URL.revokeObjectURL(url);
+      } else if (res.status === 404) {
+        setInfoModal({
+          isOpen: true,
+          title: 'ยังไม่มีข้อมูลรายงาน',
+          message: 'ระบบยังไม่พบไฟล์รายงาน Stripe Payouts กรุณารอระบบสร้างรายงานอัตโนมัติ (จะสร้างทุกวันตอนเที่ยงคืน) หรืออาจจะยังไม่มีข้อมูลการโอนเงินครับ'
+        });
       } else {
-        alert('ยังไม่มีรายงาน หรือเกิดข้อผิดพลาดในการดาวน์โหลด');
+        setInfoModal({
+          isOpen: true,
+          title: 'เกิดข้อผิดพลาด',
+          message: 'ไม่สามารถดาวน์โหลดไฟล์รายงานได้ กรุณาลองใหม่อีกครั้ง'
+        });
       }
     } catch (err) {
-      alert('เกิดข้อผิดพลาดในการดาวน์โหลด กรุณาลองใหม่');
+      setInfoModal({
+        isOpen: true,
+        title: 'เกิดข้อผิดพลาด',
+        message: 'เกิดข้อผิดพลาดในการเชื่อมต่อกับเซิร์ฟเวอร์ กรุณาลองใหม่อีกครั้ง'
+      });
     } finally {
       setIsDownloadingExcel(false);
       setMobileMenuOpen(false);
@@ -558,12 +574,30 @@ export default function TransactionsPage() {
     try {
       setIsViewingReport(true);
       const res = await fetchStripePayoutsReport();
-      if (res && res.data) {
+      if (res && res.data && res.data.length > 0) {
         setReportData(res.data);
         setShowReportModal(true);
+      } else {
+        setInfoModal({
+          isOpen: true,
+          title: 'ยังไม่มีข้อมูล',
+          message: 'ยังไม่มีข้อมูล Stripe Payouts ให้แสดงผลในขณะนี้ครับ'
+        });
       }
     } catch (err) {
-      alert('เกิดข้อผิดพลาดในการดึงข้อมูลรายงาน');
+      if (err.response?.status === 404) {
+        setInfoModal({
+          isOpen: true,
+          title: 'ยังไม่มีข้อมูล',
+          message: 'ยังไม่มีข้อมูล Stripe Payouts ในระบบ กรุณารอให้มีการชำระเงินและโอนเงินเข้าบัญชี'
+        });
+      } else {
+        setInfoModal({
+          isOpen: true,
+          title: 'เกิดข้อผิดพลาด',
+          message: 'ไม่สามารถดึงข้อมูลรายงานได้ กรุณาลองใหม่อีกครั้ง'
+        });
+      }
     } finally {
       setIsViewingReport(false);
       setMobileMenuOpen(false);
@@ -931,7 +965,43 @@ export default function TransactionsPage() {
         {showReportModal && (
           <ReportModal data={reportData} onClose={() => setShowReportModal(false)} />
         )}
+
+        {infoModal.isOpen && (
+          <InfoModal 
+            title={infoModal.title} 
+            message={infoModal.message} 
+            onClose={() => setInfoModal({ ...infoModal, isOpen: false })} 
+          />
+        )}
       </main>
+    </div>
+  );
+}
+
+// ── Info Modal ───────────────────────────────────────────────────────────────
+
+function InfoModal({ title, message, onClose }) {
+  return (
+    <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-cb-ink/40 backdrop-blur-sm sm:p-6 animate-in fade-in duration-200">
+      <div className="bg-white rounded-2xl shadow-xl w-full max-w-sm overflow-hidden animate-in zoom-in-95 duration-200">
+        <div className="p-6">
+          <div className="flex items-center justify-center w-12 h-12 mx-auto bg-amber-100 rounded-full mb-4">
+            <svg className="w-6 h-6 text-amber-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+            </svg>
+          </div>
+          <h3 className="text-lg font-bold text-center text-cb-ink mb-2">{title}</h3>
+          <p className="text-sm text-center text-cb-ink-soft leading-relaxed">{message}</p>
+        </div>
+        <div className="px-6 py-4 bg-cb-bg-soft border-t border-cb-secondary/30 flex justify-center">
+          <button
+            onClick={onClose}
+            className="w-full sm:w-auto px-6 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold rounded-lg shadow-sm transition-colors focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2"
+          >
+            เข้าใจแล้ว
+          </button>
+        </div>
+      </div>
     </div>
   );
 }

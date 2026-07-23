@@ -109,11 +109,13 @@ export async function exportPayoutsToExcel() {
   let tempFilePath = '';
   
   try {
-    const payouts = await prisma.stripePayout.findMany({
-      orderBy: { arrivalDate: 'desc' }
-    });
+    tempFilePath = path.join(os.tmpdir(), `${Date.now()}_${FILE_NAME}`);
 
-    const workbook = new ExcelJS.Workbook();
+    const workbook = new ExcelJS.stream.xlsx.WorkbookWriter({
+      filename: tempFilePath,
+      useStyles: true,
+      useSharedStrings: true
+    });
     const worksheet = workbook.addWorksheet('Stripe Payouts');
 
     worksheet.columns = [
@@ -124,37 +126,57 @@ export async function exportPayoutsToExcel() {
       { header: 'Status', key: 'status', width: 15 },
       { header: 'Method', key: 'method', width: 15 }
     ];
+    worksheet.getRow(1).font = { bold: true };
 
     let totalPaid = 0;
+    let skip = 0;
+    const batchSize = 1000;
+    let hasMore = true;
 
-    payouts.forEach(p => {
-      worksheet.addRow({
-        id: { 
-          text: p.stripePayoutId, 
-          hyperlink: `https://dashboard.stripe.com/payouts/${p.stripePayoutId}` 
-        },
-        date: p.arrivalDate.toISOString().split('T')[0],
-        amount: Number(p.amount),
-        currency: p.currency.toUpperCase(),
-        status: p.status,
-        method: p.method
+    while (hasMore) {
+      const payouts = await prisma.stripePayout.findMany({
+        orderBy: { arrivalDate: 'desc' },
+        skip,
+        take: batchSize
       });
 
-      if (p.status === 'paid') {
-        totalPaid += Number(p.amount);
+      if (payouts.length === 0) {
+        hasMore = false;
+        break;
       }
-    });
 
-    worksheet.addRow([]);
+      for (const p of payouts) {
+        const row = worksheet.addRow({
+          id: { 
+            text: p.stripePayoutId, 
+            hyperlink: `https://dashboard.stripe.com/payouts/${p.stripePayoutId}` 
+          },
+          date: p.arrivalDate.toISOString().split('T')[0],
+          amount: Number(p.amount),
+          currency: p.currency.toUpperCase(),
+          status: p.status,
+          method: p.method
+        });
+        row.commit();
+
+        if (p.status === 'paid') {
+          totalPaid += Number(p.amount);
+        }
+      }
+
+      skip += batchSize;
+    }
+
+    worksheet.addRow([]).commit();
     const summaryRow = worksheet.addRow({
       id: 'TOTAL (Paid)',
       amount: totalPaid
     });
     summaryRow.font = { bold: true };
-    worksheet.getRow(1).font = { bold: true };
-
-    tempFilePath = path.join(os.tmpdir(), `${Date.now()}_${FILE_NAME}`);
-    await workbook.xlsx.writeFile(tempFilePath);
+    summaryRow.commit();
+    
+    worksheet.commit();
+    await workbook.commit();
 
     const drive = getGoogleDriveAuth();
     
