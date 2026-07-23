@@ -44,6 +44,16 @@ const TYPE_META = {
     badgeColor: '#185FA5',
     borderColor: '#378ADD',
   },
+
+  OFFLINE: {
+    icon: 'ti-wifi-off',
+    label: 'ขาดการติดต่อ',
+    iconBg: '#FCE8E8',
+    iconColor: '#C92A2A',
+    badgeBg: '#FCE8E8',
+    badgeColor: '#C92A2A',
+    borderColor: '#E03131',
+  },
 };
 
 function notifyRead(count = 1) {
@@ -394,7 +404,7 @@ function NotifCard({ notif, onRead, onResolve }) {
                 </button>
               )}
 
-              {notif.type === 'OUT_OF_STOCK' && notif.isRead && (
+              {notif.isRead && (
                 <button
                   onClick={() => onResolve(notif.id)}
                   style={{

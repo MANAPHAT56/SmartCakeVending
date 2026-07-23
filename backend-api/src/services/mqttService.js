@@ -1,4 +1,5 @@
 import mqtt from 'mqtt';
+import { prisma } from '../lib/prisma.js';
 
 import {
   logApplication,
@@ -9,6 +10,7 @@ import {
   handleMachineError,
   handleOutOfStock,
   resolveMachineError,
+  handleMachineOffline,
 } from '../services/notificationService.js';
 import {
   updateMachineConnectionStatus,
@@ -66,16 +68,34 @@ function buildConnectOptions() {
 }
 
 async function setConnectionStatus(machineId, connectionStatus) {
-  const cached = machineConnectionCache.get(machineId);
+  const cached = machineConnectionCache.get(String(machineId));
 
   if (cached === connectionStatus) {
     return;
   }
 
-  machineConnectionCache.set(machineId, connectionStatus);
+  machineConnectionCache.set(String(machineId), connectionStatus);
 
   try {
     await updateMachineConnectionStatus(machineId, connectionStatus);
+
+    if (connectionStatus === 'OFFLINE' && cached !== undefined && cached !== 'OFFLINE') {
+      const machine = await prisma.machine.findUnique({
+        where: { id: Number(machineId) },
+        select: { status: true, lastSeenAt: true },
+      });
+      
+      if (
+        machine && 
+        machine.lastSeenAt !== null && 
+        machine.status !== 'INACTIVE' && 
+        machine.status !== 'MAINTENANCE'
+      ) {
+        await handleMachineOffline({ machineId }).catch(err => {
+          logMqttError('mqtt.offline_notification_failed', 'Failed to trigger offline notification', { machineId, message: err.message });
+        });
+      }
+    }
 
     await broadcastMachineStatus(machineId, {
       machineId,

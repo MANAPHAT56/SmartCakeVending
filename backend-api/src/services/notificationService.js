@@ -288,6 +288,37 @@ export async function handleMachineError({ machineId, errorMessage }) {
   return created;
 }
 
+export async function handleMachineOffline({ machineId }) {
+  const parsedMachineId = Number(machineId);
+  const machineName = await getMachineName(parsedMachineId);
+  const existing = await findActiveNotification(parsedMachineId, 'OFFLINE');
+
+  if (existing) {
+    const updated = await prisma.notification.update({
+      where: { id: existing.id },
+      data: {
+        updatedAt: new Date(),
+      },
+      include: notificationInclude(),
+    });
+    return updated;
+  }
+
+  const created = await prisma.notification.create({
+    data: {
+      type: 'OFFLINE',
+      machineId: parsedMachineId,
+      activeDedupKey: activeDedupKey(parsedMachineId, 'OFFLINE'),
+      title: `ตู้ขาดการติดต่อ - ${machineName}`,
+      message: `ตู้ ${machineName} ขาดการติดต่อ (Offline) เนื่องจากไม่มีการส่งข้อมูลเครือข่ายเกินเวลาที่กำหนด`,
+    },
+    include: notificationInclude(),
+  });
+
+  await broadcastNotification(created, { eventKind: 'notification.created', shouldAlert: true });
+  return created;
+}
+
 export async function resolveSlotNotificationItem(machineId, type, slotNumber) {
   const parsedMachineId = Number(machineId);
   const parsedSlotNumber = toSlotNumber(slotNumber);

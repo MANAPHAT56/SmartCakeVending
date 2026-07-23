@@ -1,0 +1,1 @@
+ALTER TABLE `notifications` MODIFY `type` ENUM('OUT_OF_STOCK', 'DOOR_OPEN', 'ERROR', 'OFFLINE') NOT NULL;

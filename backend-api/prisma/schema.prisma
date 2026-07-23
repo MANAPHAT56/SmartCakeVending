@@ -67,6 +67,7 @@ enum NotificationType {
   OUT_OF_STOCK
   DOOR_OPEN
   ERROR
+  OFFLINE
 }
 
 enum NotificationItemStatus {
