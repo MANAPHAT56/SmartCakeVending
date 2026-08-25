@@ -7,6 +7,10 @@ import { reconcileStripePayouts } from '../workers/stripePayoutWorker.js';
 
 const router = express.Router();
 
+function formatReportTimestamp(date = new Date()) {
+  return date.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}Z$/, 'Z');
+}
+
 router.get('/stripe-payouts/download', requireAdmin, async (req, res, next) => {
   try {
     await reconcileStripePayouts();
@@ -58,7 +62,10 @@ router.get('/stripe-payouts/download', requireAdmin, async (req, res, next) => {
     const buffer = await workbook.xlsx.writeBuffer();
 
     res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
-    res.setHeader('Content-Disposition', 'attachment; filename="stripe_payouts_report.xlsx"');
+    res.setHeader(
+      'Content-Disposition',
+      `attachment; filename="stripe_payouts_report_${formatReportTimestamp()}.xlsx"`,
+    );
     res.send(Buffer.from(buffer));
   } catch (error) {
     next(createError(error.message, 500, 'REPORT_DOWNLOAD_ERROR'));
