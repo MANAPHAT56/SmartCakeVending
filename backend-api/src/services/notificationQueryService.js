@@ -4,19 +4,40 @@ import { prisma } from '../lib/prisma.js';
 
 export async function listNotifications({ type, unreadOnly, includeResolved, searchQuery, page = 1, limit = 20 }) {
   const where = {};
+  const and = [];
 
   if (type && type !== 'ALL')       where.type   = type;
-  if (unreadOnly === 'true')        where.isRead = false;
+  if (unreadOnly === 'true') {
+    if (type === 'OUT_OF_STOCK') {
+      where.items = {
+        some: {
+          status: 'ACTIVE',
+          acknowledgedAt: null,
+        },
+      };
+    } else if (type && type !== 'ALL') {
+      where.isRead = false;
+    } else {
+      where.OR = [
+        { type: 'OUT_OF_STOCK', items: { some: { status: 'ACTIVE', acknowledgedAt: null } } },
+        { type: { not: 'OUT_OF_STOCK' }, isRead: false },
+      ];
+    }
+  }
   if (includeResolved !== 'true')   where.resolvedAt = null;
 
   // ค้นหาข้อความจาก title, message หรือชื่อตู้ (ถ้ามี)
   if (searchQuery) {
-    where.OR = [
-      { title: { contains: searchQuery } },
-      { message: { contains: searchQuery } },
-      { machine: { is: { name: { contains: searchQuery } } } }
-    ];
+    and.push({
+      OR: [
+        { title: { contains: searchQuery } },
+        { message: { contains: searchQuery } },
+        { machine: { is: { name: { contains: searchQuery } } } }
+      ],
+    });
   }
+
+  if (and.length > 0) where.AND = and;
 
   const skip = (Number(page) - 1) * Number(limit);
   const take = Number(limit);
@@ -31,7 +52,12 @@ export async function listNotifications({ type, unreadOnly, includeResolved, sea
       orderBy: { createdAt: 'desc' },
       include: {
         machine: { select: { id: true, name: true, location: true } },
-        items:   { orderBy: [{ status: 'asc' }, { slotNumber: 'asc' }, { createdAt: 'asc' }] },
+        items: {
+          orderBy: [{ status: 'asc' }, { slotNumber: 'asc' }, { createdAt: 'asc' }],
+          include: {
+            acknowledgedBy: { select: { id: true, email: true } },
+          },
+        },
         _count:  { select: { items: true } },
       },
     })
@@ -55,7 +81,12 @@ export async function getNotificationById(id) {
     where: { id: Number(id) },
     include: {
       machine: { select: { id: true, name: true, location: true } },
-      items: { orderBy: [{ status: 'asc' }, { slotNumber: 'asc' }, { createdAt: 'asc' }] },
+      items: {
+        orderBy: [{ status: 'asc' }, { slotNumber: 'asc' }, { createdAt: 'asc' }],
+        include: {
+          acknowledgedBy: { select: { id: true, email: true } },
+        },
+      },
       activities: { orderBy: { createdAt: 'asc' } },
     },
   });
@@ -70,6 +101,10 @@ export async function markNotificationRead(id) {
 
   if (!exists) return null;
 
+  if (exists.type === 'OUT_OF_STOCK') {
+    return exists;
+  }
+
   return prisma.notification.update({
     where: { id: Number(id) },
     data:  { isRead: true },
@@ -79,7 +114,9 @@ export async function markNotificationRead(id) {
 // ─── Mark all read ─────────────────────────────────────────
 
 export async function markAllNotificationsRead({ type }) {
-  const where = { isRead: false, resolvedAt: null };
+  if (type === 'OUT_OF_STOCK') return { count: 0 };
+
+  const where = { isRead: false, resolvedAt: null, type: { not: 'OUT_OF_STOCK' } };
   if (type && type !== 'ALL') where.type = type;
 
   return prisma.notification.updateMany({

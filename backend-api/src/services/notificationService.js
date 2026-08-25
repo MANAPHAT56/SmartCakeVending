@@ -39,7 +39,12 @@ async function getMachineName(machineId, tx = prisma) {
 function notificationInclude() {
   return {
     machine: { select: { id: true, name: true, location: true } },
-    items: { orderBy: [{ status: 'asc' }, { slotNumber: 'asc' }, { createdAt: 'asc' }] },
+    items: {
+      orderBy: [{ status: 'asc' }, { slotNumber: 'asc' }, { createdAt: 'asc' }],
+      include: {
+        acknowledgedBy: { select: { id: true, email: true } },
+      },
+    },
     activities: { orderBy: { createdAt: 'asc' } },
   };
 }
@@ -77,6 +82,18 @@ async function broadcastNotification(notification, { eventKind, slotNumber = nul
       ...summary,
     },
   });
+}
+
+async function broadcastStockUpdates(machineId, slots = []) {
+  for (const slot of slots) {
+    await broadcastAdminEvent({
+      type: 'stock_update',
+      machineId,
+      slotNumber: slot.slotNumber,
+      slotId: slot.id,
+      stock: slot.stockQuantity,
+    });
+  }
 }
 
 async function findActiveNotification(machineId, type, tx = prisma) {
@@ -151,6 +168,7 @@ async function addOrReactivateSlotItem(tx, notification, { type, slotNumber, pro
       where: { id: resolvedItem.id },
       data: {
         status: 'ACTIVE',
+        acknowledgedAt: null,
         resolvedAt: null,
         productId: productId ?? resolvedItem.productId,
         productName: productName ?? resolvedItem.productName,
@@ -184,6 +202,22 @@ async function refreshNotificationMessage(tx, notificationId, type, machineId, s
     data: {
       message: buildMessage(type, machineName, activeCount, slotNumber),
     },
+    include: notificationInclude(),
+  });
+}
+
+async function refreshSlotNotificationReadState(tx, notificationId) {
+  const pendingAckCount = await tx.notificationItem.count({
+    where: {
+      notificationId,
+      status: 'ACTIVE',
+      acknowledgedAt: null,
+    },
+  });
+
+  return tx.notification.update({
+    where: { id: notificationId },
+    data: { isRead: pendingAckCount === 0 },
     include: notificationInclude(),
   });
 }
@@ -230,8 +264,15 @@ export async function upsertSlotNotification({ machineId, type, slotNumber, prod
         detail,
       });
       const updated = await refreshNotificationMessage(tx, existing.id, type, parsedMachineId, parsedSlotNumber);
+      const notification = changedActiveSet
+        ? await tx.notification.update({
+            where: { id: updated.id },
+            data: { isRead: false },
+            include: notificationInclude(),
+          })
+        : updated;
       return {
-        notification: updated,
+        notification,
         eventKind: changedActiveSet ? 'item.triggered' : 'item.activity',
         shouldAlert: changedActiveSet,
       };
@@ -389,10 +430,12 @@ export async function resolveSlotNotificationItem(machineId, type, slotNumber) {
         data: {
           resolvedAt: new Date(),
           activeDedupKey: null,
+          isRead: true,
         },
       });
     } else {
       await refreshNotificationMessage(tx, notification.id, type, parsedMachineId, parsedSlotNumber);
+      await refreshSlotNotificationReadState(tx, notification.id);
     }
 
     return {
@@ -419,6 +462,210 @@ export async function resolveSlotNotificationItem(machineId, type, slotNumber) {
   }
 
   return result.notification;
+}
+
+async function acknowledgeOutOfStockItems(notificationId, { itemIds = null, userId = null } = {}) {
+  const parsedNotificationId = Number(notificationId);
+  if (!Number.isInteger(parsedNotificationId)) return null;
+
+  const result = await prisma.$transaction(async (tx) => {
+    const notification = await tx.notification.findUnique({
+      where: { id: parsedNotificationId },
+      include: notificationInclude(),
+    });
+
+    if (!notification || notification.type !== 'OUT_OF_STOCK' || notification.resolvedAt) {
+      return null;
+    }
+
+    const allowedIds = itemIds ? new Set(itemIds.map(Number)) : null;
+    const targets = notification.items.filter((item) =>
+      item.status === 'ACTIVE' &&
+      !item.acknowledgedAt &&
+      (!allowedIds || allowedIds.has(item.id)),
+    );
+
+    if (allowedIds && targets.length === 0) return null;
+
+    const now = new Date();
+    for (const item of targets) {
+      await tx.notificationItem.update({
+        where: { id: item.id },
+        data: {
+          acknowledgedAt: now,
+          acknowledgedById: userId ? Number(userId) : null,
+        },
+      });
+
+      await tx.notificationActivity.create({
+        data: {
+          notificationId: parsedNotificationId,
+          action: 'ACKNOWLEDGED',
+          slotNumber: item.slotNumber,
+          detail: `Admin acknowledged OUT_OF_STOCK item ${item.id}`,
+        },
+      });
+    }
+
+    return refreshSlotNotificationReadState(tx, parsedNotificationId);
+  });
+
+  if (!result) return null;
+
+  await broadcastNotification(result, {
+    eventKind: 'item.acknowledged',
+    shouldAlert: false,
+  });
+
+  return result;
+}
+
+export async function acknowledgeOutOfStockItemById(notificationId, itemId, userId = null) {
+  const parsedItemId = Number(itemId);
+  if (!Number.isInteger(parsedItemId)) return null;
+  return acknowledgeOutOfStockItems(notificationId, { itemIds: [parsedItemId], userId });
+}
+
+export async function acknowledgeAllOutOfStockItems(notificationId, userId = null) {
+  return acknowledgeOutOfStockItems(notificationId, { userId });
+}
+
+async function completeOutOfStockItems(notificationId, { itemIds = null, userId = null, confirmRestock = false } = {}) {
+  const parsedNotificationId = Number(notificationId);
+  if (!Number.isInteger(parsedNotificationId)) return null;
+  if (!confirmRestock) {
+    const err = new Error('Confirm restock is required');
+    err.statusCode = 400;
+    throw err;
+  }
+
+  const result = await prisma.$transaction(async (tx) => {
+    const notification = await tx.notification.findUnique({
+      where: { id: parsedNotificationId },
+      include: notificationInclude(),
+    });
+
+    if (!notification || notification.type !== 'OUT_OF_STOCK' || notification.resolvedAt) {
+      return null;
+    }
+
+    const allowedIds = itemIds ? new Set(itemIds.map(Number)) : null;
+    const targets = notification.items.filter((item) =>
+      item.status === 'ACTIVE' &&
+      (!allowedIds || allowedIds.has(item.id)),
+    );
+
+    if (allowedIds && targets.length === 0) return null;
+
+    const now = new Date();
+    const touchedSlots = [];
+
+    for (const item of targets) {
+      if (item.slotNumber) {
+        await tx.slot.updateMany({
+          where: {
+            machineId: notification.machineId,
+            slotNumber: item.slotNumber,
+            stockQuantity: { lt: 1 },
+          },
+          data: { stockQuantity: 1 },
+        });
+
+        const slot = await tx.slot.findUnique({
+          where: {
+            machineId_slotNumber: {
+              machineId: notification.machineId,
+              slotNumber: item.slotNumber,
+            },
+          },
+          select: { id: true, slotNumber: true, stockQuantity: true },
+        });
+        if (slot) touchedSlots.push(slot);
+      }
+
+      await tx.notificationItem.update({
+        where: { id: item.id },
+        data: {
+          status: 'RESOLVED',
+          acknowledgedAt: item.acknowledgedAt ?? now,
+          acknowledgedById: item.acknowledgedById ?? (userId ? Number(userId) : null),
+          resolvedAt: now,
+        },
+      });
+
+      await tx.notificationActivity.create({
+        data: {
+          notificationId: parsedNotificationId,
+          action: 'RESOLVED',
+          slotNumber: item.slotNumber,
+          detail: `Admin confirmed restock and completed OUT_OF_STOCK item ${item.id}`,
+        },
+      });
+    }
+
+    const remainingActive = await tx.notificationItem.count({
+      where: {
+        notificationId: parsedNotificationId,
+        status: 'ACTIVE',
+      },
+    });
+
+    if (remainingActive === 0) {
+      await tx.notification.update({
+        where: { id: parsedNotificationId },
+        data: {
+          resolvedAt: now,
+          activeDedupKey: null,
+          isRead: true,
+        },
+      });
+    } else {
+      await refreshNotificationMessage(tx, parsedNotificationId, 'OUT_OF_STOCK', notification.machineId);
+      await refreshSlotNotificationReadState(tx, parsedNotificationId);
+    }
+
+    return {
+      notification: await fetchNotification(parsedNotificationId, tx),
+      fullyResolved: remainingActive === 0,
+      touchedSlots,
+    };
+  });
+
+  if (!result?.notification) return null;
+
+  await broadcastStockUpdates(result.notification.machineId, result.touchedSlots);
+  await broadcastNotification(result.notification, {
+    eventKind: result.fullyResolved ? 'notification.resolved' : 'item.completed',
+    shouldAlert: false,
+  });
+
+  if (result.fullyResolved) {
+    await broadcastAdminEvent({
+      type: 'notification.resolved',
+      notificationId: result.notification.id,
+      machineId: result.notification.machineId,
+      notifType: 'OUT_OF_STOCK',
+    });
+  }
+
+  return result.notification;
+}
+
+export async function completeOutOfStockItemById(notificationId, itemId, { userId = null, confirmRestock = false } = {}) {
+  const parsedItemId = Number(itemId);
+  if (!Number.isInteger(parsedItemId)) return null;
+  return completeOutOfStockItems(notificationId, {
+    itemIds: [parsedItemId],
+    userId,
+    confirmRestock,
+  });
+}
+
+export async function completeAllOutOfStockItems(notificationId, { userId = null, confirmRestock = false } = {}) {
+  return completeOutOfStockItems(notificationId, {
+    userId,
+    confirmRestock,
+  });
 }
 
 export async function resolveMachineError(machineId) {

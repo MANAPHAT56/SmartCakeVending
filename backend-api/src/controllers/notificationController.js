@@ -1,5 +1,11 @@
 import * as notificationQueryService from '../services/notificationQueryService.js';
-import { forceResolveNotificationById } from '../services/notificationService.js';
+import {
+  acknowledgeAllOutOfStockItems,
+  acknowledgeOutOfStockItemById,
+  completeAllOutOfStockItems,
+  completeOutOfStockItemById,
+  forceResolveNotificationById,
+} from '../services/notificationService.js';
 import { logNotificationForceResolved } from '../utils/audit-log.js';
 
 // GET /api/admin/notifications
@@ -93,6 +99,76 @@ export async function markAllRead(req, res, next) {
     });
 
     res.json({ success: true, count: result.count });
+  } catch (err) {
+    next(err);
+  }
+}
+
+// PATCH /api/admin/notifications/:id/items/:itemId/read
+export async function markOutOfStockItemRead(req, res, next) {
+  try {
+    const updated = await acknowledgeOutOfStockItemById(
+      req.params.id,
+      req.params.itemId,
+      req.user.id,
+    );
+
+    if (!updated) {
+      return res.status(404).json({ success: false, message: 'Not found' });
+    }
+
+    res.json({ success: true, data: updated });
+  } catch (err) {
+    next(err);
+  }
+}
+
+// PATCH /api/admin/notifications/:id/items/read-all
+export async function markAllOutOfStockItemsRead(req, res, next) {
+  try {
+    const updated = await acknowledgeAllOutOfStockItems(req.params.id, req.user.id);
+
+    if (!updated) {
+      return res.status(404).json({ success: false, message: 'Not found' });
+    }
+
+    res.json({ success: true, data: updated });
+  } catch (err) {
+    next(err);
+  }
+}
+
+// PATCH /api/admin/notifications/:id/items/:itemId/complete
+export async function completeOutOfStockItem(req, res, next) {
+  try {
+    const updated = await completeOutOfStockItemById(req.params.id, req.params.itemId, {
+      userId: req.user.id,
+      confirmRestock: req.body?.confirmRestock === true,
+    });
+
+    if (!updated) {
+      return res.status(404).json({ success: false, message: 'Not found' });
+    }
+
+    res.json({ success: true, data: updated });
+  } catch (err) {
+    next(err);
+  }
+}
+
+// PATCH /api/admin/notifications/:id/items/complete-all
+export async function completeAllOutOfStockItemsController(req, res, next) {
+  try {
+    const updated = await completeAllOutOfStockItems(req.params.id, {
+      userId: req.user.id,
+      confirmRestock: req.body?.confirmRestock === true,
+    });
+
+    if (!updated) {
+      return res.status(404).json({ success: false, message: 'Not found' });
+    }
+
+    res.json({ success: true, data: updated });
   } catch (err) {
     next(err);
   }

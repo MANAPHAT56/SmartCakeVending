@@ -77,6 +77,7 @@ enum NotificationItemStatus {
 
 enum NotificationActivityAction {
   TRIGGERED
+  ACKNOWLEDGED
   RESOLVED
   FORCE_RESOLVED
 }
@@ -228,6 +229,7 @@ model User {
   createdAt                    DateTime                     @default(now()) @map("created_at")
   updatedAt                    DateTime                     @updatedAt @map("updated_at")
   adminLogs                    AdminLog[] // 👈 เพิ่มบรรทัดนี้เพื่อผูกกับตารางประวัติ
+  notificationAcknowledgements NotificationItem[]           @relation("NotificationItemAcknowledgedBy")
   registrationCodesCreated     MachineRegistrationCode[]    @relation("CodeCreator")
   registrationRequestsApproved MachineRegistrationRequest[] @relation("RequestApprover")
 
@@ -262,6 +264,8 @@ model NotificationItem {
   notificationId Int                    @map("notification_id")
   slotNumber     Int?                   @map("slot_number")
   status         NotificationItemStatus @default(ACTIVE)
+  acknowledgedAt DateTime?              @map("acknowledged_at")
+  acknowledgedById Int?                  @map("acknowledged_by_id")
   resolvedAt     DateTime?              @map("resolved_at")
 
   // 🟢 เพิ่ม productId เข้ามา และคง productName ไว้เป็น Snapshot
@@ -274,10 +278,13 @@ model NotificationItem {
 
   // Relations
   notification Notification @relation(fields: [notificationId], references: [id], onDelete: Cascade)
+  acknowledgedBy User?      @relation("NotificationItemAcknowledgedBy", fields: [acknowledgedById], references: [id], onDelete: SetNull)
   product      Product?     @relation(fields: [productId], references: [id], onDelete: SetNull) // 👈 ลบ Product ได้ แจ้งเตือนไม่หาย
 
   @@index([notificationId])
   @@index([notificationId, status])
+  @@index([notificationId, status, acknowledgedAt])
+  @@index([acknowledgedById])
   @@index([productId]) // 👈 ค้นหาประวัติการแจ้งเตือนจาก ID สินค้าได้เร็วขึ้น
   @@map("notification_items")
 }
