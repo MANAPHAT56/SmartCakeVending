@@ -6,7 +6,32 @@ import {
   completeOutOfStockItemById,
   forceResolveNotificationById,
 } from '../services/notificationService.js';
-import { logNotificationForceResolved } from '../utils/audit-log.js';
+import {
+  logNotificationForceResolved,
+  logNotificationItemAcknowledged,
+  logNotificationItemCompleted,
+  logNotificationItemsAcknowledged,
+  logNotificationItemsCompleted,
+} from '../utils/audit-log.js';
+
+function itemSnapshot(item) {
+  return {
+    id: item.id,
+    slotNumber: item.slotNumber,
+    productName: item.productName,
+  };
+}
+
+function findItem(notification, itemId) {
+  return notification.items?.find((item) => item.id === Number(itemId));
+}
+
+function requestMeta(req) {
+  return {
+    ipAddress: req.ip,
+    userAgent: req.headers['user-agent'],
+  };
+}
 
 // GET /api/admin/notifications
 export async function listNotifications(req, res, next) {
@@ -117,6 +142,19 @@ export async function markOutOfStockItemRead(req, res, next) {
       return res.status(404).json({ success: false, message: 'Not found' });
     }
 
+    const item = findItem(updated, req.params.itemId);
+    if (item) {
+      await logNotificationItemAcknowledged({
+        userId: req.user.id,
+        machineId: updated.machineId,
+        notificationId: updated.id,
+        itemId: item.id,
+        slotNumber: item.slotNumber,
+        productName: item.productName,
+        ...requestMeta(req),
+      });
+    }
+
     res.json({ success: true, data: updated });
   } catch (err) {
     next(err);
@@ -131,6 +169,16 @@ export async function markAllOutOfStockItemsRead(req, res, next) {
     if (!updated) {
       return res.status(404).json({ success: false, message: 'Not found' });
     }
+
+    await logNotificationItemsAcknowledged({
+      userId: req.user.id,
+      machineId: updated.machineId,
+      notificationId: updated.id,
+      items: updated.items
+        ?.filter((item) => item.acknowledgedById === req.user.id)
+        .map(itemSnapshot),
+      ...requestMeta(req),
+    });
 
     res.json({ success: true, data: updated });
   } catch (err) {
@@ -150,6 +198,20 @@ export async function completeOutOfStockItem(req, res, next) {
       return res.status(404).json({ success: false, message: 'Not found' });
     }
 
+    const item = findItem(updated, req.params.itemId);
+    if (item) {
+      await logNotificationItemCompleted({
+        userId: req.user.id,
+        machineId: updated.machineId,
+        notificationId: updated.id,
+        itemId: item.id,
+        slotNumber: item.slotNumber,
+        productName: item.productName,
+        stockAfter: 1,
+        ...requestMeta(req),
+      });
+    }
+
     res.json({ success: true, data: updated });
   } catch (err) {
     next(err);
@@ -167,6 +229,16 @@ export async function completeAllOutOfStockItemsController(req, res, next) {
     if (!updated) {
       return res.status(404).json({ success: false, message: 'Not found' });
     }
+
+    await logNotificationItemsCompleted({
+      userId: req.user.id,
+      machineId: updated.machineId,
+      notificationId: updated.id,
+      items: updated.items
+        ?.filter((item) => item.status === 'RESOLVED')
+        .map(itemSnapshot),
+      ...requestMeta(req),
+    });
 
     res.json({ success: true, data: updated });
   } catch (err) {

@@ -95,6 +95,91 @@ export async function logNotificationForceResolved({
   });
 }
 
+export async function logNotificationItemAcknowledged({
+  userId,
+  machineId,
+  notificationId,
+  itemId,
+  slotNumber,
+  productName,
+  ipAddress,
+  userAgent,
+}) {
+  return writeLog({
+    userId,
+    machineId,
+    action: 'NOTIFICATION_ITEM_ACKNOWLEDGED',
+    details: { notificationId, itemId, slotNumber, productName },
+    targetType: 'NOTIFICATION_ITEM',
+    targetId: itemId,
+    ipAddress,
+    userAgent,
+  });
+}
+
+export async function logNotificationItemsAcknowledged({
+  userId,
+  machineId,
+  notificationId,
+  items,
+  ipAddress,
+  userAgent,
+}) {
+  return writeLog({
+    userId,
+    machineId,
+    action: 'NOTIFICATION_ITEMS_ACKNOWLEDGED',
+    details: { notificationId, items },
+    targetType: 'NOTIFICATION',
+    targetId: notificationId,
+    ipAddress,
+    userAgent,
+  });
+}
+
+export async function logNotificationItemCompleted({
+  userId,
+  machineId,
+  notificationId,
+  itemId,
+  slotNumber,
+  productName,
+  stockAfter,
+  ipAddress,
+  userAgent,
+}) {
+  return writeLog({
+    userId,
+    machineId,
+    action: 'NOTIFICATION_ITEM_COMPLETED',
+    details: { notificationId, itemId, slotNumber, productName, stockChange: { from: 0, to: stockAfter ?? 1 } },
+    targetType: 'NOTIFICATION_ITEM',
+    targetId: itemId,
+    ipAddress,
+    userAgent,
+  });
+}
+
+export async function logNotificationItemsCompleted({
+  userId,
+  machineId,
+  notificationId,
+  items,
+  ipAddress,
+  userAgent,
+}) {
+  return writeLog({
+    userId,
+    machineId,
+    action: 'NOTIFICATION_ITEMS_COMPLETED',
+    details: { notificationId, items, stockChange: { from: 0, to: 1 } },
+    targetType: 'NOTIFICATION',
+    targetId: notificationId,
+    ipAddress,
+    userAgent,
+  });
+}
+
 export async function logProductCreated({ userId, productId, name, price, ipAddress, userAgent }) {
   return writeLog({
     userId,

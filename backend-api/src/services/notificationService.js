@@ -28,6 +28,12 @@ function buildMessage(type, machineName, activeCount, slotNumber = null) {
   return `ตู้ ${machineName} รายงานข้อผิดพลาด`;
 }
 
+function createHttpError(message, statusCode = 400) {
+  const err = new Error(message);
+  err.statusCode = statusCode;
+  return err;
+}
+
 async function getMachineName(machineId, tx = prisma) {
   const machine = await tx.machine.findUnique({
     where: { id: Number(machineId) },
@@ -550,17 +556,22 @@ async function completeOutOfStockItems(notificationId, { itemIds = null, userId 
     }
 
     const allowedIds = itemIds ? new Set(itemIds.map(Number)) : null;
-    const targets = notification.items.filter((item) =>
+    const activeTargets = notification.items.filter((item) =>
       item.status === 'ACTIVE' &&
       (!allowedIds || allowedIds.has(item.id)),
     );
 
-    if (allowedIds && targets.length === 0) return null;
+    if (allowedIds && activeTargets.length === 0) return null;
+
+    const pendingAckTargets = activeTargets.filter((item) => !item.acknowledgedAt);
+    if (pendingAckTargets.length > 0) {
+      throw createHttpError('กรุณารับทราบรายการสินค้าหมดก่อนกดเสร็จสิ้น', 409);
+    }
 
     const now = new Date();
     const touchedSlots = [];
 
-    for (const item of targets) {
+    for (const item of activeTargets) {
       if (item.slotNumber) {
         await tx.slot.updateMany({
           where: {
