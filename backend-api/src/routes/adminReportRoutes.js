@@ -3,6 +3,7 @@ import { requireAdmin } from '../middleware/authMiddleware.js';
 import { prisma } from '../lib/prisma.js';
 import { createError } from '../utils/errors.js';
 import { google } from 'googleapis';
+import { reconcileStripePayouts, exportPayoutsToExcel } from '../workers/stripePayoutWorker.js';
 
 const router = express.Router();
 
@@ -27,6 +28,8 @@ function getGoogleDriveAuth() {
 
 router.get('/stripe-payouts/download', requireAdmin, async (req, res, next) => {
   try {
+    await reconcileStripePayouts();
+    await exportPayoutsToExcel();
     const meta = await prisma.reportMeta.findFirst({
       where: { reportType: 'stripe_payouts' },
       orderBy: { generatedAt: 'desc' }
@@ -59,6 +62,7 @@ router.get('/stripe-payouts/download', requireAdmin, async (req, res, next) => {
 
 router.get('/stripe-payouts/view', requireAdmin, async (req, res, next) => {
   try {
+    await reconcileStripePayouts();
     const payouts = await prisma.stripePayout.findMany({
       orderBy: { arrivalDate: 'desc' }
     });

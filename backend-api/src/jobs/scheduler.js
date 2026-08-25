@@ -47,6 +47,7 @@ export function startScheduler() {
   // Export Stripe Payouts to Excel every day at 00:00 Asia/Bangkok
   cron.schedule('0 0 * * *', async () => {
     try {
+      await reconcileStripePayouts();
       await exportPayoutsToExcel();
     } catch (err) {
       logger.error(
@@ -71,4 +72,4 @@ export function startScheduler() {
   }, {
     timezone: "Asia/Bangkok"
   });
-}
+}
