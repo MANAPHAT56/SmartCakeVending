@@ -2,59 +2,64 @@ import express from 'express';
 import { requireAdmin } from '../middleware/authMiddleware.js';
 import { prisma } from '../lib/prisma.js';
 import { createError } from '../utils/errors.js';
-import { google } from 'googleapis';
-import { reconcileStripePayouts, exportPayoutsToExcel } from '../workers/stripePayoutWorker.js';
+import ExcelJS from 'exceljs';
+import { reconcileStripePayouts } from '../workers/stripePayoutWorker.js';
 
 const router = express.Router();
-
-function getGoogleDriveAuth() {
-  const credentialsRaw = process.env.GOOGLE_SERVICE_ACCOUNT_CREDENTIALS;
-  if (!credentialsRaw) throw new Error('GOOGLE_SERVICE_ACCOUNT_CREDENTIALS is not set');
-
-  let credentials;
-  try {
-    credentials = JSON.parse(credentialsRaw);
-  } catch (e) {
-    credentials = JSON.parse(Buffer.from(credentialsRaw, 'base64').toString('utf8'));
-  }
-
-  const auth = new google.auth.GoogleAuth({
-    credentials,
-    scopes: ['https://www.googleapis.com/auth/drive.readonly'],
-  });
-
-  return google.drive({ version: 'v3', auth });
-}
 
 router.get('/stripe-payouts/download', requireAdmin, async (req, res, next) => {
   try {
     await reconcileStripePayouts();
-    await exportPayoutsToExcel();
-    const meta = await prisma.reportMeta.findFirst({
-      where: { reportType: 'stripe_payouts' },
-      orderBy: { generatedAt: 'desc' }
+    const payouts = await prisma.stripePayout.findMany({
+      orderBy: { arrivalDate: 'desc' }
     });
 
-    if (!meta || !meta.driveFileId) {
+    if (payouts.length === 0) {
       return res.status(404).json({ error: 'Report not found' });
     }
 
-    const drive = getGoogleDriveAuth();
-    const driveRes = await drive.files.get(
-      { fileId: meta.driveFileId, alt: 'media' },
-      { responseType: 'stream' }
-    );
+    const workbook = new ExcelJS.Workbook();
+    const worksheet = workbook.addWorksheet('Stripe Payouts');
+
+    worksheet.columns = [
+      { header: 'Payout ID', key: 'stripePayoutId', width: 35 },
+      { header: 'Arrival Date', key: 'arrivalDate', width: 15 },
+      { header: 'Amount', key: 'amount', width: 15 },
+      { header: 'Currency', key: 'currency', width: 10 },
+      { header: 'Status', key: 'status', width: 15 },
+      { header: 'Method', key: 'method', width: 15 },
+    ];
+    worksheet.getRow(1).font = { bold: true };
+
+    let totalPaid = 0;
+    for (const payout of payouts) {
+      const amount = Number(payout.amount);
+      worksheet.addRow({
+        stripePayoutId: payout.stripePayoutId,
+        arrivalDate: payout.arrivalDate.toISOString().split('T')[0],
+        amount,
+        currency: payout.currency.toUpperCase(),
+        status: payout.status,
+        method: payout.method,
+      });
+
+      if (payout.status === 'paid') {
+        totalPaid += amount;
+      }
+    }
+
+    worksheet.addRow({});
+    const totalRow = worksheet.addRow({
+      stripePayoutId: 'TOTAL (Paid)',
+      amount: totalPaid,
+    });
+    totalRow.font = { bold: true };
+
+    const buffer = await workbook.xlsx.writeBuffer();
 
     res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
     res.setHeader('Content-Disposition', 'attachment; filename="stripe_payouts_report.xlsx"');
-
-    driveRes.data
-      .on('end', () => {})
-      .on('error', err => {
-        console.error('Error downloading file.', err);
-        res.status(500).end();
-      })
-      .pipe(res);
+    res.send(Buffer.from(buffer));
   } catch (error) {
     next(createError(error.message, 500, 'REPORT_DOWNLOAD_ERROR'));
   }
@@ -66,7 +71,7 @@ router.get('/stripe-payouts/view', requireAdmin, async (req, res, next) => {
     const payouts = await prisma.stripePayout.findMany({
       orderBy: { arrivalDate: 'desc' }
     });
-    res.json({ success: true, data: payouts });
+    res.json({ success: true, data: { data: payouts } });
   } catch (error) {
     next(createError(error.message, 500, 'REPORT_VIEW_ERROR'));
   }
